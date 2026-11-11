@@ -1,31 +1,20 @@
-buildscript {
-    repositories {
-        maven { url "https://maven.fabricmc.net/" }
-        maven { url "https://maven.architectury.dev/" }
-        maven { url "https://maven.minecraftforge.net/" }
-        gradlePluginPortal()
-        mavenCentral()
-    }
-    dependencies {
-        // Patched architectury-loom that supports MC 26.1.x (no-remap, identity mappings)
-        classpath files("${rootDir}/../../architectury-api-1.21.11/gradle/architectury-loom-1.14.10001.jar")
-        classpath 'dev.architectury:architectury-loom:1.14.473'
-    }
-}
-
 plugins {
+    // Stock Fabric Loom (MC 26.x is unobfuscated; no mappings / remap needed).
+    // Pinned to the version verified against upstream TaCZ_Refabricated_Unofficial 26.3.
+    id 'net.fabricmc.fabric-loom' version '1.17.21'
     id 'com.gradleup.shadow' version '9.2.2'
     id 'maven-publish'
 }
 
-apply plugin: 'dev.architectury.loom-no-remap'
-apply plugin: 'java'
-
 version = project.mod_version
 group = project.maven_group
 
-// Non-ASCII path workaround: relocate build output to ASCII path so worker @argfile stays decodable
-layout.buildDirectory = file('C:/gbuild/tacz-refabricated')
+// Optional ASCII-only build dir (Windows: worker @argfile breaks on non-ASCII paths).
+// Set `asciiBuildDir=C:/gbuild` in ~/.gradle/gradle.properties on Windows; leave unset on macOS/Linux.
+def asciiBuildDir = findProperty('asciiBuildDir')
+if (asciiBuildDir) {
+    layout.buildDirectory = file("${asciiBuildDir}/tacz-refabricated")
+}
 
 base {
     archivesName = "${archives_base_name}-mc26.3-fabric"
@@ -41,12 +30,6 @@ loom {
 }
 
 repositories {
-    // Local intermediary maven for 26.3 (net.fabricmc:intermediary:26.3)
-    maven {
-        name = "Local26Intermediary"
-        url = uri('/tmp/nonexistent')
-        content { includeGroup "net.fabricmc" }
-    }
     mavenCentral()
     maven { url "https://maven.fabricmc.net/" }
     maven { url "https://maven.aliyun.com/repository/public" }
@@ -69,12 +52,17 @@ configurations {
 }
 
 // Runtime SimpleBedrockModel is built from the adjacent 26.3 Fabric port.
-def simpleBedrockModelRuntimeJar = file('C:/gbuild/simplebedrockmodel/libs/simplebedrockmodel-fabric-mc26.3-2.4.6-fabric26.3-port.jar')
+// Runtime SimpleBedrockModel is built from the adjacent 26.3 Fabric port (../SimpleBedrockModel-Fabric).
 def simpleBedrockModelProjectDir = file('../SimpleBedrockModel-Fabric')
+def simpleBedrockModelLibsDir = asciiBuildDir
+        ? file("${asciiBuildDir}/simplebedrockmodel/libs")
+        : new File(simpleBedrockModelProjectDir, 'build/libs')
+def simpleBedrockModelRuntimeJar = new File(simpleBedrockModelLibsDir, 'simplebedrockmodel-fabric-mc26.3-2.4.6-fabric26.3-port.jar')
+def isWindows = System.getProperty('os.name').toLowerCase().contains('windows')
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    // loom-no-remap auto-provides identity mappings for 26.x (no explicit mappings needed)
+    // MC 26.x is unobfuscated: no mappings dependency
 
     implementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
@@ -142,7 +130,12 @@ dependencies {
 
 tasks.register('simplebedrockmodelRuntime', Exec) {
     workingDir simpleBedrockModelProjectDir
-    commandLine 'cmd', '/c', new File(simpleBedrockModelProjectDir, 'gradlew.bat').absolutePath, 'shadowJar', '--console=plain'
+    commandLine(isWindows
+            ? ['cmd', '/c', new File(simpleBedrockModelProjectDir, 'gradlew.bat').absolutePath, 'shadowJar', '--console=plain']
+            : [new File(simpleBedrockModelProjectDir, 'gradlew').absolutePath, 'shadowJar', '--console=plain'])
+    if (asciiBuildDir) {
+        args "-PasciiBuildDir=${asciiBuildDir}"
+    }
     outputs.file(simpleBedrockModelRuntimeJar)
 }
 
@@ -223,27 +216,29 @@ shadowJar {
 tasks.named('assemble') { dependsOn tasks.named('shadowJar') }
 tasks.named('build') { dependsOn tasks.named('shadowJar') }
 
-// ── 构建产物复制到统一输出目录 ────────────────────────────────────────────────
-// 注意：目标路径含非ASCII字符，不能作为 buildDirectory（argfile 编码问题）。
-// 这里只做文件 Copy，不经过 Gradle Worker argfile，所以可以写中文路径。
-def unifiedOutputDir = 'E:/开发项目/瑶光/CSGO专属/构建'
-def clientModsDir = 'F:/我的世界主客户端/3Wind客户端/.minecraft/versions/26.3-Fabric 0.19.5/mods'
+// ── Optional artifact copies ────────────────────────────────────────────────
+// Pass -PoutputDir=<dir> and/or -PclientModsDir=<dir> (or set them in ~/.gradle/gradle.properties).
+// Without them, `build` only produces build/libs/*.jar.
+def outputDirProp = findProperty('outputDir')
+def clientModsDirProp = findProperty('clientModsDir')
 
 tasks.register('copyToUnifiedOutput', Copy) {
-    description = '将 shadowJar 产物复制到统一构建输出目录'
-    doNotTrackState('统一输出目录还包含其他项目和不可读的 Gradle 锁文件')
+    description = '将 shadowJar 产物复制到 -PoutputDir'
+    onlyIf { outputDirProp != null }
+    doNotTrackState('输出目录还包含其他项目文件')
     dependsOn tasks.named('shadowJar')
     from(tasks.named('shadowJar').map { it.archiveFile })
-    into(unifiedOutputDir)
+    into(outputDirProp ?: layout.buildDirectory.dir('unused-output'))
 }
 
 tasks.register('copyToClientMods') {
-    description = '将 shadowJar 产物复制到客户端 mods 目录（先写 .new，避免游戏占用时写坏 zip）'
+    description = '将 shadowJar 产物复制到 -PclientModsDir（先写 .new，避免游戏占用时写坏 zip）'
+    onlyIf { clientModsDirProp != null }
     doNotTrackState('客户端 mods 目录包含其他模组文件')
     dependsOn tasks.named('shadowJar')
     doLast {
         def src = tasks.named('shadowJar').get().archiveFile.get().asFile
-        def destDir = file(clientModsDir)
+        def destDir = file(clientModsDirProp)
         destDir.mkdirs()
         def dest = new File(destDir, src.name)
         def tmp = new File(destDir, src.name + '.new')
@@ -260,8 +255,10 @@ tasks.register('copyToClientMods') {
 }
 
 tasks.register('copyToOutput') {
-    description = '将 shadowJar 产物复制到统一输出目录和客户端 mods 目录'
+    description = '复制产物到 -PoutputDir / -PclientModsDir（均未设置时什么也不做）'
     dependsOn tasks.named('copyToUnifiedOutput'), tasks.named('copyToClientMods')
 }
 
-tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
+if (outputDirProp != null || clientModsDirProp != null) {
+    tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
+}
