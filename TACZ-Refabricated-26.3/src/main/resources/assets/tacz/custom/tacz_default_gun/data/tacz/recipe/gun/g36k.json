@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 48
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 192
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/quartz"
+      },
+      "count": 24
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "tacz:g36k"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -1,0 +1,353 @@
+package cn.yaoguang.taczbridge.integration;
+
+import cn.yaoguang.csgoarena.port.WeaponGiverPort;
+import cn.yaoguang.csgoarena.shop.HotbarSlots;
+import cn.yaoguang.taczbridge.TaczBridgePlugin;
+import cn.yaoguang.taczbridge.item.AttachmentMetadataStore;
+import cn.yaoguang.taczbridge.item.GunAmmoStore;
+import cn.yaoguang.taczbridge.item.ProxyGunFactory;
+import cn.yaoguang.taczbridge.item.ProxyItemReader;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Bridge implementation of {@link WeaponGiverPort}.
+ *
+ * <p>Registered to the Bukkit {@code ServicesManager} by {@link TaczBridgePlugin}
+ * so that YG-CSGOArena can look it up without a compile-time dependency on Bridge.
+ *
+ * <p>Gives players vanilla proxy items ({@code minecraft:paper} with
+ * {@code minecraft:custom_data}) that the patched TACZ Fabric mod recognises
+ * and renders as real guns via the resource-pack CMD override.
+ */
+public final class WeaponGiverService implements WeaponGiverPort {
+
+    private final TaczBridgePlugin plugin;
+
+    public WeaponGiverService(TaczBridgePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    // ── WeaponGiverPort ───────────────────────────────────────────────────────
+
+    @Override
+    public MutationResult giveGun(Player player, String gunId) {
+        return giveCreatedGun(player, gunId, HotbarSlots.forId(gunId));
+    }
+
+    @Override
+    public MutationResult giveGun(Player player, String gunId, int hotbarSlot) {
+        return giveCreatedGun(player, gunId, hotbarSlot);
+    }
+
+    private MutationResult giveCreatedGun(Player player, String gunId, int hotbarSlot) {
+        GunAmmoStore.Profile profile = plugin.getAmmoStore().get(gunId);
+        int ammo = (profile != null) ? profile.capacity() : 30;
+        String fireMode = profile == null ? "AUTO" : profile.defaultFireMode();
+        float cmd = (float) plugin.getGunRegistry().getCustomModelData(gunId);
+        ItemStack item = createArenaGun(gunId, ammo, fireMode, cmd);
+        if (item == null) {
+            plugin.getLogger().warning(
+                    "[WeaponGiver] ProxyGunFactory returned null for gunId=" + gunId);
+            return MutationResult.INVALID_ITEM;
+        }
+        ProxyGunFactory.applyDisplayName(item, plugin.getGunRegistry().getDisplayName(gunId));
+        MutationResult given = add(player, item, hotbarSlot);
+        if (given == MutationResult.SUCCESS) giveReserveMagazines(player, gunId, ammo);
+        return given;
+    }
+
+    /**
+     * Arena shop/loadout guns only. Snipers get their pack scope in NBT so the
+     * client can zoom after the paper proxy is rebuilt.
+     */
+    private ItemStack createArenaGun(String gunId, int ammo, String fireMode, float cmd) {
+        String scopeId = CsgoSniperScopePolicy.scopeId(gunId, plugin.getAttachmentMetadata());
+        if (scopeId == null) {
+            return ProxyGunFactory.create(gunId, ammo, fireMode, false, cmd);
+        }
+        Map<AttachmentMetadataStore.Type, ProxyItemReader.AttachmentState> attachments = Map.of(
+                AttachmentMetadataStore.Type.SCOPE,
+                new ProxyItemReader.AttachmentState(scopeId, ProxyGunFactory.attachmentItemSnbt(scopeId)));
+        ProxyItemReader.ProxyState state = new ProxyItemReader.ProxyState(
+                gunId, UUID.randomUUID().toString(), ammo, fireMode, false, null, false, attachments);
+        return ProxyGunFactory.create(state, cmd, 1);
+    }
+
+    /**
+     * CSGO loadout: magazine in the gun plus two spare magazines as ammo proxies.
+     * Knives and unresolved gun ids get no reserve ammo.
+     */
+    private void giveReserveMagazines(Player player, String gunId, int magazineSize) {
+        if (!ArenaReserveAmmo.needed(gunId, magazineSize)) return;
+        String ammoId = plugin.getAmmoStore().getAmmoId(gunId);
+        if (ammoId == null || ammoId.isBlank()) return;
+        int remaining = magazineSize * ArenaReserveAmmo.SPARE_MAGAZINES;
+        while (remaining > 0) {
+            int stack = Math.min(64, remaining);
+            ItemStack reserve = ProxyGunFactory.createAmmo(ammoId, stack);
+            if (reserve == null) return;
+            if (add(player, reserve) != MutationResult.SUCCESS) return;
+            remaining -= stack;
+        }
+    }
+
+    /**
+     * Survivor refill: each Arena kit gun magazine to full + chamber,
+     * reserve ammo reset to exactly two magazines. Knives are skipped.
+     * Matches {@link WeaponGiverPort#refillKitAmmo(Player)}.
+     */
+    public void refillKitAmmo(Player player) {
+        normalizeKitAmmo(player);
+    }
+
+    @Override
+    public void normalizeKitAmmo(Player player) {
+        if (player == null || !player.isOnline()) return;
+        var inv = player.getInventory();
+        java.util.List<ArenaReserveAmmo.GunNeed> guns = new java.util.ArrayList<>();
+        boolean changed = false;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack rebuilt = refillKitGun(inv.getItem(i), guns);
+            if (rebuilt != null) {
+                inv.setItem(i, null);
+                inv.setItem(i, rebuilt);
+                changed = true;
+            }
+        }
+        Map<String, Integer> reserveTarget = ArenaReserveAmmo.reserveTargets(guns);
+        if (clearKitAmmo(player)) changed = true;
+        for (var entry : reserveTarget.entrySet()) {
+            if (grantReserve(player, entry.getKey(), entry.getValue())) changed = true;
+        }
+        if (changed) player.updateInventory();
+    }
+
+    @Override
+    public void sweepNonKitItems(Player player) {
+        if (player == null || !player.isOnline()) return;
+        var inv = player.getInventory();
+        boolean changed = false;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (item == null || item.getType().isAir()) continue;
+            if (ProxyGunFactory.isArenaKitItem(item)) continue;
+            inv.setItem(i, null);
+            changed = true;
+        }
+        ItemStack[] armor = inv.getArmorContents();
+        if (armor != null) {
+            boolean armorChanged = false;
+            for (int i = 0; i < armor.length; i++) {
+                ItemStack piece = armor[i];
+                if (piece == null || piece.getType().isAir() || ProxyGunFactory.isArenaKitItem(piece)) continue;
+                armor[i] = null;
+                armorChanged = true;
+            }
+            if (armorChanged) {
+                inv.setArmorContents(armor);
+                changed = true;
+            }
+        }
+        ItemStack offhand = inv.getItemInOffHand();
+        if (offhand != null && !offhand.getType().isAir() && !ProxyGunFactory.isArenaKitItem(offhand)) {
+            inv.setItemInOffHand(null);
+            changed = true;
+        }
+        if (changed) player.updateInventory();
+    }
+
+    private ItemStack refillKitGun(ItemStack item, java.util.List<ArenaReserveAmmo.GunNeed> guns) {
+        if (!ProxyGunFactory.isArenaKitItem(item)) return null;
+        if (!ProxyGunFactory.TYPE_GUN.equals(ProxyItemReader.readProxyType(item))) return null;
+        ProxyItemReader.ProxyState state = ProxyItemReader.readState(item);
+        if (state == null) return null;
+        String gunId = state.gunId();
+        GunAmmoStore.Profile profile = plugin.getAmmoStore().get(gunId);
+        int capacity = profile != null ? profile.capacity() : 30;
+        if (!ArenaReserveAmmo.needed(gunId, capacity)) return null;
+        String ammoId = plugin.getAmmoStore().getAmmoId(gunId);
+        if (ammoId != null && !ammoId.isBlank()) {
+            guns.add(new ArenaReserveAmmo.GunNeed(gunId, ammoId, capacity));
+        }
+        float cmd = plugin.getGunRegistry().getCustomModelData(gunId);
+        ProxyItemReader.ProxyState updated = new ProxyItemReader.ProxyState(
+                state.gunId(), state.instanceId(), capacity, state.fireMode(),
+                true, state.displayId(), state.attachmentLock(), state.attachments(),
+                state.enchantments(), state.durability(), state.maxDurability());
+        ItemStack rebuilt = ProxyGunFactory.create(updated, cmd, Math.max(1, item.getAmount()), item);
+        if (rebuilt == null) return null;
+        ProxyGunFactory.markArenaKit(rebuilt);
+        ProxyGunFactory.applyDisplayName(rebuilt, plugin.getGunRegistry().getDisplayName(gunId));
+        return rebuilt;
+    }
+
+    private boolean clearKitAmmo(Player player) {
+        var inv = player.getInventory();
+        boolean changed = false;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (!ProxyGunFactory.isArenaKitItem(item)) continue;
+            if (!ProxyGunFactory.TYPE_AMMO.equals(ProxyItemReader.readProxyType(item))) continue;
+            inv.setItem(i, null);
+            changed = true;
+        }
+        return changed;
+    }
+
+    private boolean grantReserve(Player player, String ammoId, int targetRounds) {
+        int remaining = Math.max(0, targetRounds);
+        boolean granted = false;
+        while (remaining > 0) {
+            int stack = Math.min(64, remaining);
+            ItemStack reserve = ProxyGunFactory.createAmmo(ammoId, stack);
+            if (reserve == null) return granted;
+            if (add(player, reserve) != MutationResult.SUCCESS) return granted;
+            remaining -= stack;
+            granted = true;
+        }
+        return granted;
+    }
+
+    @Override
+    public MutationResult giveMelee(Player player, String meleeId) {
+        ItemStack item = ProxyGunFactory.createMelee(meleeId, 1);
+        if (item == null) {
+            plugin.getLogger().warning(
+                    "[WeaponGiver] ProxyGunFactory returned null for meleeId=" + meleeId);
+            return MutationResult.INVALID_ITEM;
+        }
+        return add(player, item, HotbarSlots.MELEE);
+    }
+
+    @Override
+    public MutationResult giveThrowable(Player player, String throwableId) {
+        return giveThrowable(player, throwableId, HotbarSlots.forId(throwableId));
+    }
+
+    @Override
+    public MutationResult giveThrowable(Player player, String throwableId, int hotbarSlot) {
+        ItemStack item = ProxyGunFactory.createThrowable(throwableId, 1);
+        return item == null ? MutationResult.INVALID_ITEM : add(player, item, hotbarSlot);
+    }
+
+    private MutationResult add(Player player, ItemStack item) {
+        return add(player, item, -1);
+    }
+
+    private MutationResult add(Player player, ItemStack item, int hotbarSlot) {
+        if (!player.isOnline()) return MutationResult.PLAYER_UNAVAILABLE;
+        ProxyGunFactory.markArenaKit(item);
+        if (ProxyGunFactory.TYPE_AMMO.equals(ProxyItemReader.readProxyType(item))) {
+            return addToBackpack(player, item);
+        }
+        if (hotbarSlot >= 0 && hotbarSlot <= 8) {
+            return putHotbar(player, item, hotbarSlot);
+        }
+        return player.getInventory().addItem(item).isEmpty()
+                ? MutationResult.SUCCESS : MutationResult.NO_SPACE;
+    }
+
+    private MutationResult putHotbar(Player player, ItemStack item, int slot) {
+        var inventory = player.getInventory();
+        ItemStack existing = inventory.getItem(slot);
+        if (existing != null && !existing.getType().isAir() && existing.isSimilar(item)) {
+            int next = existing.getAmount() + item.getAmount();
+            if (next <= existing.getMaxStackSize()) {
+                existing.setAmount(next);
+                return MutationResult.SUCCESS;
+            }
+        }
+        if (existing != null && !existing.getType().isAir()) {
+            if (addToBackpack(player, existing) != MutationResult.SUCCESS
+                    && !player.getInventory().addItem(existing).isEmpty()) {
+                return MutationResult.NO_SPACE;
+            }
+        }
+        inventory.setItem(slot, item);
+        return MutationResult.SUCCESS;
+    }
+
+    /** Shop guns and spare ammo go into backpack slots 9–35, never the hotbar. */
+    private MutationResult addToBackpack(Player player, ItemStack item) {
+        var inventory = player.getInventory();
+        for (int slot = 9; slot <= 35; slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (existing != null && existing.isSimilar(item)
+                    && existing.getAmount() + item.getAmount() <= existing.getMaxStackSize()) {
+                existing.setAmount(existing.getAmount() + item.getAmount());
+                return MutationResult.SUCCESS;
+            }
+        }
+        for (int slot = 9; slot <= 35; slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (existing == null || existing.getType().isAir()) {
+                inventory.setItem(slot, item);
+                return MutationResult.SUCCESS;
+            }
+        }
+        return MutationResult.NO_SPACE;
+    }
+
+    /**
+     * Removes only TACZ proxy items issued by the current Arena match.
+     *
+     * <p>Unmarked proxy items belong to the player's normal inventory and must
+     * survive both round cleanup and recovery failure. Arena-issued items are
+     * identified by the {@code yg_arena:kit} PDC marker added in {@link #add}.
+     */
+    @Override
+    public void clearTaczItems(Player player) {
+        if (player == null || !player.isOnline()) return;
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (ProxyGunFactory.isArenaKitItem(item)) inv.setItem(i, null);
+        }
+        ItemStack[] armor = inv.getArmorContents();
+        if (armor != null) {
+            boolean changed = false;
+            for (int i = 0; i < armor.length; i++) {
+                if (ProxyGunFactory.isArenaKitItem(armor[i])) {
+                    armor[i] = null;
+                    changed = true;
+                }
+            }
+            if (changed) inv.setArmorContents(armor);
+        }
+        if (ProxyGunFactory.isArenaKitItem(inv.getItemInOffHand())) {
+            inv.setItemInOffHand(null);
+        }
+    }
+
+    @Override
+    public boolean isArenaKitItem(ItemStack item) {
+        return ProxyGunFactory.isArenaKitItem(item);
+    }
+
+    /**
+     * Extracts the TACZ {@code GunId} NBT tag from a vanilla proxy item.
+     *
+     * @return the gun ID (e.g. {@code "cs2guns:ak47_bamboo"}), or {@code null}
+     *         if the item is not a proxy gun
+     */
+    public @Nullable String extractGunId(@Nullable ItemStack item) {
+        return ProxyItemReader.readGunId(item);
+    }
+
+    public @Nullable String readProxyType(@Nullable ItemStack item) {
+        return ProxyItemReader.readProxyType(item);
+    }
+
+    public @Nullable String readMeleeId(@Nullable ItemStack item) {
+        return ProxyItemReader.readMeleeId(item);
+    }
+
+    public @Nullable String readThrowableId(@Nullable ItemStack item) {
+        return ProxyItemReader.readThrowableId(item);
+    }
+}

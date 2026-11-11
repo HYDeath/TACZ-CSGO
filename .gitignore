@@ -1,0 +1,14 @@
+# OS / IDE
+.DS_Store
+.idea/
+*.iml
+
+# Gradle / build outputs (regenerable)
+**/.gradle/
+**/build/
+
+# Dev run dirs (gun packs there are runtime copies of src/main/resources/assets/tacz/custom)
+TACZ-Refabricated-26.3/run/
+TACZ-Refabricated-26.1.2/run/
+
+*.log

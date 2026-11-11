@@ -1,0 +1,54 @@
+{
+  "schema_version": 3,
+  "id": "cs2_minecraft_conversion",
+  "verified_against_vdata": false,
+  "notes": [
+    "距离与移速必须使用两套独立比例，禁止共用同一个 scale。",
+    "CS2 PvP 模式优先 physical 移速，并自建 CSMovementController。",
+    "inaccuracy spreadsheet 值先乘 inaccuracy_to_engine_scale 再参与射击方向，不能当成度数。"
+  ],
+  "distance": {
+    "blocks_per_cs_unit": 0.0254,
+    "cs_units_per_block": 39.37007874015748,
+    "range_interval_cs_units": 500.0,
+    "range_interval_blocks": 12.7
+  },
+  "movement": {
+    "knife_speed_cs_units_per_second": 250.0,
+    "minecraft_vanilla_sprint_blocks_per_second": 5.612,
+    "physical_blocks_per_cs_unit_per_second": 0.0254,
+    "vanilla_scaled_blocks_per_cs_unit_per_second": 0.022448,
+    "preferred_pvp_scale": "physical"
+  },
+  "player_speed_modifiers": {
+    "duck_speed_fraction": 0.34,
+    "walk_speed_fraction": 0.52,
+    "full_move_inaccuracy_speed_fraction": 0.95,
+    "movement_inaccuracy_curve_exponent": 0.25,
+    "accuracy_threshold_rule": "weapon_max_speed * duck_speed_fraction",
+    "counter_strafe_is_skill": false,
+    "speed_source": "horizontal_velocity"
+  },
+  "health": {
+    "cs2_player_health": 100,
+    "minecraft_player_health": 20,
+    "damage_scale_if_using_20hp": 0.2,
+    "internal_health_is_cs2_100": true
+  },
+  "inaccuracy": {
+    "spreadsheet_unit": "cs2_spreadsheet_x10000",
+    "inaccuracy_to_engine_scale": 0.0001,
+    "do_not_treat_as_degrees": true
+  },
+  "armor": {
+    "armor_bonus": 0.5,
+    "health_damage_factor_from_ratio_vdata": "ratio_vdata * armor_bonus",
+    "legs_ignore_armor": true,
+    "head_requires_helmet": true
+  },
+  "time": {
+    "minecraft_tick_seconds": 0.05,
+    "client_fire_clock": "monotonic_nanos",
+    "forbid_tick_modulo_fire": true
+  }
+}

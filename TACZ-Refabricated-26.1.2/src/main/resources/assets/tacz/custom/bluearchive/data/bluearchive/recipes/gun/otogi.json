@@ -1,0 +1,37 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:black_dye"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "tag": "forge:glass"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "bluearchive:otogi",
+    "attachments": {
+      "scope": "bluearchive:scope_otogi",
+      "grip": "bluearchive:grip_otogi"
+    }
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

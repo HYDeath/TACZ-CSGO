@@ -1,0 +1,23 @@
+THIRD-PARTY NOTICES
+
+LR Tactical code and format compatibility
+-----------------------------------------
+Portions of the LR Tactical melee and throwable index compatibility, combat,
+M67, RGN, flash and smoke behavior semantics are based on LesRaisins Tactical
+Equipments code at the revision below and are used under the GNU General Public
+License, version 3.0.
+
+Upstream project: LesRaisins Tactical Equipments
+Upstream repository: https://github.com/LesRaisins-Studios/LesRaisins-Tactical-Equipements
+Upstream revision: 8ed3d7e3dd0a4fa99f565bef8099b46f7361a9fa
+Upstream version: 0.4.1 for Forge 1.20.1
+License for upstream code: GNU General Public License v3.0
+
+Upstream art assets are explicitly All Rights Reserved and are not licensed by
+the upstream GPL-3.0 code license. This notice therefore does not grant rights
+to upstream textures, models, animations, sounds, or other art assets. Bundled
+third-party game assets remain subject to their respective owners' terms.
+
+The full GPL-3.0 license text is available from the upstream repository and at
+https://www.gnu.org/licenses/gpl-3.0.txt. This notice does not change the
+licensing of independently authored portions of this project.

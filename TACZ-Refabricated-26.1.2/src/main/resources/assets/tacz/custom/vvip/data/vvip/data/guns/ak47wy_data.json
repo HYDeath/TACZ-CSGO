@@ -1,0 +1,133 @@
+{
+  "ammo": "tacz:762x39",
+  "ammo_amount": 50,
+  "bolt": "open_bolt",
+  "rpm": 566,
+  "bullet": {
+    "life": 17,
+    "damage": 12,
+    "tracer_count_interval": 0,
+    "extra_damage": {
+      "armor_ignore": 0.45,
+      "head_shot_multiplier": 1.8,
+      "damage_adjust": [
+        {
+          "distance": 25,
+          "damage": 20
+        },
+        {
+          "distance": 55,
+          "damage": 19.7
+        },
+        {
+          "distance": "infinite",
+          "damage": 19.3
+        }
+      ]
+    },
+    "bullet_amount": 1,
+    "speed": 710,
+    "gravity": 0.1,
+    "knockback": 0,
+    "friction": 0.01,
+    "ignite": false,
+    "pierce": 3
+  },
+  "reload": {
+    "type": "magazine",
+    "feed": {
+      "empty": 1.25,
+      "tactical": 1.25
+    },
+    "cooldown": {
+      "empty": 1.71,
+      "tactical": 1.71
+    }
+  },
+  "draw_time": 0.2,
+  "put_away_time": 0.1,
+  "aim_time": 0.2,
+  "sprint_time": 0.3,
+  "fire_mode": [
+    "auto"
+  ],
+  "recoil": {
+    "pitch": [
+      {
+        "time": 0,
+        "value": [
+          0.5,
+          0.5
+        ]
+      },
+      {
+        "time": 0.25,
+        "value": [
+          0.2,
+          0.2
+        ]
+      },
+      {
+        "time": 0.45,
+        "value": [
+          0,
+          0
+        ]
+      },
+      {
+        "time": 0.6,
+        "value": [
+          0,
+          0
+        ]
+      }
+    ],
+    "yaw": [
+      {
+        "time": 0,
+        "value": [
+          -0.25,
+          0.25
+        ]
+      },
+      {
+        "time": 0.25,
+        "value": [
+          -0.3,
+          0.3
+        ]
+      },
+      {
+        "time": 0.45,
+        "value": [
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "hurt_bob_tweak_multiplier": 0,
+  "inaccuracy": {
+    "stand": 0.1,
+    "move": 0.6,
+    "sneak": 0.1,
+    "lie": 0.1,
+    "aim": 0.1
+  },
+  "melee": {
+    "distance": 1,
+    "cooldown": 0.7,
+    "default": {
+      "animation_type": "melee_push",
+      "distance": 4,
+      "range_angle": 50,
+      "cooldown": 0.25,
+      "damage": 24,
+      "knockback": 0.55,
+      "prep": 0.35
+    }
+  },
+  "allow_attachment_types": [
+    "extended_mag"
+  ]
+}

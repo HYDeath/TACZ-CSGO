@@ -1,0 +1,119 @@
+{
+  "schema_version": 3,
+  "id": "glock_18",
+  "display_name": "Glock-18",
+  "category": "pistol",
+  "team": "t",
+  "ammo_type": "9mm",
+  "economy": {
+    "price": 200,
+    "kill_award": 300
+  },
+  "damage": {
+    "base": 30,
+    "pellets": 1,
+    "head_multiplier": 4.0,
+    "range_modifier": 0.85,
+    "range_interval_cs_units": 500.0,
+    "max_range_cs_units": 8192
+  },
+  "armor": {
+    "ratio_vdata": 0.94,
+    "penetration_display": 0.47,
+    "health_damage_factor_when_armored": 0.47
+  },
+  "fire": {
+    "rpm": 400,
+    "cycle_time_seconds": 0.15,
+    "automatic": false,
+    "burst": {
+      "enabled": true,
+      "shot_count": 3,
+      "cycle_time_when_burst_seconds": 0.05
+    }
+  },
+  "ammo": {
+    "magazine": 20,
+    "reserve_ammo": 60,
+    "reserve_magazines": 3,
+    "total_ammo": 80,
+    "reloads_single_shells": false
+  },
+  "reload": {
+    "time_empty_seconds": 2.3,
+    "time_tactical_seconds": 2.3,
+    "discard_remaining_magazine": true,
+    "single_shell": false
+  },
+  "movement": {
+    "max_speed_cs_units_per_second": {
+      "primary": 240.0
+    },
+    "max_speed_blocks_per_second_physical": {
+      "primary": 6.096
+    },
+    "max_speed_blocks_per_second_vanilla_scaled": {
+      "primary": 5.38752
+    }
+  },
+  "movement_accuracy": {
+    "speed_source": "horizontal_velocity",
+    "counter_strafe_is_skill": false,
+    "use_global_player_constants": true,
+    "walk_speed_fraction": 0.52,
+    "duck_speed_fraction": 0.34,
+    "full_inaccuracy_speed_fraction": 0.95,
+    "movement_inaccuracy_curve_exponent": 0.25
+  },
+  "ballistics": {
+    "effective_range_cs_units": 8192,
+    "effective_range_blocks": 208.0768,
+    "distance_scale_blocks_per_cs_unit": 0.0254,
+    "penetration": {
+      "power_vdata": 1.0,
+      "power_display": 100,
+      "max_surfaces": 4
+    }
+  },
+  "accuracy": {
+    "unit": "cs2_spreadsheet_x10000",
+    "move": {
+      "primary": 17.6
+    }
+  },
+  "recoil": {
+    "magnitude": {
+      "primary": 18.0
+    },
+    "pattern": [],
+    "pattern_status": "missing"
+  },
+  "alt_fire": {
+    "kind": "burst",
+    "secondary_uses_firing_mode_index": 1
+  },
+  "tagging": {
+    "power_display": 0.5
+  },
+  "minecraft": {
+    "cs2_player_health": 100,
+    "minecraft_player_health": 20,
+    "damage_scale_if_using_20hp": 0.2,
+    "distance_scale": 0.0254,
+    "internal_health_is_cs2_100": true
+  },
+  "data_status": {
+    "completeness": "combat_reference",
+    "verified_against_vdata": false,
+    "numeric_source": "community_reference_2026-07-20_tradeit_cs2_weapon_stats",
+    "missing_for_full_gunfeel": [
+      "stand/crouch/jump/land/ladder/fire inaccuracy",
+      "recoil_pattern",
+      "deploy/holster from vdata",
+      "recovery times"
+    ]
+  },
+  "notes": [
+    "点射 400 RPM，三连发约 1200 RPM 并增加散布。"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:yellow_dye"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "bluearchive:yukino",
+    "attachments": {
+      "scope": "bluearchive:scope_yukino",
+      "grip": "bluearchive:grip_yukino",
+      "laser": "bluearchive:laser_yukino"
+    }
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

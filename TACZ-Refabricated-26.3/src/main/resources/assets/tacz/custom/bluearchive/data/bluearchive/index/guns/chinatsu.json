@@ -1,0 +1,9 @@
+{
+  "name": "bluearchive.gun.chinatsu.name",
+  "tooltip": "bluearchive.gun.chinatsu.tooltip",
+  "display": "bluearchive:chinatsu_display",
+  "data": "bluearchive:chinatsu_data",
+  "type": "pistol",
+  "item_type": "modern_kinetic",
+  "sort": 1001
+}

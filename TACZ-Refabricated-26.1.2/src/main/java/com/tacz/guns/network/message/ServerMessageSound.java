@@ -1,0 +1,92 @@
+package com.tacz.guns.network.message;
+
+import com.tacz.guns.GunMod;
+import com.tacz.guns.api.DefaultAssets;
+import com.tacz.guns.client.sound.SoundPlayManager;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import cn.sh1rocu.tacz.api.network.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import cn.sh1rocu.tacz.api.network.PacketType;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+
+public class ServerMessageSound implements FabricPacket {
+    public static final PacketType<ServerMessageSound> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_sound"), ServerMessageSound::new);
+
+    private final int entityId;
+    private final Identifier gunId;
+    private final Identifier gunDisplayId;
+    private final String soundName;
+    private final float volume;
+    private final float pitch;
+    private final int distance;
+
+    public ServerMessageSound(FriendlyByteBuf buf) {
+        this(buf.readVarInt(), buf.readIdentifier(), buf.readIdentifier(), buf.readUtf(), buf.readFloat(), buf.readFloat(), buf.readInt());
+    }
+
+    public ServerMessageSound(int entityId, Identifier gunId, Identifier gunDisplayId, String soundName, float volume, float pitch, int distance) {
+        this.entityId = entityId;
+        this.gunId = gunId;
+        this.gunDisplayId = gunDisplayId;
+        this.soundName = soundName;
+        this.volume = volume;
+        this.pitch = pitch;
+        this.distance = distance;
+    }
+
+    public ServerMessageSound(int entityId, Identifier gunId, String soundName, float volume, float pitch, int distance) {
+        this(entityId, gunId, DefaultAssets.DEFAULT_GUN_DISPLAY_ID, soundName, volume, pitch, distance);
+    }
+
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeVarInt(entityId);
+        buf.writeIdentifier(gunId);
+        buf.writeIdentifier(gunDisplayId);
+        buf.writeUtf(soundName);
+        buf.writeFloat(volume);
+        buf.writeFloat(pitch);
+        buf.writeInt(distance);
+    }
+
+    @Override
+    public PacketType<?> getType() {
+        return TYPE;
+    }
+
+    @Environment(EnvType.CLIENT)
+    public void handle(LocalPlayer player, PacketSender responseSender) {
+        SoundPlayManager.playMessageSound(this);
+    }
+
+    public int getEntityId() {
+        return entityId;
+    }
+
+    public Identifier getGunId() {
+        return gunId;
+    }
+
+    public Identifier getGunDisplayId() {
+        return gunDisplayId;
+    }
+
+    public String getSoundName() {
+        return soundName;
+    }
+
+    public float getVolume() {
+        return volume;
+    }
+
+    public float getPitch() {
+        return pitch;
+    }
+
+    public int getDistance() {
+        return distance;
+    }
+}

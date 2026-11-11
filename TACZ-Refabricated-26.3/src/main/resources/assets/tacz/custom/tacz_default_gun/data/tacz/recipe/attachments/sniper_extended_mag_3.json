@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 36
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 16
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/quartz"
+      },
+      "count": 8
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 5
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "tacz:sniper_extended_mag_3"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -1,0 +1,48 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 45
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 180
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/netherite"
+      },
+      "count": 9
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 900
+    },
+    {
+      "item": {
+        "tag": "tacz:rods/blaze"
+      },
+      "count": 15
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "tacz:m95",
+    "attachments": {
+      "scope": "tacz:scope_contender"
+    }
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

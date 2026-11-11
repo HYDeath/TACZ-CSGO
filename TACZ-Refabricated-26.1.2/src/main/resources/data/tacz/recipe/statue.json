@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " _ ",
+    "QCQ",
+    " C "
+  ],
+  "key": {
+    "_": "minecraft:quartz_slab",
+    "Q": "minecraft:quartz_stairs",
+    "C": "minecraft:chiseled_quartz_block"
+  },
+  "result": {
+    "id": "tacz:statue"
+  }
+}

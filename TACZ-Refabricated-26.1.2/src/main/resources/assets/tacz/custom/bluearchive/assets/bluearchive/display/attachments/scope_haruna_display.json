@@ -1,0 +1,11 @@
+{
+  "model": "bluearchive:attachment/scope_haruna_geo",
+  "slot": "bluearchive:attachment/slot/harunascope",
+  "texture": "bluearchive:attachment/uv/harunascope",
+  "zoom": [
+    4.0,
+    6.0
+  ],
+  "scope": true,
+  "fov": 70.0
+}

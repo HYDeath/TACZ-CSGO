@@ -1,0 +1,39 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 24
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 216
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/quartz"
+      },
+      "count": 9
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 6
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "tacz:p90"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

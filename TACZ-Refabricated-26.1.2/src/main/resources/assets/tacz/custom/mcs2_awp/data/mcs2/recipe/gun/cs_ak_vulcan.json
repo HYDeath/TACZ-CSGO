@@ -1,0 +1,50 @@
+{
+  "type": "tacz:gun_smith_table_crafting",
+  "materials": [
+    {
+      "item": {
+        "item": "minecraft:honeycomb"
+      },
+      "count": 96
+    },
+    {
+      "item": {
+        "tag": "tacz:dyes/light_blue"
+      },
+      "count": 48
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 96
+    },
+    {
+      "item": {
+        "item": "minecraft:quartz"
+      },
+      "count": 48
+    },
+    {
+      "item": {
+        "type": "tacz:partial_nbt",
+        "item": "tacz:modern_kinetic_gun",
+        "nbt": {
+          "GunId": "mcs2:cs_ak"
+        },
+        "count": 1
+      }
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "mcs2:cs_ak_vulcan",
+    "count": 1
+  }
+}

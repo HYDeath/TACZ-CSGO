@@ -1,0 +1,180 @@
+{
+  "schema_version": 3,
+  "id": "ak_47",
+  "display_name": "AK-47",
+  "category": "rifle",
+  "team": "t",
+  "ammo_type": "762mm",
+  "economy": {
+    "price": 2700,
+    "kill_award": 300,
+    "gear_slot": "rifle"
+  },
+  "damage": {
+    "base": 36,
+    "pellets": 1,
+    "head_multiplier": 4.0,
+    "range_modifier": 0.98,
+    "range_interval_cs_units": 500.0,
+    "max_range_cs_units": 8192
+  },
+  "armor": {
+    "ratio_vdata": 1.55,
+    "penetration_display": 0.775,
+    "health_damage_factor_when_armored": 0.775
+  },
+  "fire": {
+    "rpm": 600,
+    "cycle_time_seconds": 0.1,
+    "automatic": true
+  },
+  "ammo": {
+    "magazine": 30,
+    "reserve_ammo": 90,
+    "reserve_magazines": 3,
+    "total_ammo": 120,
+    "reloads_single_shells": false
+  },
+  "reload": {
+    "time_empty_seconds": 2.4,
+    "time_tactical_seconds": 2.4,
+    "discard_remaining_magazine": true,
+    "single_shell": false,
+    "disallow_attack_after_reload_start_seconds": 0.0
+  },
+  "movement": {
+    "max_speed_cs_units_per_second": {
+      "primary": 215.0
+    },
+    "max_speed_blocks_per_second_physical": {
+      "primary": 5.461
+    },
+    "max_speed_blocks_per_second_vanilla_scaled": {
+      "primary": 4.82632
+    }
+  },
+  "movement_accuracy": {
+    "speed_source": "horizontal_velocity",
+    "counter_strafe_is_skill": false,
+    "use_global_player_constants": true,
+    "walk_speed_fraction": 0.52,
+    "duck_speed_fraction": 0.34,
+    "full_inaccuracy_speed_fraction": 0.95,
+    "movement_inaccuracy_curve_exponent": 0.25
+  },
+  "ballistics": {
+    "effective_range_cs_units": 8192,
+    "effective_range_blocks": 208.0768,
+    "distance_scale_blocks_per_cs_unit": 0.0254,
+    "penetration": {
+      "power_vdata": 2.0,
+      "power_display": 200,
+      "max_surfaces": 4
+    }
+  },
+  "accuracy": {
+    "unit": "cs2_spreadsheet_x10000",
+    "crouch": {
+      "primary": 5.41
+    },
+    "stand": {
+      "primary": 7.01
+    },
+    "move": {
+      "primary": 182.07
+    },
+    "ladder": {
+      "primary": 280.6
+    },
+    "jump": {
+      "primary": 147.77
+    },
+    "land": {
+      "primary": 33.63
+    },
+    "fire": {
+      "primary": 7.8
+    },
+    "recovery_time_crouch_seconds": 0.305257,
+    "recovery_time_stand_seconds": 0.368
+  },
+  "recoil": {
+    "seed": 0,
+    "angle": {
+      "primary": 0.0
+    },
+    "angle_variance": {
+      "primary": 70.0
+    },
+    "magnitude": {
+      "primary": 30.0
+    },
+    "magnitude_variance": {
+      "primary": 0.0
+    },
+    "reset_time_seconds": 0.35,
+    "pattern": [],
+    "pattern_status": "seed_only"
+  },
+  "alt_fire": {
+    "kind": "none",
+    "secondary_uses_firing_mode_index": 1
+  },
+  "tagging": {
+    "power_display": 0.6
+  },
+  "minecraft": {
+    "cs2_player_health": 100,
+    "minecraft_player_health": 20,
+    "damage_scale_if_using_20hp": 0.2,
+    "distance_scale": 0.0254,
+    "internal_health_is_cs2_100": true
+  },
+  "data_status": {
+    "completeness": "full_example",
+    "verified_against_vdata": false,
+    "numeric_source": "community_reference_2026-07-20_tradeit_cs2_weapon_stats",
+    "missing_for_full_gunfeel": [
+      "recoil_pattern from CS2 dump",
+      "deploy/holster vdata durations",
+      "inaccuracy jump_initial/apex"
+    ]
+  },
+  "deploy": {
+    "duration_seconds": 1.0
+  },
+  "holster": {
+    "duration_seconds": 0.5
+  },
+  "spread": {
+    "primary": 0.0
+  },
+  "silencer": {
+    "type": "none",
+    "default_attached": false
+  },
+  "presentation": {
+    "sounds": {
+      "shoot": "cs2:weapon.ak47.shoot",
+      "reload": "cs2:weapon.ak47.reload",
+      "deploy": "cs2:weapon.ak47.draw"
+    },
+    "animations": {
+      "class": "ak47"
+    },
+    "tracer": {
+      "particle": "cs2:tracer.rifle",
+      "frequency": {
+        "primary": 1
+      }
+    },
+    "muzzle_flash": {
+      "particle": "cs2:muzzle.rifle",
+      "generate_light": true
+    }
+  },
+  "notes": [
+    "crouch inaccuracy must be lower than stand. v2 示例曾把 7.01/5.41 写反，v3 已纠正。",
+    "第一枪精度由 stand/crouch + 当前水平速度决定，不是松开发射键。"
+  ]
+}

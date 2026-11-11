@@ -1,0 +1,30 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 21
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/copper"
+      },
+      "count": 249
+    },
+    {
+      "item": {
+        "tag": "tacz:gunpowder"
+      },
+      "count": 125
+    }
+  ],
+  "result": {
+    "type": "ammo",
+    "group": "explosives",
+    "id": "tacz:rpg_rocket",
+    "count": 3
+  },
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
+}

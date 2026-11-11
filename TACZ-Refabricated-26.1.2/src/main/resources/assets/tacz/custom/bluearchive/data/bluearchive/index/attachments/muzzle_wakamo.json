@@ -1,0 +1,7 @@
+{
+  "name": "bluearchive.attachment.muzzle_wakamo.name",
+  "tooltip": "bluearchive.attachment.muzzle_wakamo.tooltip",
+  "display": "bluearchive:muzzle_wakamo_display",
+  "data": "bluearchive:muzzle_wakamo_data",
+  "type": "muzzle"
+}

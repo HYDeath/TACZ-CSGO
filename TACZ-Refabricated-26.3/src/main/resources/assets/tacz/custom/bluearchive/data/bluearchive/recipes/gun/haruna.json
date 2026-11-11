@@ -1,0 +1,36 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:black_dye"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "tag": "forge:glass"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "bluearchive:haruna",
+    "attachments": {
+      "scope": "bluearchive:scope_haruna"
+    }
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

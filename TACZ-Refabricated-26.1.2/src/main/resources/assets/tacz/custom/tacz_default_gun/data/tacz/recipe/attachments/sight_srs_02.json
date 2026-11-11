@@ -1,0 +1,27 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 6
+    },
+    {
+      "item": {
+        "tag": "tacz:dusts/redstone"
+      },
+      "count": 2
+    },
+    {
+      "item": {
+        "tag": "tacz:glass"
+      },
+      "count": 2
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "tacz:sight_srs_02"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -1,0 +1,42 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 30
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 150
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 600
+    },
+    {
+      "item": {
+        "tag": "tacz:rods/blaze"
+      },
+      "count": 15
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "tacz:ai_awp",
+    "attachments": {
+      "scope": "tacz:scope_contender"
+    }
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

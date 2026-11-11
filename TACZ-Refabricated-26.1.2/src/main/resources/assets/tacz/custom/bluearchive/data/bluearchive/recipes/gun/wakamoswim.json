@@ -1,0 +1,30 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:white_dye"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "bluearchive:wakamoswim",
+    "attachments": {
+      "muzzle": "bluearchive:muzzle_wakamo"
+    }
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

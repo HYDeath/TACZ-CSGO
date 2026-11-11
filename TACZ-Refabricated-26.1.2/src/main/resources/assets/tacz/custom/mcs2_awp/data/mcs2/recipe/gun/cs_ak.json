@@ -1,0 +1,40 @@
+{
+  "type": "tacz:gun_smith_table_crafting",
+  "materials": [
+    {
+      "item": {
+        "item": "minecraft:oak_log"
+      },
+      "count": 9
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 81
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 3
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 9
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "mcs2:cs_ak",
+    "count": 1
+  }
+}

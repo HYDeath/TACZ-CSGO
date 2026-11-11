@@ -1,0 +1,37 @@
+{
+  "schema_version": 3,
+  "id": "cs2_hitboxes",
+  "verified_against_vdata": false,
+  "notes": [
+    "部位倍率先用本表，再用武器 hitbox_overrides 覆盖。",
+    "头倍率默认 4.0，但 Desert Eagle / M4A1-S 等必须用武器自己的 head_multiplier。",
+    "腿部默认不吃护甲。"
+  ],
+  "hitgroups": {
+    "head": {
+      "multiplier": 4.0,
+      "uses_helmet": true,
+      "uses_kevlar": false
+    },
+    "chest": {
+      "multiplier": 1.0,
+      "uses_helmet": false,
+      "uses_kevlar": true
+    },
+    "stomach": {
+      "multiplier": 1.25,
+      "uses_helmet": false,
+      "uses_kevlar": true
+    },
+    "arms": {
+      "multiplier": 1.0,
+      "uses_helmet": false,
+      "uses_kevlar": true
+    },
+    "legs": {
+      "multiplier": 0.75,
+      "uses_helmet": false,
+      "uses_kevlar": false
+    }
+  }
+}

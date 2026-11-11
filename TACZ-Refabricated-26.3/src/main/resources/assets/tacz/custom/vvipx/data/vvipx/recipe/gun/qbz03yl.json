@@ -1,0 +1,51 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 264
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 204
+    },
+    {
+      "item": {
+        "item": "minecraft:amethyst_shard"
+      },
+      "count": 60
+    },
+    {
+      "item": {
+        "item": "minecraft:dragon_head"
+      },
+      "count": 3
+    },
+    {
+      "item": {
+        "item": "minecraft:lapis_lazuli"
+      },
+      "count": 264
+    },
+    {
+      "item": {
+        "item": "minecraft:glow_ink_sac"
+      },
+      "count": 24
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "vvipx:qbz03yl"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -1,0 +1,8 @@
+{
+    "name": "vvip.gun.ak47qilin.name",
+    "display": "vvip:ak47qilin_display",
+    "data": "vvip:ak47qilin_data",
+    "tooltip": "vvip.gun.ak47qilin.desc",
+    "type": "rifle",
+    "item_type": "modern_kinetic"
+}

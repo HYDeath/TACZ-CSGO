@@ -1,0 +1,114 @@
+{
+  "schema_version": 3,
+  "id": "r8_revolver",
+  "display_name": "R8 Revolver",
+  "category": "pistol",
+  "team": "both",
+  "ammo_type": "357",
+  "economy": {
+    "price": 600,
+    "kill_award": 300
+  },
+  "damage": {
+    "base": 86,
+    "pellets": 1,
+    "head_multiplier": 4.0,
+    "range_modifier": 0.94,
+    "range_interval_cs_units": 500.0,
+    "max_range_cs_units": 8192
+  },
+  "armor": {
+    "ratio_vdata": 1.864,
+    "penetration_display": 0.932,
+    "health_damage_factor_when_armored": 0.932
+  },
+  "fire": {
+    "rpm": 120,
+    "cycle_time_seconds": 0.5,
+    "automatic": false,
+    "revolver": true
+  },
+  "ammo": {
+    "magazine": 8,
+    "reserve_ammo": 16,
+    "reserve_magazines": 2,
+    "total_ammo": 24,
+    "reloads_single_shells": false
+  },
+  "reload": {
+    "time_empty_seconds": 2.3,
+    "time_tactical_seconds": 2.3,
+    "discard_remaining_magazine": true,
+    "single_shell": false
+  },
+  "movement": {
+    "max_speed_cs_units_per_second": {
+      "primary": 180.0
+    },
+    "max_speed_blocks_per_second_physical": {
+      "primary": 4.572
+    },
+    "max_speed_blocks_per_second_vanilla_scaled": {
+      "primary": 4.04064
+    }
+  },
+  "movement_accuracy": {
+    "speed_source": "horizontal_velocity",
+    "counter_strafe_is_skill": false,
+    "use_global_player_constants": true,
+    "walk_speed_fraction": 0.52,
+    "duck_speed_fraction": 0.34,
+    "full_inaccuracy_speed_fraction": 0.95,
+    "movement_inaccuracy_curve_exponent": 0.25
+  },
+  "ballistics": {
+    "effective_range_cs_units": 8192,
+    "effective_range_blocks": 208.0768,
+    "distance_scale_blocks_per_cs_unit": 0.0254,
+    "penetration": {
+      "power_vdata": 2.0,
+      "power_display": 200,
+      "max_surfaces": 4
+    }
+  },
+  "accuracy": {
+    "unit": "cs2_spreadsheet_x10000",
+    "move": {
+      "primary": 0.0
+    }
+  },
+  "recoil": {
+    "magnitude": {
+      "primary": 20.0
+    },
+    "pattern": [],
+    "pattern_status": "missing"
+  },
+  "alt_fire": {
+    "kind": "revolver_charge",
+    "secondary_uses_firing_mode_index": 1
+  },
+  "tagging": {
+    "power_display": 0.6
+  },
+  "minecraft": {
+    "cs2_player_health": 100,
+    "minecraft_player_health": 20,
+    "damage_scale_if_using_20hp": 0.2,
+    "distance_scale": 0.0254,
+    "internal_health_is_cs2_100": true
+  },
+  "data_status": {
+    "completeness": "combat_reference",
+    "verified_against_vdata": false,
+    "numeric_source": "community_reference_2026-07-20_tradeit_cs2_weapon_stats",
+    "missing_for_full_gunfeel": [
+      "charged vs rapid inaccuracy",
+      "recoil_pattern",
+      "charge time"
+    ]
+  },
+  "notes": [
+    "primary 为蓄力约 120 RPM；快速射击约 150 RPM，精度不同。跑动散布需从 vdata 补。move inaccuracy 暂置 0。"
+  ]
+}

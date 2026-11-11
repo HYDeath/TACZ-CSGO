@@ -1,0 +1,40 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.tacz.guns.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "tacz.refmap.json",
+  "mixins": [
+    "common.LivingEntityMixin",
+    "common.ServerGamePacketListenerImplMixin",
+    "common.ServerPlayerMixin",
+    "common.ServerPlayNetHandlerMixin"
+  ],
+  "client": [
+        "client.AbstractButtonMixin",
+        "client.EntityRendererNametagMixin",
+        "client.EntityRendererTextDisplayMixin",
+    "client.ArmedEntityRenderStateMixin",
+    "client.GameRendererMixin",
+    "client.GlCommandEncoderScopeDepthCopyMixin",
+    "client.PreparedRenderTypeScopeMixin",
+    "client.RenderTypeSetupAccessor",
+    "client.HumanoidModelMixin",
+    "client.ItemInHandLayerMixin",
+    "client.ItemInHandRendererMixin",
+    "client.KeyboardInputWalkMixin",
+    "client.LanguageMixin",
+    "client.EntityStepSoundMixin",
+    "client.LocalPlayerMixin",
+    "client.MouseHandlerMixin",
+    "client.PlayerModelMixin",
+    "client.SoundManagerPreparationsMixin",
+    "client.StairBlockAccessor"
+  ],
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  },
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

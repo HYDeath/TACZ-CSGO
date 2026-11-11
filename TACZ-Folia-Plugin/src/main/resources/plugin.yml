@@ -1,0 +1,13 @@
+name: YG-TACZProtect
+version: '${version}'
+main: cn.yaoguang.taczprotect.TaczProtectPlugin
+api-version: '1.21'
+folia-supported: true
+softdepend: [Vault, CMI, PlayerPoints]
+commands:
+  taczprotect:
+    description: Manage TACZ gun protection
+    usage: /taczprotect <buy|status|pause|resume|renew|admin>
+permissions:
+  taczprotect.admin:
+    default: op

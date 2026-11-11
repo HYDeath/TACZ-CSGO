@@ -1,0 +1,9 @@
+{
+    "name": "vvip.gun.jtlly.name",
+    "display": "vvip:jtlly_display",
+    "data": "vvip:jtlly_data",
+    "tooltip": "vvip.gun.jtlly.desc",
+    "type": "mg",
+    "item_type": "modern_kinetic",
+    "sort": 12
+}

@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 144
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/lapis"
+      },
+      "count": 18
+    },
+    {
+      "item": {
+        "item": "string"
+      },
+      "count": 36
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "lradd:nitro_505"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

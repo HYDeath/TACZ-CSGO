@@ -1,0 +1,7 @@
+{
+  "name": "cs2_wt.gun.ak47.name",
+  "display": "cs2_wt:ak47_display",
+  "data": "cs2_wt:ak47_data",
+  "tooltip": "cs2_wt.gun.ak47.desc",
+  "type": "rifle"
+}

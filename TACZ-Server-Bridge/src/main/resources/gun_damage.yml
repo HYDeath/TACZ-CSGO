@@ -1,0 +1,5421 @@
+# 自动生成: TACZ 服务端权威枪械弹道数据（逻辑 GunId，已去除 12-hex 构建副本）
+# damage=整次扳机原始伤害 pellets=每次扳机弹丸数 inaccuracy=各姿态散布 armor-ignore=无视护甲比例
+schema-version: 3
+default:
+  damage: 5.0
+  head: 4.0
+  chest: 1.0
+  stomach: 1.25
+  limb: 0.75
+  armor-ignore: 0.0
+  pellets: 1
+  inaccuracy:
+    stand: 5.0
+    move: 5.75
+    sneak: 3.5
+    lie: 2.5
+    aim: 0.15
+  shield-policy: BLOCK
+  shield-durability-damage: 10
+  shield-front-half-angle: 90
+  normalization:
+    enabled: false
+    health: 20.0
+    scale: 45.0
+    max: 20.0
+  hitbox:
+    head: 4.0
+    chest: 1.0
+    stomach: 1.25
+    limb: 0.75
+  armor:
+    low-reduction: 0.20
+    low-levels: 20
+    max-reduction: 0.80
+    high-levels: 1020
+guns:
+
+  "cs2guns:ak47_bamboo":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_bamboo_gold":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_cuihuo":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_hongxian":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_huoshe":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_keranbing":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_kulou":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_mma":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_moyan":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_qxmw":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_ranliao":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_red":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_sakura":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_tengman":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_weimian":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_yehe":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_yehe_a":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_yehe_gold":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_yehe_s":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:ak47_zuojiu":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:awp_beng":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 6.5
+      move: 11
+      sneak: 5.5
+      lie: 4.5
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:awp_erximofu":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 6.5
+      move: 11
+      sneak: 5.5
+      lie: 4.5
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:awp_hsmy":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 6.5
+      move: 11
+      sneak: 5.5
+      lie: 4.5
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:awp_leiji":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 6.5
+      move: 11
+      sneak: 5.5
+      lie: 4.5
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:awp_longju":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 6.5
+      move: 11
+      sneak: 5.5
+      lie: 4.5
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:awp_longju_gold":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 6.5
+      move: 11
+      sneak: 5.5
+      lie: 4.5
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:awp_maomaogougou":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 6.5
+      move: 11
+      sneak: 5.5
+      lie: 4.5
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:deagle_fire":
+    damage: 8
+    head: 5
+    armor-ignore: 0.8
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 12
+      sneak: 3.5
+      lie: 2.5
+      aim: 100
+    adjust:
+      - "15:8"
+      - "30:7.5"
+      - "50:6.8"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:deagle_jumang":
+    damage: 8
+    head: 5
+    armor-ignore: 0.8
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 12
+      sneak: 3.5
+      lie: 2.5
+      aim: 100
+    adjust:
+      - "15:8"
+      - "30:7.5"
+      - "50:6.8"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:deagle_rlfb":
+    damage: 8
+    head: 5
+    armor-ignore: 0.8
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 12
+      sneak: 3.5
+      lie: 2.5
+      aim: 100
+    adjust:
+      - "15:8"
+      - "30:7.5"
+      - "50:6.8"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:deagle_zongheng":
+    damage: 8
+    head: 5
+    armor-ignore: 0.8
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 12
+      sneak: 3.5
+      lie: 2.5
+      aim: 100
+    adjust:
+      - "15:8"
+      - "30:7.5"
+      - "50:6.8"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock17_bushigemen":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock17_gammaduopule":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock17_gammaduopule_s":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock17_jianbian":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock17_nuke":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_bilibili":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_burnt":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_camouflage":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_cat":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_copper":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_cordon":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_creeper":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_crystal":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_dust":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_express":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_fog":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_gold":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_hz":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_ice":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_machinery":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_meat":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_poison":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_porcelain":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_silver":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:glock_17_wave":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:m4a1s_dhcl":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:m4a1s_dhcl_s":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:m4a1s_taix":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:m4a4_fcjy":
+    damage: 5.7
+    head: 3.8
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 0.25
+      move: 35
+      sneak: 0.15
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:5.7"
+      - "20:5.7"
+      - "45:5"
+      - "-1:4.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:m4a4_fswj":
+    damage: 5.7
+    head: 3.8
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 0.25
+      move: 35
+      sneak: 0.15
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:5.7"
+      - "20:5.7"
+      - "45:5"
+      - "-1:4.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:m4a4_paoxiao":
+    damage: 5.7
+    head: 3.8
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 0.25
+      move: 35
+      sneak: 0.15
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:5.7"
+      - "20:5.7"
+      - "45:5"
+      - "-1:4.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:m4a4_yuanpi":
+    damage: 5.7
+    head: 3.8
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 0.25
+      move: 35
+      sneak: 0.15
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:5.7"
+      - "20:5.7"
+      - "45:5"
+      - "-1:4.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:usp_naodong":
+    damage: 5.2
+    head: 4.1
+    armor-ignore: 0.83
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 5.5
+      sneak: 0
+      lie: 9
+      aim: 6.8
+    adjust:
+      - "15:5.2"
+      - "35:4.5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:usp_yeshou":
+    damage: 5.2
+    head: 4.1
+    armor-ignore: 0.83
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 5.5
+      sneak: 0
+      lie: 9
+      aim: 6.8
+    adjust:
+      - "15:5.2"
+      - "35:4.5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak_abyssal_apparition":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak_asiimov":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak_elite_build":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak_fire_serpent":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak_green_laminate":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak_vulcan":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_awp":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 12
+      move: 18
+      sneak: 6
+      lie: 15
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_awp_dragon_lore":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 12
+      move: 18
+      sneak: 6
+      lie: 15
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_awp_fade":
+    damage: 40
+    head: 2.25
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 12
+      move: 18
+      sneak: 6
+      lie: 15
+      aim: 0.05
+    adjust:
+      - "80:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_glock":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_glock_bunsen_burner":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_glock_candy_apple":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_glock_dragon_tattoo":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_glock_high_beam":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_glock_moonrise":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_glock_reactor":
+    damage: 4.5
+    head: 5.6
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.26
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "10:4.5"
+      - "20:2.5"
+      - "45:2"
+      - "-1:1.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s_atomic_alloy":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s_blue_phosphor":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s_chantico_fire":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s_emphorosaur_s":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s_hot_rod":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s_knight":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s_nitro":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_m4a1s_printstream":
+    damage: 6
+    head: 3.5
+    armor-ignore: 0.84
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 15
+      sneak: 0.1
+      lie: 9
+      aim: 1000
+    adjust:
+      - "10:6"
+      - "20:6"
+      - "45:5.2"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_usp":
+    damage: 5.2
+    head: 4.1
+    armor-ignore: 0.83
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 5.5
+      sneak: 0
+      lie: 9
+      aim: 6.8
+    adjust:
+      - "15:5.2"
+      - "35:4.5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_usp_printstream":
+    damage: 5.2
+    head: 4.1
+    armor-ignore: 0.83
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 5.5
+      sneak: 0
+      lie: 9
+      aim: 6.8
+    adjust:
+      - "15:5.2"
+      - "35:4.5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_usp_royal_blue":
+    damage: 5.2
+    head: 4.1
+    armor-ignore: 0.83
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 5.5
+      sneak: 0
+      lie: 9
+      aim: 6.8
+    adjust:
+      - "15:5.2"
+      - "35:4.5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_usp_stainless":
+    damage: 5.2
+    head: 4.1
+    armor-ignore: 0.83
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 5.5
+      sneak: 0
+      lie: 9
+      aim: 6.8
+    adjust:
+      - "15:5.2"
+      - "35:4.5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_usp_whiteout":
+    damage: 5.2
+    head: 4.1
+    armor-ignore: 0.83
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 5.5
+      sneak: 0
+      lie: 9
+      aim: 6.8
+    adjust:
+      - "15:5.2"
+      - "35:4.5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:ct_knife":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:t_knife":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:aa12":
+    damage: 30
+    head: 1.33
+    armor-ignore: 0
+    pellets: 10
+    inaccuracy:
+      stand: 4.5
+      move: 4.75
+      sneak: 4
+      lie: 4
+      aim: 4
+    adjust:
+      - "15:30"
+      - "30:25"
+      - "-1:15"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:ai_awp":
+    damage: 42
+    head: 2
+    armor-ignore: 0.6
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 3
+      lie: 2.5
+      aim: 0.05
+    adjust:
+      - "80:42"
+      - "160:36"
+      - "-1:26"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:ak47":
+    damage: 9
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.5
+      move: 5
+      sneak: 2.5
+      lie: 1.5
+      aim: 0.15
+    adjust:
+      - "30:9"
+      - "60:7.5"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:aug":
+    damage: 7
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 3.75
+      move: 4.5
+      sneak: 2.5
+      lie: 1.5
+      aim: 0.1375
+    adjust:
+      - "28:7"
+      - "65:6"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:b93r":
+    damage: 7.5
+    head: 1.25
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 2.65
+      move: 2.95
+      sneak: 1.5
+      lie: 1
+      aim: 0.17
+    adjust:
+      - "16:7.5"
+      - "32:6"
+      - "48:4"
+      - "-1:3"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:cz75":
+    damage: 5
+    head: 1.3
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 2.5
+      move: 2.75
+      sneak: 1.5
+      lie: 1
+      aim: 0.2
+    adjust:
+      - "15:5"
+      - "35:4"
+      - "-1:3"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:db_long":
+    damage: 30
+    head: 1.2
+    armor-ignore: 0.33
+    pellets: 10
+    inaccuracy:
+      stand: 3.25
+      move: 3.75
+      sneak: 3
+      lie: 3
+      aim: 2.25
+    adjust:
+      - "16:30"
+      - "24:25"
+      - "-1:15"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:db_short":
+    damage: 24
+    head: 1.25
+    armor-ignore: 0.33
+    pellets: 16
+    inaccuracy:
+      stand: 4.5
+      move: 4.75
+      sneak: 4
+      lie: 4
+      aim: 4
+    adjust:
+      - "5:24"
+      - "9:18"
+      - "-1:12"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:deagle":
+    damage: 16
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4
+      move: 4.5
+      sneak: 2.25
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "15:16"
+      - "30:14"
+      - "50:12"
+      - "-1:10"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:deagle_golden":
+    damage: 12
+    head: 1.8
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 3
+      move: 3.5
+      sneak: 2
+      lie: 1.2
+      aim: 0.1
+    adjust:
+      - "18:12"
+      - "36:11"
+      - "55:9"
+      - "-1:7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:fn_evolys":
+    damage: 12
+    head: 1.6
+    armor-ignore: 0.4
+    pellets: 1
+    inaccuracy:
+      stand: 5.75
+      move: 5.5
+      sneak: 3
+      lie: 2
+      aim: 0.175
+    adjust:
+      - "40:12"
+      - "80:8"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:fn_fal":
+    damage: 13
+    head: 1.8
+    armor-ignore: 0.4
+    pellets: 1
+    inaccuracy:
+      stand: 6
+      move: 6.5
+      sneak: 2.5
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "45:13"
+      - "90:9.5"
+      - "-1:8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:g36k":
+    damage: 7
+    head: 1.5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 3.75
+      move: 4.25
+      sneak: 2.5
+      lie: 1.5
+      aim: 0.11
+    adjust:
+      - "45:7"
+      - "72:6"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:glock_17":
+    damage: 6
+    head: 1.5
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 2
+      move: 2.5
+      sneak: 1.5
+      lie: 0.75
+      aim: 0.2
+    adjust:
+      - "18:7"
+      - "45:5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:hk416d":
+    damage: 6.5
+    head: 1.5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 4.75
+      move: 5
+      sneak: 2.25
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "30:6.5"
+      - "60:5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:hk_g3":
+    damage: 12
+    head: 1.5
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 3
+      lie: 2
+      aim: 0.1
+    adjust:
+      - "35:12"
+      - "80:9"
+      - "-1:7.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:hk_mk23":
+    damage: 12
+    head: 1.75
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 2.25
+      move: 3.25
+      sneak: 1.25
+      lie: 0.75
+      aim: 0.05
+    adjust:
+      - "20:12"
+      - "50:11"
+      - "-1:9"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:hk_mp5a5":
+    damage: 6
+    head: 1.25
+    armor-ignore: 0.15
+    pellets: 1
+    inaccuracy:
+      stand: 3.5
+      move: 4.5
+      sneak: 2.25
+      lie: 1.5
+      aim: 0.175
+    adjust:
+      - "18:6"
+      - "40:5"
+      - "65:4.5"
+      - "-1:3.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:kar98":
+    damage: 26
+    head: 1.85
+    armor-ignore: 0.4
+    pellets: 1
+    inaccuracy:
+      stand: 6
+      move: 6.5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "40:26"
+      - "80:22"
+      - "-1:15"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:lonetrail":
+    damage: 21.5
+    head: 1.75
+    armor-ignore: 0.4
+    pellets: 1
+    inaccuracy:
+      stand: 1.25
+      move: 2.5
+      sneak: 1.75
+      lie: 1
+      aim: 0.11
+    adjust:
+      - "45:24"
+      - "75:21"
+      - "-1:18"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m1014":
+    damage: 40
+    head: 1.33
+    armor-ignore: 0.25
+    pellets: 8
+    inaccuracy:
+      stand: 4.1
+      move: 4.1
+      sneak: 4
+      lie: 3.95
+      aim: 3.9
+    adjust:
+      - "14:40"
+      - "28:32"
+      - "-1:24"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m107":
+    damage: 55
+    head: 1.5
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.05
+    adjust:
+      - "65:50"
+      - "120:40"
+      - "-1:35"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m16a1":
+    damage: 8
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 3.75
+      move: 4.5
+      sneak: 2.5
+      lie: 1.75
+      aim: 0.1
+    adjust:
+      - "45:8.5"
+      - "70:7"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m16a4":
+    damage: 8
+    head: 1.35
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 3.75
+      move: 4.5
+      sneak: 2
+      lie: 1.5
+      aim: 0.12
+    adjust:
+      - "45:8"
+      - "70:6.5"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m1911":
+    damage: 11
+    head: 1.5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 1.5
+      move: 1.75
+      sneak: 0.95
+      lie: 0.75
+      aim: 0.16
+    adjust:
+      - "19:11"
+      - "40:9"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m249":
+    damage: 7.5
+    head: 1.5
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 5.25
+      move: 5.5
+      sneak: 3
+      lie: 2
+      aim: 0.175
+    adjust:
+      - "35:7"
+      - "80:5.5"
+      - "-1:4.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m320":
+    damage: 10
+    head: 1
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 1.5
+      move: 2.5
+      sneak: 1
+      lie: 0.5
+      aim: 0.2
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m4a1":
+    damage: 6.5
+    head: 1.5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 2.75
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "25:6.5"
+      - "60:5.5"
+      - "-1:4.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m700":
+    damage: 24
+    head: 2
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 6
+      sneak: 3
+      lie: 2
+      aim: 0.08
+    adjust:
+      - "48:24"
+      - "96:19"
+      - "190:16"
+      - "-1:14"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m870":
+    damage: 36
+    head: 1.33
+    armor-ignore: 0.25
+    pellets: 9
+    inaccuracy:
+      stand: 3.65
+      move: 3.7
+      sneak: 3.65
+      lie: 3.5
+      aim: 3.5
+    adjust:
+      - "18:36"
+      - "32:27"
+      - "-1:18"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m95":
+    damage: 75
+    head: 2.5
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.05
+    adjust:
+      - "75:75"
+      - "150:65"
+      - "-1:50"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:m9a4":
+    damage: 6
+    head: 1.5
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 2
+      move: 2.5
+      sneak: 1.5
+      lie: 0.75
+      aim: 0.2
+    adjust:
+      - "18:7"
+      - "45:5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:minigun":
+    damage: 8
+    head: 1.5
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 2.25
+      move: 3
+      sneak: 2.25
+      lie: 2.25
+      aim: 0.8
+    adjust:
+      - "50:8"
+      - "95:7"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:mk14":
+    damage: 16
+    head: 1.75
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 5.5
+      move: 6
+      sneak: 3
+      lie: 2
+      aim: 0.05
+    adjust:
+      - "60:16"
+      - "120:13.5"
+      - "-1:10.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:p320":
+    damage: 10
+    head: 1.75
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 1.8
+      move: 2
+      sneak: 1.25
+      lie: 0.75
+      aim: 0.175
+    adjust:
+      - "20:10"
+      - "50:7"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:p90":
+    damage: 5.5
+    head: 1.25
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 3.5
+      move: 4
+      sneak: 1.75
+      lie: 1
+      aim: 0.14
+    adjust:
+      - "14:5.5"
+      - "36:4.5"
+      - "50:4"
+      - "-1:3"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:qbz_191":
+    damage: 7.5
+    head: 1.5
+    armor-ignore: 0.4
+    pellets: 1
+    inaccuracy:
+      stand: 4
+      move: 5
+      sneak: 2
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "40:7.5"
+      - "75:6"
+      - "-1:4.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:qbz_95":
+    damage: 7.5
+    head: 1.5
+    armor-ignore: 0.4
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 2.5
+      lie: 1.75
+      aim: 0.15
+    adjust:
+      - "25:7.5"
+      - "45:6"
+      - "-1:4.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:rhino357":
+    damage: 10.5
+    head: 1.75
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 3.5
+      move: 5.5
+      sneak: 2.25
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "25:10.5"
+      - "35:8.5"
+      - "50:6"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:rpg7":
+    damage: 20
+    head: 1
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 3
+      move: 4
+      sneak: 2
+      lie: 1.5
+      aim: 0.25
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:rpk":
+    damage: 10
+    head: 1.5
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 4
+      move: 4.55
+      sneak: 3.25
+      lie: 2
+      aim: 0.15
+    adjust:
+      - "36:10"
+      - "64:7"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:scar_h":
+    damage: 14
+    head: 1.5
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 5.5
+      move: 6
+      sneak: 2.75
+      lie: 1.6
+      aim: 0.075
+    adjust:
+      - "35:14"
+      - "85:11"
+      - "-1:9"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:scar_l":
+    damage: 7.5
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 2.5
+      lie: 1.5
+      aim: 0.125
+    adjust:
+      - "30:7.5"
+      - "70:6"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:sks_tactical":
+    damage: 11
+    head: 2
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 7
+      move: 8.5
+      sneak: 6.5
+      lie: 6
+      aim: 0.075
+    adjust:
+      - "55:11"
+      - "110:9"
+      - "-1:7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:spas_12":
+    damage: 64
+    head: 1.33
+    armor-ignore: 0.25
+    pellets: 8
+    inaccuracy:
+      stand: 2.85
+      move: 2.9
+      sneak: 2.75
+      lie: 2.6
+      aim: 2.6
+    adjust:
+      - "15:64"
+      - "30:40"
+      - "-1:24"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:spr15hb":
+    damage: 10
+    head: 1.75
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 3.875
+      move: 4.5
+      sneak: 2.5
+      lie: 1.5
+      aim: 0.08
+    adjust:
+      - "40:10"
+      - "72:8"
+      - "-1:7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:springfield1873":
+    damage: 35
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 3.25
+      move: 3.5
+      sneak: 1.75
+      lie: 1
+      aim: 0.21
+    adjust:
+      - "40:35"
+      - "64:28"
+      - "88:19"
+      - "-1:16"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:taurus500":
+    damage: 40
+    head: 2
+    armor-ignore: 0.5
+    pellets: 1
+    inaccuracy:
+      stand: 3.5
+      move: 5.5
+      sneak: 2.25
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "40:40"
+      - "55:30"
+      - "75:20"
+      - "-1:15"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:taurus943":
+    damage: 6
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 3
+      move: 3.5
+      sneak: 1.25
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "15:6"
+      - "25:4.5"
+      - "30:3"
+      - "-1:3"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:timeless50":
+    damage: 15
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 3
+      move: 4
+      sneak: 2
+      lie: 1.5
+      aim: 0.1
+    adjust:
+      - "20:16"
+      - "50:14"
+      - "-1:9"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:type_81":
+    damage: 9
+    head: 1.5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 2.5
+      lie: 1.5
+      aim: 0.125
+    adjust:
+      - "25:9"
+      - "55:7"
+      - "-1:4.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:ump45":
+    damage: 9
+    head: 1.5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 3.25
+      move: 4
+      sneak: 2
+      lie: 1.25
+      aim: 0.2
+    adjust:
+      - "30:9"
+      - "55:7"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:uzi":
+    damage: 6.5
+    head: 1.25
+    armor-ignore: 0.15
+    pellets: 1
+    inaccuracy:
+      stand: 3.5
+      move: 4
+      sneak: 2
+      lie: 1
+      aim: 0.22
+    adjust:
+      - "24:6.5"
+      - "50:5.5"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "tacz:vector45":
+    damage: 7
+    head: 1.25
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 3.5
+      move: 4.5
+      sneak: 2
+      lie: 1
+      aim: 0.175
+    adjust:
+      - "15:7"
+      - "36:5.5"
+      - "50:4.5"
+      - "-1:3.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:ako":
+    damage: 8
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:8"
+      - "14.5:7.5"
+      - "29.5:4.5"
+      - "49.5:4"
+      - "-1:3.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:ayane":
+    damage: 8
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:8"
+      - "14.5:5"
+      - "29.5:4.5"
+      - "49.5:4"
+      - "-1:3.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:azusa":
+    damage: 12
+    head: 1.6
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:12"
+      - "8.5:11"
+      - "17.5:10"
+      - "32:9"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:chinatsu":
+    damage: 8
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:8"
+      - "14.5:5"
+      - "29.5:4.5"
+      - "49.5:4"
+      - "-1:3.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:fuuka":
+    damage: 7
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:haruna":
+    damage: 50
+    head: 1.8
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:60"
+      - "8.5:50"
+      - "17.5:45"
+      - "32:40"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:hina":
+    damage: 15
+    head: 1.8
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:20"
+      - "8.5:15"
+      - "17.5:9"
+      - "32:8.5"
+      - "-1:8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:hoshino":
+    damage: 75
+    head: 1.1
+    pellets: 30
+    inaccuracy:
+      stand: 4.45
+      move: 5.25
+      sneak: 2.9
+      lie: 2
+      aim: 2
+    adjust:
+      - "1.5:100"
+      - "20:75"
+      - "35:70"
+      - "-1:60"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:ibuki":
+    damage: 12
+    head: 1.5
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:12"
+      - "8.5:11"
+      - "17.5:10"
+      - "32:9"
+      - "-1:8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:iroha":
+    damage: 8
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:7"
+      - "14.5:6"
+      - "29.5:4.5"
+      - "49.5:4"
+      - "-1:3.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:kurumi":
+    damage: 9
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:8"
+      - "14.5:7"
+      - "29.5:6.5"
+      - "49.5:5.5"
+      - "-1:1"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:makoto":
+    damage: 30
+    head: 2.5
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 9
+      move: 12.5
+      sneak: 7.5
+      lie: 6
+      aim: 0.05
+    adjust:
+      - "75:75"
+      - "150:50"
+      - "-1:30"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:midori":
+    damage: 18
+    head: 2.5
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 9
+      move: 12.5
+      sneak: 7.5
+      lie: 6
+      aim: 0.05
+    adjust:
+      - "75:20"
+      - "150:18"
+      - "-1:10"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:mika":
+    damage: 15
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:20"
+      - "14.5:15"
+      - "29.5:14"
+      - "49.5:10"
+      - "-1:7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:miku":
+    damage: 30
+    head: 1.1
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:miyako":
+    damage: 7
+    head: 1.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:7"
+      - "14.5:6"
+      - "29.5:5"
+      - "49.5:4"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:miyuu":
+    damage: 50
+    head: 2.5
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 9
+      move: 12.5
+      sneak: 7.5
+      lie: 6
+      aim: 0.05
+    adjust:
+      - "75:75"
+      - "150:50"
+      - "-1:50"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:moe":
+    damage: 8
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:8"
+      - "14.5:6"
+      - "29.5:5"
+      - "49.5:4"
+      - "-1:3.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:momoi":
+    damage: 15
+    head: 1.5
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:20"
+      - "8.5:15"
+      - "17.5:10"
+      - "32:9"
+      - "-1:8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:natsu":
+    damage: 7
+    head: 1.25
+    armor-ignore: 0.05
+    pellets: 1
+    inaccuracy:
+      stand: 3.5
+      move: 4.2
+      sneak: 2.8
+      lie: 2.2
+      aim: 0.2
+    adjust:
+      - "0.5:7"
+      - "19.5:6.5"
+      - "39.5:5"
+      - "59.5:4"
+      - "-1:3.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:niko":
+    damage: 60
+    head: 1.1
+    pellets: 30
+    inaccuracy:
+      stand: 4.45
+      move: 5.25
+      sneak: 2.9
+      lie: 2
+      aim: 2
+    adjust:
+      - "1.5:100"
+      - "20:60"
+      - "35:50"
+      - "-1:35"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:noa":
+    damage: 8
+    head: 1.5
+    armor-ignore: 0.1
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:8"
+      - "14.5:7"
+      - "29.5:6"
+      - "49.5:5"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:nonomi":
+    damage: 10
+    head: 1.1
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:10"
+      - "8.5:9.5"
+      - "17.5:9"
+      - "32:8.5"
+      - "-1:8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:otogi":
+    damage: 100
+    head: 2.5
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 9
+      move: 12.5
+      sneak: 7.5
+      lie: 6
+      aim: 0.05
+    adjust:
+      - "75:200"
+      - "150:100"
+      - "-1:70"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:serika":
+    damage: 12
+    head: 1.6
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:15"
+      - "8.5:12"
+      - "17.5:12"
+      - "32:10"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:shiroko":
+    damage: 12
+    head: 1.8
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:15"
+      - "8.5:12"
+      - "17.5:10"
+      - "32:8"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:toki":
+    damage: 10
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 3.75
+      move: 4.5
+      sneak: 3.25
+      lie: 4
+      aim: 0.1
+    adjust:
+      - "30:10"
+      - "70:9"
+      - "-1:8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:wakamoswim":
+    damage: 50
+    head: 2.5
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 9
+      move: 12.5
+      sneak: 7.5
+      lie: 6
+      aim: 0.05
+    adjust:
+      - "75:75"
+      - "150:50"
+      - "-1:50"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:yukino":
+    damage: 12
+    head: 1.5
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.25
+      sneak: 0.9
+      lie: 0.6
+      aim: 0.12
+    adjust:
+      - "1:12"
+      - "8.5:10"
+      - "17.5:8"
+      - "32:6"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:yuuka":
+    damage: 8
+    head: 2
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 4.25
+      move: 5
+      sneak: 3.5
+      lie: 2.5
+      aim: 0.1
+    adjust:
+      - "0.5:9"
+      - "14.5:8"
+      - "29.5:7"
+      - "49.5:6"
+      - "-1:5"
+
+# ── Auto-injected missing packs ─────────────────────────────────────────────
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_asiimov":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_damascussteel":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_duopule":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_forest":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_gamaduopule":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_graphene":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_lore":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_pinkduopule":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_slaughter":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_sp":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_water":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:butterfly_knife_web":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:ct_knife":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:karambit":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:karambit_duopule":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:karambit_fade":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:karambit_marblefade":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:m9":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:m9_dammadoppler_special":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:m9_jianbian":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:m9_rusted":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:m9_wet":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2knife:t_knife":
+    damage: 13
+    head: 0
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.2
+      sneak: 0.3
+      lie: 9
+      aim: 2.5
+    adjust:
+      - "-1:13"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:ak47":
+    damage: 33.5
+    head: 2
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 1
+      move: 1.275
+      sneak: 0.8
+      lie: 0.8
+      aim: 0.6
+    adjust:
+      - "28:33.5"
+      - "48:23.2"
+      - "66:12.5"
+      - "-1:8.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:awp":
+    damage: 98
+    head: 4.0
+    chest: 1.0
+    stomach: 1.25
+    limb: 0.75
+    armor-ignore: 0.6
+    pellets: 1
+    inaccuracy:
+      stand: 10.5
+      move: 14
+      sneak: 9.5
+      lie: 5.5
+      aim: 0.15
+    adjust:
+      - "100:98"
+      - "200:72"
+      - "-1:46"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:deagle":
+    damage: 38
+    head: 2.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 0.6
+      move: 0.8
+      sneak: 0.4
+      lie: 0.4
+      aim: 0.3
+    adjust:
+      - "18:38"
+      - "36:32"
+      - "48:27"
+      - "60:23"
+      - "-1:18"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:galilar":
+    damage: 32
+    head: 2
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 0.525
+      move: 0.625
+      sneak: 0.45
+      lie: 0.45
+      aim: 0.1
+    adjust:
+      - "28:32"
+      - "52:25"
+      - "70:20"
+      - "-1:18"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:glock_18":
+    damage: 25
+    head: 1.5
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.25
+      move: 0.5
+      sneak: 0.15
+      lie: 0.15
+      aim: 0.05
+    adjust:
+      - "16:25"
+      - "33:21.5"
+      - "48:18"
+      - "-1:15"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:m4a1":
+    damage: 28
+    head: 1.5
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 0.45
+      move: 0.65
+      sneak: 0.35
+      lie: 0.35
+      aim: 0.1
+    adjust:
+      - "30:28"
+      - "55:22"
+      - "75:19"
+      - "-1:16.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:mac10":
+    damage: 18
+    head: 3
+    armor-ignore: 0.15
+    pellets: 1
+    inaccuracy:
+      stand: 0.35
+      move: 0.5
+      sneak: 0.25
+      lie: 0.25
+      aim: 0.08
+    adjust:
+      - "25:18"
+      - "50:15.5"
+      - "80:12"
+      - "-1:10"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:mag7":
+    damage: 130
+    head: 4.4
+    chest: 1.0
+    stomach: 1.25
+    limb: 0.75
+    armor-ignore: 0
+    pellets: 8
+    inaccuracy:
+      stand: 5.65
+      move: 6.7
+      sneak: 5.65
+      lie: 5.65
+      aim: 4.5
+    adjust:
+      - "6:130"
+      - "12:85"
+      - "20:40"
+      - "-1:22"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:nova":
+    damage: 36
+    head: 1.33
+    armor-ignore: 0.25
+    pellets: 9
+    inaccuracy:
+      stand: 3.65
+      move: 3.7
+      sneak: 3.65
+      lie: 3.5
+      aim: 3.5
+    adjust:
+      - "18:36"
+      - "32:27"
+      - "-1:18"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:xm1014":
+    damage: 40
+    head: 1.33
+    armor-ignore: 0.25
+    pellets: 8
+    inaccuracy:
+      stand: 4.1
+      move: 4.1
+      sneak: 4
+      lie: 3.95
+      aim: 3.9
+    adjust:
+      - "14:40"
+      - "28:32"
+      - "-1:24"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:sawedoff":
+    damage: 24
+    head: 1.25
+    armor-ignore: 0.33
+    pellets: 16
+    inaccuracy:
+      stand: 4.5
+      move: 4.75
+      sneak: 4
+      lie: 4
+      aim: 4
+    adjust:
+      - "5:24"
+      - "9:18"
+      - "-1:12"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:mp9":
+    damage: 20
+    head: 2.5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 0.65
+      move: 0.75
+      sneak: 0.55
+      lie: 0.55
+      aim: 0.03
+    adjust:
+      - "22:20"
+      - "40:15"
+      - "65:9"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:usp":
+    damage: 28
+    head: 1.5
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.25
+      move: 0.5
+      sneak: 0.15
+      lie: 0.15
+      aim: 0.05
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:acr":
+    damage: 6.5
+    head: 1.75
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 1.45
+      move: 2.3
+      sneak: 1.025
+      lie: 0.75
+      aim: 0.1
+    adjust:
+      - "1:7.25"
+      - "6:6.5"
+      - "12:6.2"
+      - "25:5.9"
+      - "-1:5.4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:aug":
+    damage: 6.5
+    head: 4
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.45
+      move: 30
+      sneak: 0.4
+      lie: 0.3
+      aim: 0.1
+    adjust:
+      - "15:6.5"
+      - "24:6.2"
+      - "30:6"
+      - "45:5.75"
+      - "60:5.2"
+      - "80:5"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:axmc":
+    damage: 36.5
+    head: 2
+    armor-ignore: 0.65
+    pellets: 1
+    inaccuracy:
+      stand: 7.5
+      move: 13
+      sneak: 5.5
+      lie: 3.5
+      aim: 0.015
+    adjust:
+      - "4:46"
+      - "10:42.5"
+      - "60:36.5"
+      - "85:32"
+      - "-1:27.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:bam4":
+    damage: 9
+    head: 2.5
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.75
+      move: 1.85
+      sneak: 0.65
+      lie: 0.45
+      aim: 0.045
+    adjust:
+      - "2:10"
+      - "8.5:9"
+      - "30:8.6"
+      - "46:8.1"
+      - "-1:7.75"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:famas":
+    damage: 4.8
+    head: 4.5
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.4
+      move: 8
+      sneak: 0.35
+      lie: 0.3
+      aim: 0.15
+    adjust:
+      - "10:4.8"
+      - "20:4.5"
+      - "45:4.2"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:gauss_rifle":
+    damage: 55
+    head: 2.75
+    armor-ignore: 0.55
+    pellets: 1
+    inaccuracy:
+      stand: 1.65
+      move: 4.2
+      sneak: 1.025
+      lie: 0.7
+      aim: 0.05
+    adjust:
+      - "1:70"
+      - "5:60"
+      - "8:55"
+      - "25:50"
+      - "45:45"
+      - "-1:40"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:m200":
+    damage: 34
+    head: 2
+    armor-ignore: 0.6
+    pellets: 1
+    inaccuracy:
+      stand: 6.4
+      move: 12.35
+      sneak: 4.2
+      lie: 2.35
+      aim: 0.01
+    adjust:
+      - "3.5:42"
+      - "12:38"
+      - "55:34"
+      - "75:31.5"
+      - "-1:29.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:m202":
+    damage: 20
+    head: 1
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 1
+      move: 1.15
+      sneak: 0.85
+      lie: 0.75
+      aim: 0.15
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:mag7":
+    damage: 25
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 8
+    inaccuracy:
+      stand: 5
+      move: 8
+      sneak: 2.35
+      lie: 2.3
+      aim: 50
+    adjust:
+      - "10:25"
+      - "13:15"
+      - "16:12"
+      - "22:11"
+      - "-1:10.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:malorian":
+    damage: 13
+    head: 2
+    armor-ignore: 0.6
+    pellets: 1
+    inaccuracy:
+      stand: 0.625
+      move: 0.865
+      sneak: 0.5
+      lie: 0.325
+      aim: 0.15
+    adjust:
+      - "15:13"
+      - "22:12.8"
+      - "34:12.7"
+      - "-1:12.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:mcx":
+    damage: 8.2
+    head: 1.75
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 1.8
+      move: 2.75
+      sneak: 1.15
+      lie: 0.7
+      aim: 0.15
+    adjust:
+      - "1.5:5.5"
+      - "10:4.2"
+      - "26:3.8"
+      - "40:3.2"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:mg42":
+    damage: 10
+    head: 2
+    armor-ignore: 0.4
+    pellets: 1
+    inaccuracy:
+      stand: 3.8
+      move: 5.2
+      sneak: 3.12
+      lie: 2.65
+      aim: 0.425
+    adjust:
+      - "1.5:11"
+      - "9:10"
+      - "23:9.2"
+      - "45:8.6"
+      - "-1:7.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:mk47":
+    damage: 8.4
+    head: 2.45
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 0.2
+      move: 1.15
+      sneak: 0.165
+      lie: 0.15
+      aim: 0.075
+    adjust:
+      - "15:8.55"
+      - "30:8.3"
+      - "45:8"
+      - "60:7.5"
+      - "75:7"
+      - "-1:6.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:nailgun":
+    damage: 2
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.1
+      sneak: 0.2
+      lie: 15
+      aim: 15
+    adjust:
+      - "1:2"
+      - "6:2"
+      - "17:2"
+      - "26:2"
+      - "-1:2"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:nitro_505":
+    damage: 500
+    head: 3
+    armor-ignore: 0.8
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 0
+      sneak: 0
+      lie: 0
+      aim: 0
+    adjust:
+      - "10:500"
+      - "-1:500"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:p250":
+    damage: 5
+    head: 4.5
+    armor-ignore: 0.65
+    pellets: 1
+    inaccuracy:
+      stand: 0.23
+      move: 1.3
+      sneak: 0.19
+      lie: 5
+      aim: 5
+    adjust:
+      - "10:5"
+      - "18:4.9"
+      - "26:4.8"
+      - "35:4.6"
+      - "46:4.2"
+      - "-1:4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:p90":
+    damage: 3
+    head: 4
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 0.2
+      move: 2.2
+      sneak: 0.18
+      lie: 5
+      aim: 5
+    adjust:
+      - "10:3"
+      - "20:2.8"
+      - "30:2.5"
+      - "40:2.2"
+      - "50:2"
+      - "-1:1.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:pp19":
+    damage: 3
+    head: 3
+    armor-ignore: 0.1
+    pellets: 1
+    inaccuracy:
+      stand: 0.25
+      move: 1.5
+      sneak: 0.2
+      lie: 15
+      aim: 5
+    adjust:
+      - "9:3"
+      - "18.5:1.5"
+      - "25:1.2"
+      - "35:1.1"
+      - "45:1"
+      - "-1:1"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:qbz191_em":
+    damage: 9.5
+    head: 2.3
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 0.25
+      move: 1.45
+      sneak: 0.2
+      lie: 0.2
+      aim: 0.1
+    adjust:
+      - "15:9.5"
+      - "25:9.2"
+      - "35:9"
+      - "55:8.5"
+      - "80:7.5"
+      - "-1:7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:rfb":
+    damage: 8.7
+    head: 1.75
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 1.6
+      move: 1.85
+      sneak: 1.2
+      lie: 0.8
+      aim: 0.175
+    adjust:
+      - "1.35:9.4"
+      - "10.7:8.7"
+      - "19:8.2"
+      - "34:7.8"
+      - "-1:7.1"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:sa58":
+    damage: 9.5
+    head: 2.2
+    armor-ignore: 0.4
+    pellets: 1
+    inaccuracy:
+      stand: 1.4
+      move: 1.8
+      sneak: 1.1
+      lie: 0.7
+      aim: 0.2
+    adjust:
+      - "1.2:10.6"
+      - "9:9.5"
+      - "17:9"
+      - "29:8.4"
+      - "-1:7.6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:sg553":
+    damage: 6.8
+    head: 4.2
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.45
+      move: 10
+      sneak: 0.4
+      lie: 0.4
+      aim: 0.075
+    adjust:
+      - "15:6.8"
+      - "25:6.5"
+      - "35:6"
+      - "55:5.4"
+      - "80:5"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:smg45":
+    damage: 7.5
+    head: 2
+    armor-ignore: 0.13
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 0.65
+      sneak: 0.25
+      lie: 0.25
+      aim: 0.15
+    adjust:
+      - "2.5:7.6"
+      - "8:7.4"
+      - "16:7.05"
+      - "24:6.4"
+      - "32:5.8"
+      - "40:5"
+      - "-1:4.15"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:txc":
+    damage: 9
+    head: 1.75
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 0.01
+      move: 0.01
+      sneak: 0.01
+      lie: 0.01
+      aim: 0.01
+    adjust:
+      - "-1:9"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:ultimax100":
+    damage: 9.5
+    head: 2.3
+    armor-ignore: 0.35
+    pellets: 1
+    inaccuracy:
+      stand: 0.35
+      move: 1.75
+      sneak: 0.3
+      lie: 0.3
+      aim: 0.05
+    adjust:
+      - "15:9.5"
+      - "25:9.15"
+      - "35:8.85"
+      - "55:8.35"
+      - "80:7.5"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:xm8":
+    damage: 6.2
+    head: 1.75
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 2.15
+      move: 3.3
+      sneak: 1.5
+      lie: 1.1
+      aim: 0.05
+    adjust:
+      - "1.5:7.2"
+      - "7:6.2"
+      - "18:5.8"
+      - "32:5.2"
+      - "-1:4.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:ak47huoqilin":
+    damage: 12
+    head: 1.8
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.6
+      sneak: 0.1
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:20"
+      - "55:19.7"
+      - "-1:19.3"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:ak47qilin":
+    damage: 12
+    head: 1.8
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.6
+      sneak: 0.1
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:20"
+      - "55:20"
+      - "-1:18.7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:ak47wy":
+    damage: 12
+    head: 1.8
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.6
+      sneak: 0.1
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:20"
+      - "55:19.7"
+      - "-1:19.3"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:awmtl":
+    damage: 98
+    head: 3.4693877551
+    chest: 1.0
+    stomach: 1.1224489796
+    limb: 0.7448979592
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 8.5
+      move: 11
+      sneak: 6.5
+      lie: 4.5
+      aim: 0
+    adjust:
+      - "80:98"
+      - "160:92"
+      - "-1:86"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:huimie":
+    damage: 28
+    head: 1.8
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 8.5
+      move: 11
+      sneak: 6.5
+      lie: 4.5
+      aim: 0
+    adjust:
+      - "80:28"
+      - "160:28"
+      - "-1:27.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:jtlly":
+    damage: 10
+    head: 2
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.4
+      move: 0.65
+      sneak: 0.3
+      lie: 0.2
+      aim: 0.08
+    adjust:
+      - "6:10"
+      - "35:9.5"
+      - "80:8.9"
+      - "-1:8.4"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:m4a1leishen":
+    damage: 12
+    head: 1.8
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.6
+      sneak: 0.1
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:21.8"
+      - "55:21.4"
+      - "-1:21"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:masterhero":
+    damage: 10
+    head: 1.8
+    armor-ignore: 0.3
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.6
+      sneak: 0.1
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:10"
+      - "55:10"
+      - "-1:9"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:pl":
+    damage: 9
+    head: 1.8
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.5
+      sneak: 0.06
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:20.3"
+      - "55:19.7"
+      - "-1:18.6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:qbz03jsqw":
+    damage: 12
+    head: 1.8
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.5
+      sneak: 0.06
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:12"
+      - "55:11.8"
+      - "-1:11.6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:tmxll":
+    damage: 12
+    head: 1.8
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.5
+      sneak: 0.06
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:12"
+      - "55:12"
+      - "-1:10.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvip:usplb":
+    damage: 10
+    head: 1.8
+    armor-ignore: 0.6
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.5
+      sneak: 0.06
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:10"
+      - "55:10"
+      - "-1:9.7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvipx:98kxs":
+    damage: 28
+    head: 3.5
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 15.5
+      move: 16.8
+      sneak: 15.5
+      lie: 14
+      aim: 0.05
+    adjust:
+      - "60:28"
+      - "140:28"
+      - "-1:28"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvipx:cbjdf":
+    damage: 12
+    head: 3.2
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.5
+      sneak: 0.06
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:12"
+      - "55:12"
+      - "-1:10.7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvipx:cbjdf6":
+    damage: 12
+    head: 3.2
+    armor-ignore: 0.45
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.5
+      sneak: 0.06
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "25:12"
+      - "55:12"
+      - "-1:10.7"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvipx:cophl":
+    damage: 12
+    head: 1.5
+    armor-ignore: 0
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 0.6
+      sneak: 0.2
+      lie: 0.2
+      aim: 0.08
+    adjust:
+      - "1:12"
+      - "28:12"
+      - "35:8.2"
+      - "50:5.8"
+      - "-1:3.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvipx:m200huanshen":
+    damage: 28
+    head: 3
+    armor-ignore: 1
+    pellets: 1
+    inaccuracy:
+      stand: 9.5
+      move: 13
+      sneak: 8
+      lie: 4.5
+      aim: 0.1
+    adjust:
+      - "90:28"
+      - "180:28"
+      - "-1:28"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvipx:m4a1heiqishi":
+    damage: 12
+    head: 1.5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 0.45
+      move: 0.65
+      sneak: 0.35
+      lie: 0.35
+      aim: 0.1
+    adjust:
+      - "0.5:12"
+      - "30:12"
+      - "55:9.4"
+      - "75:8.1"
+      - "-1:7.1"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "vvipx:qbz03yl":
+    damage: 30
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 0.35
+      move: 0.375
+      sneak: 0.225
+      lie: 0.225
+      aim: 0.1
+    adjust:
+      - "0.5:30"
+      - "30:30"
+      - "70:21"
+      - "90:18"
+      - "-1:15"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "x27:zeusx27":
+    damage: 99
+    head: 1
+    armor-ignore: 1
+    pellets: 1
+    inaccuracy:
+      stand: 0.1
+      move: 0.1
+      sneak: 0.1
+      lie: 0.1
+      aim: 0.1
+    adjust:
+      - "10:99"
+      - "-1:1"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "zyadd:aug_qiuyeyuan":
+    damage: 6.5
+    head: 4
+    armor-ignore: 0.7
+    pellets: 1
+    inaccuracy:
+      stand: 0.45
+      move: 30
+      sneak: 0.4
+      lie: 0.3
+      aim: 0.1
+    adjust:
+      - "15:6.5"
+      - "24:6.2"
+      - "30:6"
+      - "45:5.75"
+      - "60:5.2"
+      - "80:5"
+      - "-1:5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "zyadd:mag7_hexin":
+    damage: 25
+    head: 1.75
+    armor-ignore: 0.25
+    pellets: 8
+    inaccuracy:
+      stand: 5
+      move: 8
+      sneak: 2.35
+      lie: 2.3
+      aim: 50
+    adjust:
+      - "10:25"
+      - "13:15"
+      - "16:12"
+      - "22:11"
+      - "-1:10.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "zyadd:mp5_tanyuan":
+    damage: 2.8
+    head: 3
+    armor-ignore: 0.15
+    pellets: 1
+    inaccuracy:
+      stand: 0.5
+      move: 10
+      sneak: 0.25
+      lie: 0.1
+      aim: 10
+    adjust:
+      - "18:2.8"
+      - "40:2.8"
+      - "65:2.8"
+      - "-1:2.8"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "zyadd:p320_chiwang":
+    damage: 5.5
+    head: 5.6
+    armor-ignore: 0.8
+    pellets: 1
+    inaccuracy:
+      stand: 0.5
+      move: 10
+      sneak: 0.25
+      lie: 0.1
+      aim: 10
+    adjust:
+      - "12:5.5"
+      - "20:3"
+      - "-1:3"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "zyadd:p90_baowen":
+    damage: 3
+    head: 4
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 0.2
+      move: 2.2
+      sneak: 0.18
+      lie: 5
+      aim: 5
+    adjust:
+      - "10:3"
+      - "20:2.8"
+      - "30:2.5"
+      - "40:2.2"
+      - "50:2"
+      - "-1:1.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "zyadd:p90_senlin":
+    damage: 3
+    head: 4
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 0.2
+      move: 2.2
+      sneak: 0.18
+      lie: 5
+      aim: 5
+    adjust:
+      - "10:3"
+      - "20:2.8"
+      - "30:2.5"
+      - "40:2.2"
+      - "50:2"
+      - "-1:1.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "zyadd:ump45_fushe":
+    damage: 3.2
+    head: 5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 0.5
+      move: 15
+      sneak: 0.25
+      lie: 0.1
+      aim: 10
+    adjust:
+      - "30:3.2"
+      - "55:3.2"
+      - "-1:3.2"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "zyadd:ump45_jianbian":
+    damage: 3.2
+    head: 5
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 0.5
+      move: 15
+      sneak: 0.25
+      lie: 0.1
+      aim: 10
+    adjust:
+      - "30:3.2"
+      - "55:3.2"
+      - "-1:3.2"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:ai_awm":
+    damage: 98
+    head: 4.0
+    chest: 1.0
+    stomach: 1.25
+    limb: 0.75
+    armor-ignore: 0.6
+    pellets: 1
+    inaccuracy:
+      stand: 10.5
+      move: 14
+      sneak: 9.5
+      lie: 5.5
+      aim: 0.15
+    adjust:
+      - "100:98"
+      - "200:72"
+      - "-1:46"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "bluearchive:wakamo":
+    damage: 50
+    head: 2.5
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 9
+      move: 12.5
+      sneak: 7.5
+      lie: 6
+      aim: 0.05
+    adjust:
+      - "75:75"
+      - "150:50"
+      - "-1:50"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak_fuel_injector":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "mcs2:cs_ak_ice_coaled":
+    damage: 5.5
+    head: 5
+    armor-ignore: 0.9
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 6
+      sneak: 0
+      lie: 9
+      aim: 4.5
+    adjust:
+      - "25:5.5"
+      - "-1:5.5"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2guns:deagle_rflb":
+    damage: 8
+    head: 5
+    armor-ignore: 0.8
+    pellets: 1
+    inaccuracy:
+      stand: 0
+      move: 12
+      sneak: 3.5
+      lie: 2.5
+      aim: 100
+    adjust:
+      - "15:8"
+      - "30:7.5"
+      - "50:6.8"
+      - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "lradd:naigun":
+    damage: 2
+    head: 1.5
+    armor-ignore: 0.25
+    pellets: 1
+    inaccuracy:
+      stand: 0.3
+      move: 2.1
+      sneak: 0.2
+      lie: 15
+      aim: 15
+    adjust:
+      - "1:2"
+      - "6:2"
+      - "17:2"
+      - "26:2"
+      - "-1:2"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90

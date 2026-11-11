@@ -1,0 +1,31 @@
+name: YG-CSGOArena
+version: '${version}'
+main: cn.yaoguang.csgoarena.CsgoArenaPlugin
+api-version: '1.21'
+folia-supported: true
+load: POSTWORLD
+softdepend: [Residence, YG-MarketTax, CustomNameplates, PlaceholderAPI, Duels, YG-BridgePractice, GSit, CMI, TAB, TAB-Bridge, PlayerGuild]
+
+commands:
+  csgo:
+    description: CS:GO Arena 主命令
+    usage: /csgo [join|leave|gui|buy|help|admin]
+    permission: csgo.use
+
+permissions:
+  csgo.use:
+    description: 允许使用基础 /csgo 命令
+    default: true
+  csgo.play:
+    description: 允许创建和加入 CSGO 玩家房间
+    default: true
+  csgo.*:
+    description: 全部 CSGO 权限（含创建/发布地图）
+    default: false
+    children:
+      csgo.use: true
+      csgo.play: true
+      csgo.admin: true
+  csgo.admin:
+    description: 允许使用 /csgo admin 管理命令和创建地图
+    default: op

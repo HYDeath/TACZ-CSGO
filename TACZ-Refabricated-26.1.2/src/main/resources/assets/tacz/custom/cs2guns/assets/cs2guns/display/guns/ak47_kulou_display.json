@@ -1,0 +1,81 @@
+{
+  "model": "cs2guns:gun/ak47_kulou_geo",
+  "texture": "cs2guns:gun/uv/ak47_kulou",
+  "hud": "cs2guns:gun/hud/cs_ak",
+  "slot": "cs2guns:gun/slot/ak47_kulou",
+  "ammo_count_style": "normal",
+  "animation": "cs2guns:cs_ak",
+  "use_default_animation": "rifle",
+  "third_person_animation": "default",
+  "player_animator_3rd": "tacz:rifle_default.player_animation",
+  "show_crosshair": false,
+  "transform": {
+    "scale": {
+      "thirdperson": [0.6, 0.6, 0.6],
+      "ground": [0.6, 0.6, 0.6],
+      "fixed": [1.2, 1.2, 1.2]
+    }
+  },
+  "muzzle_flash": {
+    "texture": "tacz:flash/common_muzzle_flash",
+    "scale": 0.83
+  },
+  "iron_zoom": 1.2,
+  "shell": {
+    "initial_velocity": [5, 2, 1],
+    "random_velocity": [1, 1, 0.25],
+    "acceleration": [0.0, -10, 0.0],
+    "angular_velocity": [360, -1200, 90],
+    "living_time": 1.0
+  },
+  "ammo": {
+    "tracer_color": "#FF8888"
+  },
+  "sounds": {
+    "shoot": "cs2guns:cs_ak/cs_ak_shoot",
+    "shoot_3p": "cs2guns:cs_ak/cs_ak_shoot_3p",
+    "reload_empty": "cs2guns:cs_ak/cs_ak_reload",
+    "reload_tactical": "cs2guns:cs_ak/cs_ak_reload",
+    "inspect": "cs2guns:cs_ak/cs_ak_inspect",
+    "inspect_empty": "cs2guns:cs_ak/cs_ak_inspect",
+    "draw": "cs2guns:cs_ak/cs_ak_draw",
+
+    "dry_fire": "cs2guns:clipempty_rifle",
+    "head_hit":"cs2guns:headshot_armor_e1",
+    "flesh_hit":"cs2guns:kevlar3",
+    "kill":"cs2guns:cs_ak/cs_ak_kill",
+
+    "melee_bayonet": "tacz:melee_bayonet/melee_bayonet_01",
+    "melee_push": "tacz:melee_stock/melee_stock_01",
+    "melee_stock": "tacz:melee_stock/melee_stock_02"
+  },
+  "offhand_show": {
+    "pos": [2.5, 18, 4],
+    "rotate": [168, 4, 79],
+    "scale": [0.5, 0.5, 0.5]
+  },
+  "hotbar_show": {
+    "0": {
+      "pos": [2.5, 18, 4],
+      "rotate": [168, 4, 79],
+      "scale": [0.5, 0.5, 0.5]
+    }
+  },
+  "controllable": {
+    "semi": {
+      "low_frequency": 0.25,
+      "high_frequency": 0.5,
+      "time": 100
+    },
+    "auto": {
+      "low_frequency": 0.15,
+      "high_frequency": 0.25,
+      "time": 80
+    },
+    "burst": {
+      "low_frequency": 0.25,
+      "high_frequency": 0.5,
+      "time": 100
+    }
+  }
+}

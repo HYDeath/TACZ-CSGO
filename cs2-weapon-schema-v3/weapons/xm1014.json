@@ -1,0 +1,116 @@
+{
+  "schema_version": 3,
+  "id": "xm1014",
+  "display_name": "XM1014",
+  "category": "shotgun",
+  "team": "both",
+  "ammo_type": "12gauge",
+  "economy": {
+    "price": 2000,
+    "kill_award": 600
+  },
+  "damage": {
+    "base": 20,
+    "pellets": 6,
+    "head_multiplier": 4.0,
+    "range_modifier": 0.7,
+    "range_interval_cs_units": 500.0,
+    "max_range_cs_units": 8192
+  },
+  "armor": {
+    "ratio_vdata": 1.6,
+    "penetration_display": 0.8,
+    "health_damage_factor_when_armored": 0.8
+  },
+  "fire": {
+    "rpm": 171.43,
+    "cycle_time_seconds": 0.349997,
+    "automatic": false
+  },
+  "ammo": {
+    "magazine": 7,
+    "reserve_ammo": 32,
+    "reserve_magazines": 4,
+    "total_ammo": 39,
+    "reloads_single_shells": true
+  },
+  "reload": {
+    "time_empty_seconds": 1.0,
+    "time_tactical_seconds": 0.65,
+    "discard_remaining_magazine": false,
+    "single_shell": true,
+    "first_shell_seconds": 1.0,
+    "additional_shell_seconds": 0.65
+  },
+  "movement": {
+    "max_speed_cs_units_per_second": {
+      "primary": 215.0
+    },
+    "max_speed_blocks_per_second_physical": {
+      "primary": 5.461
+    },
+    "max_speed_blocks_per_second_vanilla_scaled": {
+      "primary": 4.82632
+    }
+  },
+  "movement_accuracy": {
+    "speed_source": "horizontal_velocity",
+    "counter_strafe_is_skill": false,
+    "use_global_player_constants": true,
+    "walk_speed_fraction": 0.52,
+    "duck_speed_fraction": 0.34,
+    "full_inaccuracy_speed_fraction": 0.95,
+    "movement_inaccuracy_curve_exponent": 0.25
+  },
+  "ballistics": {
+    "effective_range_cs_units": 8192,
+    "effective_range_blocks": 208.0768,
+    "distance_scale_blocks_per_cs_unit": 0.0254,
+    "penetration": {
+      "power_vdata": 1.0,
+      "power_display": 100,
+      "max_surfaces": 4
+    }
+  },
+  "accuracy": {
+    "unit": "cs2_spreadsheet_x10000",
+    "stand": {
+      "primary": 45
+    },
+    "move": {
+      "primary": 81.03
+    }
+  },
+  "recoil": {
+    "magnitude": {
+      "primary": 80.0
+    },
+    "pattern": [],
+    "pattern_status": "missing"
+  },
+  "alt_fire": {
+    "kind": "none",
+    "secondary_uses_firing_mode_index": 1
+  },
+  "tagging": {
+    "power_display": 0.6
+  },
+  "minecraft": {
+    "cs2_player_health": 100,
+    "minecraft_player_health": 20,
+    "damage_scale_if_using_20hp": 0.2,
+    "distance_scale": 0.0254,
+    "internal_health_is_cs2_100": true
+  },
+  "data_status": {
+    "completeness": "combat_reference",
+    "verified_against_vdata": false,
+    "numeric_source": "community_reference_2026-07-20_tradeit_cs2_weapon_stats",
+    "missing_for_full_gunfeel": [
+      "stand/crouch/jump/land/ladder/fire inaccuracy",
+      "recoil_pattern",
+      "deploy/holster from vdata",
+      "recovery times"
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+package com.tacz.guns.client.event;
+
+import cn.sh1rocu.simplebedrockmodel.api.event.RenderHandEvent;
+import com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine;
+import com.tacz.guns.api.client.other.KeepingItemRenderer;
+import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+
+@Environment(EnvType.CLIENT)
+public class FirstPersonRenderEvent {
+    private static AnimationStateMachine<?> lastStateMachine = null;
+
+    public static void onRenderHand(RenderHandEvent event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        if (event.getHand() == InteractionHand.OFF_HAND) {
+            ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
+            if (stack.getItem() instanceof IGun) {
+                event.setCanceled(true);
+            }
+            return;
+        }
+        // 事件事件给的是被延长渲染修改过后的物品，不是玩家实际手持的
+        ItemStack stack = event.getItemStack();
+
+        // 获取 TransformType
+        ItemDisplayContext transformType;
+        if (event.getHand() == InteractionHand.MAIN_HAND) {
+            transformType = ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+        } else {
+            transformType = ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
+        }
+
+        // 渲染相关内容整理到物品的IClientItemExtensions了，这个接口有待进一步抽象
+        if (BuiltinItemRendererRegistry.INSTANCE.get(stack.getItem()) instanceof AnimateGeoItemRenderer<?, ?> renderer) {
+            // 如果旧的状态机已经不再使用且未正常退出，使其静默退出
+            AnimationStateMachine<?> machine = renderer.getStateMachine(stack);
+            if (machine != lastStateMachine) {
+                if (lastStateMachine != null && lastStateMachine.isInitialized()) {
+                    lastStateMachine.exit();
+                }
+                lastStateMachine = machine;
+            }
+            // 物品处于后台时，阻止状态机初始化
+            boolean flag = ItemStack.matches(player.getMainHandItem(), stack);
+            if (flag && renderer.needReInit(stack)) {
+                renderer.tryInit(stack, player, event.getPartialTick());
+            }
+
+            // 事件的 getMultiBufferSource() 在 26.1.2 返回类型已变为 SubmitNodeCollector（旧渲染管线接口已不匹配），
+            // 与 DynamicSpecialModelRenderer.submit() 一致，改为独立获取旧式 BufferSource 供 legacy 枪体渲染器使用；
+            // 手臂渲染（RenderHelper.renderFirstPersonArm）必须用事件本身携带的 SubmitNodeCollector，
+            // 26.1.2 的 AvatarRenderer 没有旧式 MultiBufferSource 接口
+            MultiBufferSource.BufferSource bufferSource = com.tacz.guns.client.compat.TaczClientAccess.bufferSource();
+            FirstPersonRenderContext.runWithCollector(event.getMultiBufferSource(), () -> {
+                try {
+                    // Sniper 2D ADS still ticks the animation machine, then skips gun/arm submits.
+                    renderer.renderFirstPerson(player, stack, transformType, event.getPoseStack(), event.getMultiBufferSource(),
+                            event.getPackedLight(), event.getPartialTick());
+                } finally {
+                    bufferSource.endBatch();
+                }
+            });
+            event.setCanceled(true);
+        }
+    }
+}

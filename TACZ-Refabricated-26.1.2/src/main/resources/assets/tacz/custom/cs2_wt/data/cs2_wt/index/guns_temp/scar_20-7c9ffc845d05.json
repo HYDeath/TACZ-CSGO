@@ -1,0 +1,7 @@
+{
+  "name": "cs2_wt.gun.scar_20.name",
+  "display": "cs2_wt:scar_20_display",
+  "data": "cs2_wt:scar_20_data",
+  "tooltip": "cs2_wt.gun.scar_20.desc",
+  "type": "rifle"
+}

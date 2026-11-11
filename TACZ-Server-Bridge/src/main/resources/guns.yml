@@ -1,0 +1,649 @@
+# TACZServerBridge — Gun Registry
+# Maps each TACZ gun INDEX-entry ID to its resource-pack CustomModelData value.
+#
+# Gun ID = the index entry ID sent by the client (cs2guns:<index-file-stem>).
+# It is NOT the data-file name (cs_ak_data).  All skin variants of the same
+# base weapon share the same CMD so the server-side ProxyGun looks consistent.
+#
+# CMD ranges:
+#   1001 — AK-47   (cs_ak)
+#   1002 — AWP     (cs_awp, all skins incl. erximofu / longju)
+#   1005 — Glock17 (cs_glock)
+#   1006 — M4A1-S  (cs_m4a1s)
+#   1007 — M4A4    (cs_m4a4)
+#   1008 — USP     (cs_usp)
+#   1009 — Deagle
+
+default-cmd: 1000
+
+guns:
+  # ── AK-47 variants (data: cs2guns:cs_ak_data) ──────────────────────────
+  cs2guns:ak47_bamboo:
+    customModelData: 1001
+    displayName: '§dAK47 | 水栽竹'
+  cs2guns:ak47_bamboo_gold:
+    customModelData: 1001
+    displayName: '§4AK47（纪念品）| 水栽竹'
+  cs2guns:ak47_cuihuo:
+    customModelData: 1001
+    displayName: '§4AK47 | 表面淬火'
+  cs2guns:ak47_hongxian:
+    customModelData: 1001
+    displayName: '§5AK47 | 红线'
+  cs2guns:ak47_huoshe:
+    customModelData: 1001
+    displayName: '§4AK47（纪念品）| 火蛇'
+  cs2guns:ak47_keranbing:
+    customModelData: 1001
+    displayName: '§dAK47 | 可燃冰'
+  cs2guns:ak47_kulou:
+    customModelData: 1001
+    displayName: '§5AK47 | 骷髅'
+  cs2guns:ak47_mma:
+    customModelData: 1001
+    displayName: '§4AK47 | 霓虹革命'
+  cs2guns:ak47_moyan:
+    customModelData: 1001
+    displayName: '§5AK47 | 墨岩'
+  cs2guns:ak47_qxmw:
+    customModelData: 1001
+    displayName: '§dAK47 | 迷雾前线'
+  cs2guns:ak47_ranliao:
+    customModelData: 1001
+    displayName: '§4AK47 | 燃料喷射器'
+  cs2guns:ak47_red:
+    customModelData: 1001
+    displayName: '§dAK47 | 红色层压板'
+  cs2guns:ak47_sakura:
+    customModelData: 1001
+    displayName: '§4AK47 | 樱花树下的约定'
+  cs2guns:ak47_tengman:
+    customModelData: 1001
+    displayName: '§4AK47 | 黄金藤蔓'
+  cs2guns:ak47_weimian:
+    customModelData: 1001
+    displayName: '§4AK47 | 深情杯冠军皮肤'
+  cs2guns:ak47_yehe:
+    customModelData: 1001
+    displayName: '§4AK47 | 野荷'
+  cs2guns:ak47_yehe_a:
+    customModelData: 1001
+    displayName: '§4AK47（纪念品）| 野荷'
+  cs2guns:ak47_yehe_gold:
+    customModelData: 1001
+    displayName: '§4AK47（纪念品）| 野荷'
+  cs2guns:ak47_yehe_s:
+    customModelData: 1001
+    displayName: '§4AK47（纪念品）| 野荷'
+  cs2guns:ak47_zuojiu:
+    customModelData: 1001
+    displayName: 'AK47'
+
+  # ── AWP variants (data: cs2guns:cs_awp_data) ──────────────────────────
+  cs2guns:awp_beng:
+    customModelData: 1002
+    displayName: '§5AWP | *嘣* '
+  cs2guns:awp_erximofu:
+    customModelData: 1002
+    displayName: '§4AWP | 二西莫夫 '
+  cs2guns:awp_hsmy:
+    customModelData: 1002
+    displayName: '§4AWP | 黑色魅影 '
+  cs2guns:awp_leiji:
+    customModelData: 1002
+    displayName: '§4AWP | 雷击 '
+  cs2guns:awp_longju:
+    customModelData: 1002
+    displayName: '§4AWP（纪念品）| 巨龙传说 '
+  cs2guns:awp_longju_gold:
+    customModelData: 1002
+    displayName: '§4AWP（纪念品）| 巨龙传说 '
+  cs2guns:awp_maomaogougou:
+    customModelData: 1002
+    displayName: '§5AWP | 猫猫狗狗 '
+
+  # ── Deagle variants (data: cs2guns:deagle_data) ───────────────────────
+  cs2guns:deagle_fire:
+    customModelData: 1009
+    displayName: '§4沙漠之鹰 | 炽烈之炎'
+  cs2guns:deagle_jumang:
+    customModelData: 1009
+    displayName: '§4沙漠之鹰 | 翡翠巨蟒'
+  cs2guns:deagle_rlfb:
+    customModelData: 1009
+  cs2guns:deagle_zongheng:
+    customModelData: 1009
+    displayName: '§4沙漠之鹰 | 纵横波涛'
+
+  # ── Glock-17 variants (data: cs2guns:cs_glock_data) ──────────────────
+  cs2guns:glock17_bushigemen:
+    customModelData: 1005
+    displayName: '格洛克 | 布什戈门'
+  cs2guns:glock17_gammaduopule:
+    customModelData: 1005
+    displayName: '§4格洛克18型 | 伽马多普勒'
+  cs2guns:glock17_gammaduopule_s:
+    customModelData: 1005
+    displayName: '§4格洛克18型（纪念品）| 伽马多普勒'
+  cs2guns:glock17_jianbian:
+    customModelData: 1005
+    displayName: '§4格洛克18型 丨 渐变之色'
+  cs2guns:glock17_nuke:
+    customModelData: 1005
+    displayName: '§4格洛克18型 | 核子花园'
+  cs2guns:glock_17_bilibili:
+    customModelData: 1005
+    displayName: '§4格洛克18型 丨 哔哩哔哩'
+  cs2guns:glock_17_burnt:
+    customModelData: 1005
+    displayName: '§5格洛克18型 丨 焦土'
+  cs2guns:glock_17_camouflage:
+    customModelData: 1005
+    displayName: '§1格洛克18型 丨 迷彩'
+  cs2guns:glock_17_cat:
+    customModelData: 1005
+    displayName: '§1格洛克18型 丨 三花'
+  cs2guns:glock_17_copper:
+    customModelData: 1005
+    displayName: '§1格洛克18型 丨 铜块'
+  cs2guns:glock_17_cordon:
+    customModelData: 1005
+    displayName: '§5格洛克18型 丨 警戒线'
+  cs2guns:glock_17_creeper:
+    customModelData: 1005
+    displayName: '§4格洛克18型 丨 苦力怕'
+  cs2guns:glock_17_crystal:
+    customModelData: 1005
+    displayName: '§5格洛克18型 丨 蓝水晶'
+  cs2guns:glock_17_dust:
+    customModelData: 1005
+    displayName: '§d格洛克18型 丨 灰尘'
+  cs2guns:glock_17_express:
+    customModelData: 1005
+    displayName: '§1格洛克18型 丨 快递'
+  cs2guns:glock_17_fog:
+    customModelData: 1005
+    displayName: '§d格洛克18型 丨 雾都'
+  cs2guns:glock_17_gold:
+    customModelData: 1005
+    displayName: '§d格洛克18型 丨 镀金'
+  cs2guns:glock_17_gradient:
+    customModelData: 1005
+  cs2guns:glock_17_hz:
+    customModelData: 1005
+    displayName: '§1格洛克18型 丨 午夜'
+  cs2guns:glock_17_ice:
+    customModelData: 1005
+    displayName: '§5格洛克18型 丨 墨冰'
+  cs2guns:glock_17_machinery:
+    customModelData: 1005
+    displayName: '§5格洛克18型 丨 机械'
+  cs2guns:glock_17_meat:
+    customModelData: 1005
+    displayName: '§4格洛克18型 丨 憎恶血肉'
+  cs2guns:glock_17_poison:
+    customModelData: 1005
+    displayName: '§4格洛克18型 丨 毒药'
+  cs2guns:glock_17_porcelain:
+    customModelData: 1005
+    displayName: '§d格洛克18型 丨 青花瓷'
+  cs2guns:glock_17_silver:
+    customModelData: 1005
+    displayName: '§5格洛克18型 丨 银'
+  cs2guns:glock_17_wave:
+    customModelData: 1005
+    displayName: '§d格洛克18型 丨 海浪'
+
+  # ── M4A1-S variants (data: cs2guns:cs_m4a1s_data) ────────────────────
+  cs2guns:m4a1s_dhcl:
+    customModelData: 1006
+    displayName: '§4M4A1 消音版 | 渐变之色'
+  cs2guns:m4a1s_dhcl_s:
+    customModelData: 1006
+    displayName: '§4M4A1 消音版（纪念品）| 渐变之色'
+  cs2guns:m4a1s_taix:
+    customModelData: 1006
+    displayName: '§1M4A1 消音版 丨苔藓石英 '
+
+  # ── M4A4 variants (data: cs2guns:cs_m4a4_data) ───────────────────────
+  cs2guns:m4a4_fcjy:
+    customModelData: 1007
+    displayName: '§4M4A4 | 反冲精英'
+  cs2guns:m4a4_fswj:
+    customModelData: 1007
+    displayName: '§4M4A4 (纪念品)| 辐射危机'
+  cs2guns:m4a4_paoxiao:
+    customModelData: 1007
+    displayName: '§6M4A4 | 咆哮'
+  cs2guns:m4a4_yuanpi:
+    customModelData: 1007
+    displayName: 'M4A4'
+
+  # ── USP variants (data: cs2guns:cs_usp_data) ──────────────────────────
+  cs2guns:usp_naodong:
+    customModelData: 1008
+    displayName: '§5USP | 脑洞大开'
+  cs2guns:usp_yeshou:
+    customModelData: 1008
+    displayName: '§5USP | 野兽派'
+
+  # ── BlueArchive 1.5.0 (namespace: bluearchive, CMD range 2001) ──────────
+  # All 31 character-weapons share CMD 2001 (proxy paper; mod rebuilds to real gun).
+  bluearchive:ako:
+    customModelData: 2001
+    displayName: '§1Hot Shot'
+  bluearchive:ayane:
+    customModelData: 2001
+    displayName: '合乎常理的手段'
+  bluearchive:azusa:
+    customModelData: 2001
+    displayName: '§6Et Omnia Vanitas'
+  bluearchive:chinatsu:
+    customModelData: 2001
+    displayName: '§4Support Pointer'
+  bluearchive:fuuka:
+    customModelData: 2001
+    displayName: '§4供餐部防身用枪typeA'
+  bluearchive:haruna:
+    customModelData: 2001
+    displayName: '§5Ideal'
+  bluearchive:hina:
+    customModelData: 2001
+    displayName: '§5終幕：毀滅者'
+  bluearchive:hoshino:
+    customModelData: 2001
+    displayName: '§d荷魯斯之眼'
+  bluearchive:ibuki:
+    customModelData: 2001
+    displayName: '§4砰砰——！酱'
+  bluearchive:iroha:
+    customModelData: 2001
+    displayName: '§4万魔殿制式手枪'
+  bluearchive:kurumi:
+    customModelData: 2001
+    displayName: '§6FOX-45式冲锋枪'
+  bluearchive:makoto:
+    customModelData: 2001
+    displayName: '§7唯我独尊'
+  bluearchive:midori:
+    customModelData: 2001
+    displayName: '§4清爽灵感'
+  bluearchive:mika:
+    customModelData: 2001
+    displayName: '§dQuis ut Deus'
+  bluearchive:miku:
+    customModelData: 2001
+    displayName: '§5现场演唱会用T恤加农炮'
+  bluearchive:miyako:
+    customModelData: 2001
+    displayName: '§bRABBIT-31式冲锋枪'
+  bluearchive:miyuu:
+    customModelData: 2001
+    displayName: 'RABBIT-39式来福枪'
+  bluearchive:moe:
+    customModelData: 2001
+    displayName: '§9Rabbit-224式手枪'
+  bluearchive:momoi:
+    customModelData: 2001
+    displayName: '§d独特点子'
+  bluearchive:natsu:
+    customModelData: 2001
+    displayName: '超越沉思'
+  bluearchive:niko:
+    customModelData: 2001
+    displayName: '§5FOX-870式霰弹枪'
+  bluearchive:noa:
+    customModelData: 2001
+    displayName: '§1秘书的表决'
+  bluearchive:nonomi:
+    customModelData: 2001
+    displayName: '§2小型机关枪V'
+  bluearchive:otogi:
+    customModelData: 2001
+    displayName: '§2FOX-82式狙击步枪'
+  bluearchive:serika:
+    customModelData: 2001
+    displayName: '§4诚意'
+  bluearchive:shiroko:
+    customModelData: 2001
+    displayName: '§bWHITE FANG 465'
+  bluearchive:toki:
+    customModelData: 2001
+    displayName: '§b秘密时间'
+  bluearchive:wakamo:
+    customModelData: 2001
+    displayName: '§4深红灾厄'
+  bluearchive:wakamoswim:
+    customModelData: 2001
+    displayName: '§9深红灾厄(泳装)'
+  bluearchive:yukino:
+    customModelData: 2001
+    displayName: '§6FOX-416式突击步枪'
+  bluearchive:yuuka:
+    customModelData: 2001
+    displayName: '§bLogic & Reason'
+
+# ── Auto-injected missing packs ─────────────────────────────────────────────
+  cs2knife:butterfly_knife:
+    customModelData: 2002
+    displayName: '§4蝴蝶刀（★）'
+  cs2knife:butterfly_knife_asiimov:
+    customModelData: 2003
+    displayName: '§6蝴蝶刀（★） | 二西莫夫'
+  cs2knife:butterfly_knife_damascussteel:
+    customModelData: 2004
+    displayName: '§8蝴蝶刀（★）丨大马士革钢'
+  cs2knife:butterfly_knife_duopule:
+    customModelData: 2005
+    displayName: '§c蝴蝶刀（★） | 多普勒'
+  cs2knife:butterfly_knife_forest:
+    customModelData: 2006
+    displayName: '§2蝴蝶刀（★） | 北方森林'
+  cs2knife:butterfly_knife_gamaduopule:
+    customModelData: 2007
+    displayName: '§2蝴蝶刀（★） | 伽玛多普勒'
+  cs2knife:butterfly_knife_graphene:
+    customModelData: 2008
+    displayName: '§f蝴蝶刀（★） | §d渐变§c之色'
+  cs2knife:butterfly_knife_lore:
+    customModelData: 2009
+    displayName: '§e蝴蝶刀（★）丨传说'
+  cs2knife:butterfly_knife_pinkduopule:
+    customModelData: 2010
+    displayName: '§d蝴蝶刀（★）丨多普勒'
+  cs2knife:butterfly_knife_slaughter:
+    customModelData: 2011
+    displayName: '§4蝴蝶刀（★） | 屠夫'
+  cs2knife:butterfly_knife_sp:
+    customModelData: 2012
+    displayName: '§4“前有弯弓射大雕，后有弯刀割小鸟”'
+  cs2knife:butterfly_knife_water:
+    customModelData: 2013
+    displayName: '§1蝴蝶刀（★） | 澄澈之水'
+  cs2knife:butterfly_knife_web:
+    customModelData: 2014
+    displayName: '§7蝴蝶刀（★） | 狩猎网格'
+  cs2knife:ct_knife:
+    customModelData: 2015
+    displayName: '§1匕首'
+  cs2knife:karambit:
+    customModelData: 2016
+    displayName: '§4爪子刀（★）'
+  cs2knife:karambit_duopule:
+    customModelData: 2017
+    displayName: '§1爪子刀（★） | 多普勒'
+  cs2knife:karambit_fade:
+    customModelData: 2018
+    displayName: '§f爪子刀（★） | §d渐变§9之色'
+  cs2knife:karambit_marblefade:
+    customModelData: 2019
+    displayName: '§f爪子刀（★） | §e渐变§1大理石'
+  cs2knife:m9:
+    customModelData: 2020
+    displayName: '§4M9 刺刀（★）'
+  cs2knife:m9_dammadoppler_special:
+    customModelData: 2021
+    displayName: '§aM9 刺刀（★）丨§b伽玛§d多普勒'
+  cs2knife:m9_jianbian:
+    customModelData: 2022
+    displayName: '§dM9 刺刀（★）丨§c渐变§e之色'
+  cs2knife:m9_rusted:
+    customModelData: 2023
+    displayName: '§7M9 刺刀（★）丨外表生锈'
+  cs2knife:m9_wet:
+    customModelData: 2024
+    displayName: '§4M9 刺刀（★）丨深红之网'
+  cs2knife:t_knife:
+    customModelData: 2025
+    displayName: '§6匕首'
+  cs2_wt:ak47-2d8a18a30d6a:
+    customModelData: 2026
+    displayName: 'AK-47'
+  cs2_wt:ak47:
+    customModelData: 2027
+    displayName: 'AK-47'
+  cs2_wt:awp-b66de24a1f25:
+    customModelData: 2028
+    displayName: 'AWP'
+  cs2_wt:awp:
+    customModelData: 2029
+    displayName: 'AWP'
+  cs2_wt:deagle-ca1d4ec251c4:
+    customModelData: 2030
+    displayName: '沙漠之鹰'
+  cs2_wt:deagle:
+    customModelData: 2031
+    displayName: '沙漠之鹰'
+  cs2_wt:galilar-68d8461cc6af:
+    customModelData: 2032
+    displayName: '加利尔'
+  cs2_wt:galilar:
+    customModelData: 2033
+    displayName: '加利尔'
+  cs2_wt:glock_18-b3bee7e11520:
+    customModelData: 2034
+    displayName: '格洛克18型'
+  cs2_wt:glock_18:
+    customModelData: 2035
+    displayName: '格洛克18型'
+  cs2_wt:m4a1-92ac9b601d7b:
+    customModelData: 2036
+    displayName: 'M4A1'
+  cs2_wt:m4a1:
+    customModelData: 2037
+    displayName: 'M4A1'
+  cs2_wt:mac10-1f1bdfb48e3c:
+    customModelData: 2038
+    displayName: 'MAC-10'
+  cs2_wt:mac10:
+    customModelData: 2039
+    displayName: 'MAC-10'
+  cs2_wt:mag7-940a0bac7f51:
+    customModelData: 2040
+    displayName: 'MAG-7'
+  cs2_wt:mag7:
+    customModelData: 2041
+    displayName: 'MAG-7'
+  cs2_wt:nova:
+    customModelData: 2901
+    displayName: 'Nova'
+  cs2_wt:xm1014:
+    customModelData: 2902
+    displayName: 'XM1014'
+  cs2_wt:sawedoff:
+    customModelData: 2903
+    displayName: '截短霰弹枪'
+  cs2_wt:mp9-77d6477c3560:
+    customModelData: 2042
+    displayName: 'MP9'
+  cs2_wt:mp9:
+    customModelData: 2043
+    displayName: 'MP9'
+  cs2_wt:usp-7085534e3136:
+    customModelData: 2044
+    displayName: 'USP 消音版'
+  cs2_wt:usp:
+    customModelData: 2045
+    displayName: 'USP 消音版'
+  lradd:acr:
+    customModelData: 2046
+    displayName: 'ACR'
+  lradd:aug:
+    customModelData: 2047
+    displayName: 'AUG'
+  lradd:axmc:
+    customModelData: 2048
+    displayName: 'AXMC狙击步枪'
+  lradd:bam4:
+    customModelData: 2049
+    displayName: 'BAM4'
+  lradd:famas:
+    customModelData: 2050
+    displayName: 'FAMAS'
+  lradd:gauss_rifle:
+    customModelData: 2051
+    displayName: '高斯步枪'
+  lradd:m200:
+    customModelData: 2052
+    displayName: 'M200狙击步枪'
+  lradd:m202:
+    customModelData: 2053
+    displayName: 'M202四管火箭发射器'
+  lradd:mag7:
+    customModelData: 2054
+    displayName: 'MAG 7'
+  lradd:malorian:
+    customModelData: 2055
+    displayName: '马洛里安 3516'
+  lradd:mcx:
+    customModelData: 2056
+    displayName: 'LVAR'
+  lradd:mg42:
+    customModelData: 2057
+    displayName: 'MG42'
+  lradd:mk47:
+    customModelData: 2058
+    displayName: 'MK47'
+  lradd:nailgun:
+    customModelData: 2059
+    displayName: '射钉枪'
+  lradd:nitro_505:
+    customModelData: 2060
+    displayName: 'NITRO 505'
+  lradd:p250:
+    customModelData: 2061
+    displayName: 'P250'
+  lradd:p90:
+    customModelData: 2062
+    displayName: 'P90'
+  lradd:pp19:
+    customModelData: 2063
+    displayName: 'PP19'
+  lradd:qbz191_em:
+    customModelData: 2064
+    displayName: 'QBZ191-实验型电磁步枪'
+  lradd:rfb:
+    customModelData: 2065
+    displayName: 'KEL TEC-RFB'
+  lradd:sa58:
+    customModelData: 2066
+    displayName: 'SA58'
+  lradd:sg553:
+    customModelData: 2067
+    displayName: 'SG553'
+  lradd:smg45:
+    customModelData: 2068
+    displayName: 'SMG-45'
+  lradd:txc:
+    customModelData: 2069
+    displayName: 'TXC'
+  lradd:ultimax100:
+    customModelData: 2070
+    displayName: 'ULTIMAX 100'
+  lradd:xm8:
+    customModelData: 2071
+    displayName: 'XM8'
+  vvip:ak47huoqilin:
+    customModelData: 2072
+    displayName: '§6§l§oV§6§lAK47火麒麟'
+  vvip:ak47qilin:
+    customModelData: 2073
+    displayName: '§6§l§oV§6§lAK47麒麟'
+  vvip:ak47wy:
+    customModelData: 2074
+    displayName: '§6§l§oV§b§lAK47 无影'
+  vvip:awmtl:
+    customModelData: 2075
+    displayName: '§6§l§oV§e§lAWM 天龙'
+  vvip:huimie:
+    customModelData: 2076
+    displayName: '§6§l§oV§4§lBarrett M82A1 毁灭'
+  vvip:jtlly:
+    customModelData: 2077
+    displayName: '§6§l§oV§8§l加特林 炼狱'
+  vvip:m4a1leishen:
+    customModelData: 2078
+    displayName: '§6§l§oV§b§lM4A1雷神'
+  vvip:masterhero:
+    customModelData: 2079
+  vvip:pl:
+    customModelData: 2080
+    displayName: '§6§l§oV§e§lRPK 盘龙'
+  vvip:qbz03jsqw:
+    customModelData: 2081
+    displayName: '§6§l§oV§c§lQBZ03 金色蔷薇'
+  vvip:tmxll:
+    customModelData: 2082
+    displayName: '§6§l§oV§6§l汤姆逊 烈龙'
+  vvip:usplb:
+    customModelData: 2083
+    displayName: '§6§l§oV§e§lUSP 雷暴'
+  vvipx:98kxs-c3a7f5d5416a:
+    customModelData: 2084
+    displayName: 'Kar98K 星神'
+  vvipx:98kxs:
+    customModelData: 2085
+    displayName: 'Kar98K 星神'
+  vvipx:cbjdf-2448398d68f8:
+    customModelData: 2086
+    displayName: '毒蜂'
+  vvipx:cbjdf:
+    customModelData: 2087
+    displayName: '毒蜂'
+  vvipx:cbjdf6-ebffb3f770e1:
+    customModelData: 2088
+    displayName: '毒蜂（6烈版）'
+  vvipx:cbjdf6:
+    customModelData: 2089
+    displayName: '毒蜂（6烈版）'
+  vvipx:cophl-ff497690f91c:
+    customModelData: 2090
+    displayName: 'COP 357 幻灵'
+  vvipx:cophl:
+    customModelData: 2091
+    displayName: 'COP 357 幻灵'
+  vvipx:m200huanshen-19d136667674:
+    customModelData: 2092
+    displayName: 'M200幻神'
+  vvipx:m200huanshen:
+    customModelData: 2093
+    displayName: 'M200幻神'
+  vvipx:m4a1heiqishi-1b86b2bb0961:
+    customModelData: 2094
+    displayName: 'M4A1黑骑士'
+  vvipx:m4a1heiqishi:
+    customModelData: 2095
+    displayName: 'M4A1黑骑士'
+  vvipx:qbz03yl-97fc57974557:
+    customModelData: 2096
+    displayName: 'QBZ03云龙'
+  vvipx:qbz03yl:
+    customModelData: 2097
+    displayName: 'QBZ03云龙'
+  x27:zeusx27:
+    customModelData: 2098
+    displayName: '宙斯 X27 电击枪'
+  zyadd:aug_qiuyeyuan:
+    customModelData: 2099
+    displayName: '§4AUG | 秋叶原之选'
+  zyadd:mag7_hexin:
+    customModelData: 2100
+    displayName: '§5MG7-7 | 核芯破裂'
+  zyadd:mp5_tanyuan:
+    customModelData: 2101
+    displayName: '§5MP5-SD | 探员'
+  zyadd:p320_chiwang:
+    customModelData: 2102
+    displayName: '§4P320 | 驰网杯冠军'
+  zyadd:p90_baowen:
+    customModelData: 2103
+    displayName: '§5P90 | 豹走'
+  zyadd:p90_senlin:
+    customModelData: 2104
+    displayName: '§bP90 | 森林DDAP'
+  zyadd:ump45_fushe:
+    customModelData: 2105
+    displayName: '§4UMP-45 | 辐射警告'
+  zyadd:ump45_jianbian:
+    customModelData: 2106
+    displayName: '§dUMP-45 | 渐变之色'

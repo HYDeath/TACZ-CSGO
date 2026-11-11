@@ -1,0 +1,76 @@
+{
+    "model": "vvipx:gun/cophl_geo",
+    "texture": "vvipx:gun/uv/cophl",
+    "slot": "vvipx:gun/slot/cophl",
+    "hud": "vvipx:gun/hud/cophl",
+    "hud_empty": "vvipx:gun/hud/cophl_empty",
+    "animation": "vvipx:cophl",
+    "use_default_animation": "rifle",
+    "third_person_animation": "default",
+    "player_animator_3rd": "tacz:rifle_default.player_animation",
+    "show_crosshair": false,
+    "transform": {
+        "scale": {
+            "thirdperson": [
+                0.5,
+                0.5,
+                0.5
+            ],
+            "ground": [
+                0.5,
+                0.5,
+                0.5
+            ],
+            "fixed": [
+                0.9,
+                0.9,
+                0.9
+            ]
+        }
+    },
+    "muzzle_flash": {
+    "texture": "vvipx:flash/common_muzzle_flash",
+    "scale": 1
+    },
+    "iron_zoom": 1,
+    "sounds": {
+        "shoot": "vvipx:cophl/cophl_shoot",
+        "shoot_3p": "vvipx:cophl/cophl_shoot_3p",
+        "reload_empty": "vvipx:cophl/cophl_reload_empty",
+        "reload_tactical": "vvipx:cophl/cophl_reload_tactical",
+        "draw": "vvipx:cophl/cophl_draw",
+        "dry_fire": "vvipx:dry_fire",
+        "fire_select": "tacz:fire_select",
+        "head_hit": "vvipx:head_hit",
+        "flesh_hit": "tacz:flesh_hit",
+        "kill":"vvipx:kill"
+    },
+    "offhand_show": {
+      "pos": [1, 20, 3.5],
+      "rotate": [0, 0, 60],
+      "scale": [0.4, 0.4, 0.4]
+  },
+    "text_show": {
+      "ammo_count_text_pos": {
+        "scale": 0.35,
+        "align": "right",
+        "shadow": false,
+        "color": "#53f9af",
+        "light": 15,
+        "text": "%player_name%"
+    }
+  },
+      // 抛壳的渲染数据，可为空，若为空，则枪械不抛壳
+      "shell": {
+        // 抛壳的初速度的 xyz 值
+        "initial_velocity": [6, 2, 1],
+        // 抛壳随机变化的运动速度 xyz 值，从 0 ~ 1 随机缩放后叠加在初速度上。
+        "random_velocity": [1, 1, 0.25],
+        // 抛壳的加速度
+        "acceleration": [0.0, -10, 0.0],
+        // 抛壳的三轴角速度，从 0.5 ~ 1 随机缩放。
+        "angular_velocity": [360, -1200, 90],
+        // 抛壳渲染存活时间，单位为秒
+        "living_time": 1.0
+    }
+}

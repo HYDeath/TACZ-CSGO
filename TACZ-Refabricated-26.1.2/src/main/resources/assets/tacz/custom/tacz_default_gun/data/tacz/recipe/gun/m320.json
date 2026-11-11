@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 45
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 150
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/lapis"
+      },
+      "count": 18
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "tacz:m320"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

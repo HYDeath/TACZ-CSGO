@@ -1,0 +1,27 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 8
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/quartz"
+      },
+      "count": 4
+    },
+    {
+      "item": {
+        "tag": "tacz:glass"
+      },
+      "count": 4
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "cs2_wt:scope_awp"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

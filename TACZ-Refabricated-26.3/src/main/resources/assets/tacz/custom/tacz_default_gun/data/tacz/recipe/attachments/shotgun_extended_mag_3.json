@@ -1,0 +1,27 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 24
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 5
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/lapis"
+      },
+      "count": 8
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "tacz:shotgun_extended_mag_3"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

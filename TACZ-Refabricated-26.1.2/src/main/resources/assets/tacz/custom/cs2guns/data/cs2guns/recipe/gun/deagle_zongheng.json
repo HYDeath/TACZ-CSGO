@@ -1,0 +1,38 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 3
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 96
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 48
+    },
+    {
+      "item": {
+        "tag": "tacz:rods/blaze"
+      }
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "cs2guns:deagle_zongheng"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

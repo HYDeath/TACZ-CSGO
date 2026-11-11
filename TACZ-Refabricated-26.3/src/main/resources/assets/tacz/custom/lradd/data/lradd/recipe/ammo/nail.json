@@ -1,0 +1,17 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:raw_materials/iron"
+      },
+      "count": 30
+    }
+  ],
+  "result": {
+    "type": "ammo",
+    "id": "lradd:nail",
+    "count": 8
+  },
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
+}

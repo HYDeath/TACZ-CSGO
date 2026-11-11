@@ -1,0 +1,33 @@
+# TACZServerBridge configuration
+debug: false
+c4:
+  fuse-seconds: 40
+  defuse-seconds: 10
+  defuse-kit-seconds: 5
+  site-radius: 5.0
+# C4-破坏 (lrtactical:c4_destroy). Plant/fuse/defuse/damage follow the c4 section above.
+# The crater RADIUS is not configured here: it always equals the C4 blast radius
+# (C4ExplosionDamage.RADIUS), so changing the C4 range changes the pit automatically.
+# The pit is a round bowl (deepest in the centre) plus the hemisphere of air above it.
+# Blocks inside any Residence claim are never destroyed (owner or not), even when the
+# C4 is planted on the claim edge.
+c4-destroy:
+  enabled: true
+  # Upper safety bound for the crater radius (memory / CPU), in blocks.
+  max-radius: 128
+  # Centre depth as a fraction of the radius. 0.3333 is about one third.
+  depth-ratio: 0.3333
+  # Blocks removed per tick across the whole crater (crater grows outward as a shockwave).
+  blocks-per-tick: 2000
+  # Surviving fluid / gravity / attached blocks next to the crater that get a physics update per tick.
+  settle-per-tick: 300
+  # Refuse to plant (and refuse to dig) while Residence is missing or its API cannot be queried,
+  # so a broken protection plugin cannot let a crater eat claims.
+  require-residence: true
+  # Worlds where C4-破坏 cannot be planted and will not dig. Empty by default; add arena map
+  # world names here. Players inside the CSGO arena (lobby, room or match) are refused anyway.
+  blocked-worlds: []
+  drops:
+    enabled: true
+    # Hard cap on dropped items per explosion so a huge crater cannot flood the server with entities.
+    max-items: 4096

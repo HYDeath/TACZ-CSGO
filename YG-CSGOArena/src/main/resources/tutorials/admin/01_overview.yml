@@ -1,0 +1,13 @@
+title: "§c§l管理员竞技场控制台"
+lines:
+  - "§f► §7竞技场管理已迁移到 TACZ Fabric 管理员 Dashboard。"
+  - "§f► §7管理员可在图形界面创建竞技场草稿并获得独占编辑锁。"
+  - "§f► §7地图编辑支持 LOBBY、SPECTATOR、T/CT 出生点、A/B 包点和 Buyzone。"
+  - "§f► §7点位在世界中设置，服务端负责校验并原子保存 arenas.yml。"
+  - "§f► §7保存前必须满足出生点数量、包点、Buyzone、世界和规则校验。"
+  - ""
+  - "§f► §7比赛运行中修改只对下一场生效，不会改变当前比赛。"
+  - "§f► §7普通管理员界面不直接修改 YAML，所有修改通过 RoomDraft 提交。"
+  - ""
+  - "§f► §7基础命令仍可用：§f/csgo admin rooms§7、§f/csgo admin reload"
+  - "§f► §7教程重载：§f/csgo help reload"

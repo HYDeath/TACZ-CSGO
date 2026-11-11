@@ -1,0 +1,7 @@
+{
+  "name": "bluearchive.attachment.scope.haruna.name",
+  "tooltip": "bluearchive.attachment.scope.haruna.tooltip",
+  "display": "bluearchive:scope_haruna_display",
+  "data": "bluearchive:scope_haruna_data",
+  "type": "scope"
+}

@@ -1,0 +1,42 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:white_dye"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "item": "minecraft:glow_ink_sac"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "tag": "forge:glass"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "bluearchive:toki",
+    "attachments": {
+      "scope": "bluearchive:scope_toki"
+    }
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

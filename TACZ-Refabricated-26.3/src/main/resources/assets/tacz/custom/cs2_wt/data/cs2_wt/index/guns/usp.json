@@ -1,0 +1,7 @@
+{
+  "name": "cs2_wt.gun.usp.name",
+  "display": "cs2_wt:usp_display",
+  "data": "cs2_wt:usp_data",
+  "tooltip": "cs2_wt.gun.usp.desc",
+  "type": "pistol"
+}

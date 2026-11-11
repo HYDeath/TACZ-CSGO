@@ -1,0 +1,39 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 18
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 4
+    },
+    {
+      "item": {
+        "tag": "tacz:dusts/redstone"
+      },
+      "count": 6
+    },
+    {
+      "item": {
+        "item": "minecraft:nether_star"
+      },
+      "count": 2
+    },
+    {
+      "item": {
+        "item": "minecraft:light_blue_dye"
+      },
+      "count": 6
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "vvipx:scope_xs"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

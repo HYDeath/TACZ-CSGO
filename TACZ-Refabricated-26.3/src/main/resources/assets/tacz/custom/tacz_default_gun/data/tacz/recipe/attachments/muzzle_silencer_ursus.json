@@ -1,0 +1,27 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 16
+    },
+    {
+      "item": {
+        "tag": "tacz:leather"
+      },
+      "count": 6
+    },
+    {
+      "item": {
+        "tag": "tacz:dusts/redstone"
+      },
+      "count": 2
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "tacz:muzzle_silencer_ursus"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

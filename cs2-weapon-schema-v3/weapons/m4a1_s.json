@@ -1,0 +1,154 @@
+{
+  "schema_version": 3,
+  "id": "m4a1_s",
+  "display_name": "M4A1-S",
+  "category": "rifle",
+  "team": "ct",
+  "ammo_type": "556mm",
+  "economy": {
+    "price": 2900,
+    "kill_award": 300,
+    "gear_slot": "rifle"
+  },
+  "damage": {
+    "base": 38,
+    "pellets": 1,
+    "head_multiplier": 3.475,
+    "range_modifier": 0.94,
+    "range_interval_cs_units": 500.0,
+    "max_range_cs_units": 8192
+  },
+  "armor": {
+    "ratio_vdata": 1.4,
+    "penetration_display": 0.7,
+    "health_damage_factor_when_armored": 0.7
+  },
+  "fire": {
+    "rpm": 600,
+    "cycle_time_seconds": 0.1,
+    "automatic": true
+  },
+  "ammo": {
+    "magazine": 20,
+    "reserve_ammo": 60,
+    "reserve_magazines": 3,
+    "total_ammo": 80,
+    "reloads_single_shells": false
+  },
+  "reload": {
+    "time_empty_seconds": 3.1,
+    "time_tactical_seconds": 3.1,
+    "discard_remaining_magazine": true,
+    "single_shell": false
+  },
+  "movement": {
+    "max_speed_cs_units_per_second": {
+      "primary": 225.0
+    },
+    "max_speed_blocks_per_second_physical": {
+      "primary": 5.715
+    },
+    "max_speed_blocks_per_second_vanilla_scaled": {
+      "primary": 5.0508
+    }
+  },
+  "movement_accuracy": {
+    "speed_source": "horizontal_velocity",
+    "counter_strafe_is_skill": false,
+    "use_global_player_constants": true,
+    "walk_speed_fraction": 0.52,
+    "duck_speed_fraction": 0.34,
+    "full_inaccuracy_speed_fraction": 0.95,
+    "movement_inaccuracy_curve_exponent": 0.25
+  },
+  "ballistics": {
+    "effective_range_cs_units": 8192,
+    "effective_range_blocks": 208.0768,
+    "distance_scale_blocks_per_cs_unit": 0.0254,
+    "penetration": {
+      "power_vdata": 2.0,
+      "power_display": 200,
+      "max_surfaces": 4
+    }
+  },
+  "accuracy": {
+    "unit": "cs2_spreadsheet_x10000",
+    "move": {
+      "primary": 127.4,
+      "secondary": 98.38
+    }
+  },
+  "recoil": {
+    "magnitude": {
+      "primary": 21.0,
+      "secondary": 25.0
+    },
+    "pattern": [],
+    "pattern_status": "missing"
+  },
+  "alt_fire": {
+    "kind": "silencer_toggle",
+    "secondary_uses_firing_mode_index": 1
+  },
+  "tagging": {
+    "power_display": 0.6
+  },
+  "minecraft": {
+    "cs2_player_health": 100,
+    "minecraft_player_health": 20,
+    "damage_scale_if_using_20hp": 0.2,
+    "distance_scale": 0.0254,
+    "internal_health_is_cs2_100": true
+  },
+  "data_status": {
+    "completeness": "full_example",
+    "verified_against_vdata": false,
+    "numeric_source": "community_reference_2026-07-20_tradeit_cs2_weapon_stats",
+    "missing_for_full_gunfeel": [
+      "stand/crouch inaccuracy for both silencer states",
+      "recoil_pattern both states",
+      "exact silencer toggle duration from vdata"
+    ]
+  },
+  "hitbox_overrides": {
+    "head": 3.475
+  },
+  "deploy": {
+    "duration_seconds": 1.0
+  },
+  "holster": {
+    "duration_seconds": 0.5
+  },
+  "silencer": {
+    "type": "detachable",
+    "default_attached": true,
+    "toggle_time_seconds": 1.5
+  },
+  "presentation": {
+    "sounds": {
+      "shoot": "cs2:weapon.m4a1_silencer.shoot",
+      "shoot_unsilenced": "cs2:weapon.m4a1.shoot",
+      "silencer_on": "cs2:weapon.m4a1.silencer_on",
+      "silencer_off": "cs2:weapon.m4a1.silencer_off"
+    },
+    "animations": {
+      "class": "m4a1_silencer"
+    },
+    "tracer": {
+      "particle": "cs2:tracer.rifle",
+      "frequency": {
+        "primary": 0,
+        "secondary": 3
+      }
+    },
+    "muzzle_flash": {
+      "particle": "cs2:muzzle.rifle",
+      "generate_light": true
+    }
+  },
+  "notes": [
+    "primary = 消音器安装（默认）。secondary = 卸下消音器。",
+    "伤害、RPM、弹匣不随消音器变化。变化的是精度、后坐力、曳光和声音。",
+    "消音器安装时无曳光；卸下后约每 3 发一发曳光。"
+  ]
+}

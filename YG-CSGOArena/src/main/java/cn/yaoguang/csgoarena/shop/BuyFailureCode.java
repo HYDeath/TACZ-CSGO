@@ -1,0 +1,20 @@
+package cn.yaoguang.csgoarena.shop;
+
+public enum BuyFailureCode {
+    NONE,
+    NOT_IN_ARENA,
+    NOT_PARTICIPANT,
+    NOT_ALIVE,
+    NOT_FREEZE,
+    NOT_IN_BUYZONE,
+    ROUND_ENDED,
+    UNKNOWN_ITEM,
+    TEAM_RESTRICTED,
+    INSUFFICIENT_FUNDS,
+    CATEGORY_LIMIT,
+    ALREADY_OWNED,
+    INVALID_QUANTITY,
+    DUPLICATE_REQUEST,
+    DELIVERY_FAILED,
+    REFUND_FAILED
+}

@@ -1,0 +1,29 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/copper"
+      },
+      "count": 94
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/lapis"
+      },
+      "count": 3
+    },
+    {
+      "item": {
+        "tag": "tacz:gunpowder"
+      },
+      "count": 45
+    }
+  ],
+  "result": {
+    "type": "ammo",
+    "id": "lradd:m993",
+    "count": 6
+  },
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
+}

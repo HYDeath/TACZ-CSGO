@@ -1,0 +1,8 @@
+{
+  "name": "vvipx.gun.m200huanshen.name",
+  "display": "vvipx:m200huanshen_display",
+  "data": "vvipx:m200huanshen_data",
+  "tooltip": "vvipx.gun.m200huanshen.desc",
+  "type": "sniper",
+  "sort": 2
+}

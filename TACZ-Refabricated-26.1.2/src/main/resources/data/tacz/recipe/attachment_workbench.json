@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GCG",
+    "G G",
+    "IBI"
+  ],
+  "key": {
+    "G": "#tacz:glass",
+    "I": "#tacz:ingots/iron",
+    "C": "minecraft:redstone_torch",
+    "B": "minecraft:chest"
+  },
+  "result": {
+    "id": "tacz:workbench_c",
+    "components": {
+      "minecraft:custom_data": {
+        "BlockId": "tacz:attachment_workbench"
+      }
+    }
+  }
+}

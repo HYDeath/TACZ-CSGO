@@ -1,0 +1,62 @@
+{
+  "name": "item.vvipm.jg",
+  "type": "lrtactical:normal",
+  "base_item": "lrtactical:melee",
+  "data": {
+    "attributes": {
+      "generic.attack_damage":55 ,
+      "minecraft:generic.movement_speed": {
+        "amount": 0.03,
+        "operation": "percent"
+      }
+    },
+    // tick
+    "draw_time": 21,
+    // tick
+    "put_away_time": 1,
+    "attack": {
+      "attack_left": {
+        // 伤害倍率
+        "factor": 2,
+        // 击退
+        "knockback": 0.25,
+        // 攻击冷却(tick)
+        "cooldown": 10,
+        // 延迟出伤(tick)
+        "delay": 6,
+        // 判定类型
+        "hitbox": {
+          // 圆锥区域
+          "type": "cone",
+          // 最大距离
+          "max_range": 2.5,
+          // 角度
+          "max_angle": 120,
+          // 排除自己
+          "exclude_self": true
+        }
+      },
+      "attack_right": {
+        // 伤害倍率
+        "factor": 2,
+        // 击退
+        "knockback": 0.3,
+        // 攻击冷却(tick)
+        "cooldown": 28,
+        // 延迟出伤(tick)
+        "delay": 16,
+        // 判定类型
+        "hitbox": {
+          // 圆锥区域
+          "type": "cone",
+          // 最大距离
+          "max_range": 3.0,
+          // 角度
+          "max_angle": 100,
+          // 排除自己
+          "exclude_self": true
+        }
+      }
+    }
+  }
+}

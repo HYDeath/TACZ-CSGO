@@ -1,0 +1,27 @@
+{
+    "pack.vvip.vvip_gun_pack.name": "VVIP Gun Pack",
+    "pack.vvip.vvip_gun_pack.desc": "Just a gun pack for CF VVIP.",
+    
+    "vvip.gun.ak47qilin.name":"ak47 Beast",
+    "vvip.gun.ak47huoqilin.name":"ak47 Fury Beast",
+    "vvip.gun.m4a1leishen.name":"m4a1 Iron Beast",
+    "vvip.gun.ak47wy.name":"ak47 Iron Beast",
+    "vvip.gun.huimie.name":"Barrett M82A1 Born Beast",
+    "vvip.gun.qbz03jsqw.name":"QBZ03 Jewelry preview",
+    "vvip.gun.usplb.name":"USP Fury Beast Abyssal",
+    "vvip.gun.awmtl.name":"AWM Infernal Dragon",
+    "vvip.gun.tmxll.name":"Thompson Infernal Dragon",
+    "vvip.gun.jtlly.name":"Gatling Gun Infernal Dragon",
+    "vvip.gun.pl.name":"RPK Coiled Dragon",
+
+    "vvip.ammo.jz.name":"Melee weapons",
+    "vvip.ammo.58.name":"5.8mm ammo",
+
+    "vvip.attachment.scope_huimie.name":"Scope Born Beast",
+    "vvip.attachment.ammo_mod_vvip.name":"Heroic weapon enhancement module",
+    "vvip.attachment.scope_awmtl.name":"Scope Infernal Dragon",
+
+    "vvip.attachment.ammo_mod_vvip.desc":"Strengthen your weapon to hero level \nor make your hero level weapon advanced.",
+
+    "vvip.vvip_table":"VVIP Gun Smith Table"
+  }

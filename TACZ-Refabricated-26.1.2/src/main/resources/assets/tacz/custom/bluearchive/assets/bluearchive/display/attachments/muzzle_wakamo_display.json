@@ -1,0 +1,10 @@
+{
+  "model": "bluearchive:attachment/muzzle_wakamo_geo",
+  "slot": "bluearchive:attachment/slot/wakamoknifemuzzle",
+  "texture": "bluearchive:attachment/uv/wakamoknifemuzzle",
+  "show_muzzle": true,
+  "sounds": {
+    "install": "tacz:attachments/attachment_general_a",
+    "uninstall": "tacz:attachments/muzzle_general"
+  }
+}

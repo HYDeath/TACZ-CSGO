@@ -1,0 +1,18 @@
+{
+  "values": [
+    "#tacz:storage_blocks/amethyst",
+    "#tacz:storage_blocks/coal",
+    "#tacz:storage_blocks/copper",
+    "#tacz:storage_blocks/diamond",
+    "#tacz:storage_blocks/emerald",
+    "#tacz:storage_blocks/gold",
+    "#tacz:storage_blocks/iron",
+    "#tacz:storage_blocks/lapis",
+    "#tacz:storage_blocks/quartz",
+    "#tacz:storage_blocks/raw_copper",
+    "#tacz:storage_blocks/raw_gold",
+    "#tacz:storage_blocks/raw_iron",
+    "#tacz:storage_blocks/redstone",
+    "#tacz:storage_blocks/netherite"
+  ]
+}

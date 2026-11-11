@@ -1,0 +1,83 @@
+plugins {
+    id 'java'
+}
+
+group = 'cn.yaoguang'
+version = '1.1.0'
+
+base {
+    archivesName = 'YG-TACZServerBridge'
+}
+// Non-ASCII path workaround — same issue as TACZProtect. See build.sh for the full explanation.
+layout.buildDirectory = file('C:/gbuild/tacz-server-bridge')
+
+def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orElse(
+        'E:/Minecraft - 服务端/测试服务器-folia/libraries/io/nanachiyo0721/shiroha-api/26.3.local-SNAPSHOT/shiroha-api-26.3.local-SNAPSHOT.jar')
+def csgoArenaApiJar = providers.gradleProperty('csgoArenaApiJar').orElse(
+        'C:/gbuild/yg-csgoarena/libs/YG-CSGOArena-1.1.0.jar')
+def protocolLibJar = providers.gradleProperty('protocolLibJar').orElse(
+        'E:/开发项目/瑶光/CSGO专属/Server/plugins/[前置]ProtocolLib.jar')
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = uri('https://repo.papermc.io/repository/maven-public/') }
+}
+
+// testImplementation extends compileOnly so API types are available in tests
+configurations { testImplementation.extendsFrom compileOnly }
+
+dependencies {
+    compileOnly files(serverApiJar)
+    compileOnly files(csgoArenaApiJar)
+    compileOnly files(protocolLibJar)
+    testImplementation files(csgoArenaApiJar)
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'com.google.code.gson:gson:2.11.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    compileOnly('net.kyori:adventure-api:5.2.0')
+    compileOnly('com.google.guava:guava:33.5.0-jre')
+    compileOnly('net.md-5:bungeecord-chat:1.21-R0.2-deprecated+build.21')
+    // Netty: needed for Netty pipeline injection (channel, codec handler types).
+    // Version matches the server's libraries/io/netty/netty-handler/4.2.7.Final
+    compileOnly('io.netty:netty-handler:4.2.7.Final')
+    compileOnly('org.joml:joml:1.10.8')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+test {
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('plugin.yml') { expand(version: project.version) }
+    from("${rootProject.projectDir}/../cs2-weapon-schema-v3") {
+        include 'weapons.json'
+        include 'weapons/*.json'
+        include 'mappings/**'
+        include 'global/conversion.json'
+        include 'global/hitboxes.json'
+        include 'global/damage_pipeline.json'
+        into 'cs2weapons'
+    }
+}
+
+// ── 构建产物复制到统一输出目录 ────────────────────────────────────────────────
+def unifiedOutputDir = 'E:/开发项目/瑶光/CSGO专属/构建'
+
+tasks.register('publishPlugin', Copy) {
+    description = '构建并发布插件到统一输出目录'
+    doNotTrackState('统一输出目录还包含其他项目和不可读的 Gradle 锁文件')
+    dependsOn tasks.named('jar')
+    from(tasks.named('jar').map { it.archiveFile })
+    into(unifiedOutputDir)
+}

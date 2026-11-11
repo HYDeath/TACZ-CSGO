@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "tacz",
+  "version": "${version}",
+  "name": "Timeless & Classics Guns: Zero Refabricated",
+  "description": "An unofficial Fabric port of Timeless & Classics Guns: Zero",
+  "authors": [
+    "Sh1roCu"
+  ],
+  "contact": {},
+  "license": "GPL3 / CC BY-NC-ND 4.0",
+  "icon": "icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "cn.sh1rocu.tacz.client.TaCZFabricClient"
+    ],
+    "main": [
+      "cn.sh1rocu.tacz.TaCZFabric"
+    ]
+  },
+  "custom": {
+    "loom:injected_interfaces": {
+      "net/minecraft/world/entity/LivingEntity": [
+        "cn/sh1rocu/tacz/api/mixin/ItemHandlerCapability"
+      ]
+    }
+  },
+  "mixins": [
+    "tacz.mixins.json",
+    "tacz.fabric.mixins.json",
+    "tacz.iris.mixins.json",
+    "tacz.xaero.mixins.json"
+  ],
+  "accessWidener": "tacz.accesswidener",
+  "jars": [
+    {
+      "file": "META-INF/jars/simplebedrockmodel-fabric-mc26.1.2-2.4.6-fabric26.1.2-port.jar"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": ">=26.1.0 <26.2"
+  }
+}

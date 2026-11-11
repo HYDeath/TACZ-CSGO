@@ -1,0 +1,45 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 120
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 240
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/netherite"
+      },
+      "count": 30
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 960
+    },
+    {
+      "item": {
+        "tag": "tacz:rods/blaze"
+      },
+      "count": 30
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "tacz:minigun"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

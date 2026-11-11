@@ -1,0 +1,39 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 24
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 195
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 255
+    },
+    {
+      "item": {
+        "tag": "tacz:rods/blaze"
+      },
+      "count": 12
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "tacz:taurus500"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

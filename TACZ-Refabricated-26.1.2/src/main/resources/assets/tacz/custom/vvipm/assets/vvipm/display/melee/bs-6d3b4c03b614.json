@@ -1,0 +1,34 @@
+{
+  "model": "vvipm:melee/bs_geo",
+  "animation": "vvipm:melee/bs",
+  "state_machine": "vvipm:default_melee_state_machine",
+  "texture": "vvipm:melee/bs",
+  "slot_texture": "vvipm:melee/slot/bs",
+  "transforms": {
+    "thirdperson_righthand": {
+      "rotation": [98, 0, 0],
+      "translation": [0, -1.75, 0.75],
+      "scale": [1, 1, 1]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [-87, 0, 0],
+      "translation": [0, -2, 1.25],
+      "scale": [1, 1, 1]
+    },
+    "ground": {
+      "rotation": [45, 0, 0],
+      "translation": [0, 6, 0]
+    },
+    "gui": {
+      "rotation": [0, 0, -45],
+      "translation": [4.5, 4, 0]
+    },
+    "head": {
+      "translation": [0, 4.75, 0]
+    },
+    "fixed": {
+      "translation": [0, 11, 0],
+      "scale": [2, 2, 2]
+    }
+  }
+}

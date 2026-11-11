@@ -1,0 +1,74 @@
+{
+  "entity.grenade.bounce": {
+    "subtitle": "subtitle.lrtactical.entity.grenade.bounce",
+    "sounds": [
+      {
+        "name": "minecraft:block.metal.hit",
+        "type": "event"
+      }
+    ]
+  },
+  "entity.grenade.flash.explode": {
+    "subtitle": "subtitle.lrtactical.entity.grenade.flash.explode",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.large_blast",
+        "type": "event"
+      }
+    ]
+  },
+  "entity.grenade.m67.explode": {
+    "subtitle": "subtitle.lrtactical.entity.grenade.m67.explode",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "entity.grenade.rgn.explode": {
+    "subtitle": "subtitle.lrtactical.entity.grenade.rgn.explode",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "entity.grenade.smoke.start": {
+    "subtitle": "subtitle.lrtactical.entity.grenade.smoke.start",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "entity.grenade.smoke.loop": {
+    "subtitle": "subtitle.lrtactical.entity.grenade.smoke.loop",
+    "sounds": [
+      {
+        "name": "minecraft:block.fire.ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "entity.grenade.smoke.end": {
+    "subtitle": "subtitle.lrtactical.entity.grenade.smoke.end",
+    "sounds": [
+      {
+        "name": "minecraft:block.candle.extinguish",
+        "type": "event"
+      }
+    ]
+  },
+  "player.ring": {
+    "subtitle": "subtitle.lrtactical.player.ring",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bell",
+        "type": "event"
+      }
+    ]
+  }
+}

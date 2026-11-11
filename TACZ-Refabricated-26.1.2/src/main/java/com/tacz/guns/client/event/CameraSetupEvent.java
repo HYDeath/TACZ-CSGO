@@ -1,0 +1,281 @@
+package com.tacz.guns.client.event;
+
+import cn.sh1rocu.simplebedrockmodel.api.event.ViewportEvent;
+import cn.sh1rocu.tacz.api.event.ComputeFovModifierEvent;
+import com.tacz.guns.GunMod;
+import com.tacz.guns.api.DefaultAssets;
+import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.client.event.BeforeRenderHandEvent;
+import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
+import com.tacz.guns.api.client.other.KeepingItemRenderer;
+import com.tacz.guns.api.entity.IGunOperator;
+import com.tacz.guns.api.event.common.GunFireEvent;
+import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.api.item.attachment.AttachmentType;
+import cn.sh1rocu.tacz.util.ItemNbt;
+import com.tacz.guns.api.item.nbt.AttachmentItemDataAccessor;
+import com.tacz.guns.api.modifier.ParameterizedCachePair;
+import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
+import com.tacz.guns.client.resource.GunDisplayInstance;
+import com.tacz.guns.client.resource.index.ClientGunIndex;
+import com.tacz.guns.compat.shouldersurfing.ShoulderSurfingCompat;
+import com.tacz.guns.client.render.scope.CsgoSniperScopeOverlay;
+import com.tacz.guns.client.renderer.other.ScopedViewStability;
+import com.tacz.guns.config.client.RenderConfig;
+import com.tacz.guns.cs2data.Cs2Accuracy;
+import com.tacz.guns.csgo.client.CsgoNametagHider;
+import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
+import com.tacz.guns.resource.modifier.custom.RecoilModifier;
+import com.tacz.guns.resource.pojo.data.gun.GunData;
+import com.tacz.guns.util.math.MathUtil;
+import com.tacz.guns.util.math.SecondOrderDynamics;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
+import org.apache.commons.math3.analysis.polynomials.PolynomialSplineFunction;
+
+import java.util.Optional;
+
+@Environment(EnvType.CLIENT)
+public class CameraSetupEvent {
+    /**
+     * 用于平滑 FOV 变化
+     */
+    public static final SecondOrderDynamics WORLD_FOV_DYNAMICS = new SecondOrderDynamics(0.5f, 1.2f, 0.5f, 0);
+    public static final SecondOrderDynamics ITEM_MODEL_FOV_DYNAMICS = new SecondOrderDynamics(0.5f, 1.2f, 0.5f, 0);
+    private static PolynomialSplineFunction pitchSplineFunction;
+    private static PolynomialSplineFunction yawSplineFunction;
+    private static long shootTimeStamp = -1L;
+    private static double xRotO = 0;
+    private static double yRotO = 0;
+
+    public static void applyLevelCameraAnimation(ViewportEvent.ComputeCameraAngles event) {
+        if (!Minecraft.getInstance().options.bobView().get()) {
+            return;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
+        // 尝试调用物品的自定义相机动画
+        if (BuiltinItemRendererRegistry.INSTANCE.get(stack.getItem()) instanceof AnimateGeoItemRenderer<?, ?> renderer) {
+            renderer.applyLevelCameraAnimation(event, stack, player);
+        }
+
+    }
+
+    public static void applyItemInHandCameraAnimation(BeforeRenderHandEvent event) {
+        if (!Minecraft.getInstance().options.bobView().get()) {
+            return;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
+        // 尝试调用物品的自定义相机动画
+        if (BuiltinItemRendererRegistry.INSTANCE.get(stack.getItem()) instanceof AnimateGeoItemRenderer<?, ?> renderer) {
+            renderer.applyItemInHandCameraAnimation(event, stack, player);
+        }
+    }
+
+    public static void applyScopeMagnification(ViewportEvent.ComputeFov event) {
+        if (!event.usedConfiguredFov()) {
+            return; // 只修改世界渲染的 fov，因此如果是手部渲染 fov 事件，则返回
+        }
+        Entity entity = event.getCamera().entity();
+        if (entity instanceof LivingEntity livingEntity) {
+            ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
+            if (!(stack.getItem() instanceof IGun iGun)) {
+                float fov = WORLD_FOV_DYNAMICS.update((float) event.getFOV());
+                event.setFOV(fov);
+                return;
+            }
+            float zoom = iGun.getAimingZoom(stack);
+            if (livingEntity instanceof LocalPlayer localPlayer) {
+                IClientPlayerGunOperator gunOperator = IClientPlayerGunOperator.fromLocalPlayer(localPlayer);
+                float aimingProgress = gunOperator.getClientAimingProgress((float) event.getPartialTick());
+                float target = (float) MathUtil.magnificationToFov(1 + (zoom - 1) * aimingProgress, event.getFOV());
+                event.setFOV(settleFov(WORLD_FOV_DYNAMICS, aimingProgress, target));
+            } else {
+                IGunOperator gunOperator = IGunOperator.fromLivingEntity(livingEntity);
+                float aimingProgress = gunOperator.getSynAimingProgress();
+                float target = (float) MathUtil.magnificationToFov(1 + (zoom - 1) * aimingProgress, event.getFOV());
+                event.setFOV(settleFov(WORLD_FOV_DYNAMICS, aimingProgress, target));
+            }
+        }
+    }
+
+    public static void applyGunModelFovModifying(ViewportEvent.ComputeFov event) {
+        if (event.usedConfiguredFov()) {
+            return; // 只修改手部物品的 fov，因此如果是世界渲染 fov 事件，则返回
+        }
+        Entity entity = event.getCamera().entity();
+        if (entity instanceof LivingEntity livingEntity) {
+            ItemStack stack = KeepingItemRenderer.getRenderer().getCurrentItem();
+            if (!(stack.getItem() instanceof IGun iGun)) {
+                float fov = ITEM_MODEL_FOV_DYNAMICS.update((float) event.getFOV());
+                event.setFOV(fov);
+                return;
+            }
+            Identifier scopeItemId = iGun.getAttachmentId(stack, AttachmentType.SCOPE);
+            if (scopeItemId.equals(DefaultAssets.EMPTY_ATTACHMENT_ID)) {
+                scopeItemId = iGun.getBuiltInAttachmentId(stack, AttachmentType.SCOPE);
+            }
+            if (DefaultAssets.isEmptyAttachmentId(scopeItemId)) {
+                float fov = ITEM_MODEL_FOV_DYNAMICS.update((float) event.getFOV());
+                event.setFOV(fov);
+                return;
+            }
+            int zoomNumber = iGun.getScopeZoomNumber(stack);
+            // 尝试使用配件fov修改，若无则尝试使用枪械本身fov修改，否则维持不变
+            float modifiedFov = TimelessAPI.getClientAttachmentIndex(scopeItemId)
+                    .map(index -> {
+                        float[] viewsFov = index.getViewsFov();
+                        if (viewsFov == null || viewsFov.length == 0) {
+                            return Float.NaN;
+                        }
+                        return viewsFov[Math.floorMod(zoomNumber, viewsFov.length)];
+                    })
+                    .filter(value -> Float.isFinite(value) && value > 1.0f)
+                    .orElse(
+                            TimelessAPI.getGunDisplay(stack)
+                                    .map(GunDisplayInstance::getZoomModelFov)
+                                    .filter(value -> Float.isFinite(value) && value > 1.0f)
+                                    .orElse((float) event.getFOV())
+                    );
+            if (livingEntity instanceof LocalPlayer localPlayer) {
+                IClientPlayerGunOperator gunOperator = IClientPlayerGunOperator.fromLocalPlayer(localPlayer);
+                float aimingProgress = gunOperator.getClientAimingProgress((float) event.getPartialTick());
+                float target = Mth.lerp(aimingProgress, (float) event.getFOV(), modifiedFov);
+                event.setFOV(settleFov(ITEM_MODEL_FOV_DYNAMICS, aimingProgress, target));
+            } else {
+                IGunOperator gunOperator = IGunOperator.fromLivingEntity(livingEntity);
+                float aimingProgress = gunOperator.getSynAimingProgress();
+                float target = Mth.lerp(aimingProgress, (float) event.getFOV(), modifiedFov);
+                event.setFOV(settleFov(ITEM_MODEL_FOV_DYNAMICS, aimingProgress, target));
+            }
+        }
+    }
+
+    public static void initialCameraRecoil(GunFireEvent event) {
+        if (!event.getLogicalSide().isClient()) {
+            return;
+        }
+        try {
+            LivingEntity shooter = event.getShooter();
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player == null || !shooter.equals(player)) {
+                return;
+            }
+            ItemStack mainHandItem = player.getMainHandItem();
+            if (!(mainHandItem.getItem() instanceof IGun iGun)) {
+                return;
+            }
+            AttachmentCacheProperty cacheProperty = IGunOperator.fromLivingEntity(player).getCacheProperty();
+            if (cacheProperty == null) {
+                return;
+            }
+            Identifier gunId = iGun.getGunId(mainHandItem);
+            Optional<ClientGunIndex> gunIndexOptional = TimelessAPI.getClientGunIndex(gunId);
+            if (gunIndexOptional.isEmpty()) {
+                return;
+            }
+            ClientGunIndex gunIndex = gunIndexOptional.get();
+            GunData gunData = gunIndex.getGunData();
+            // 获取所有配件对摄像机后坐力的修改
+            ParameterizedCachePair<Float, Float> attachmentRecoilModifier = cacheProperty.getCache(RecoilModifier.ID);
+            IClientPlayerGunOperator clientPlayerGunOperator = IClientPlayerGunOperator.fromLocalPlayer(player);
+            float partialTicks = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+            float aimingProgress = clientPlayerGunOperator.getClientAimingProgress(partialTicks);
+            float zoom = iGun.getAimingZoom(mainHandItem);
+            float aimingRecoilModifier = 1 - aimingProgress + aimingProgress / (float) Math.min(Math.sqrt(zoom), 1.5);
+            // 如果是趴下，那么后坐力按 data 设计减少（默认为降低一半）
+            if (!player.isSwimming() && player.getPose() == Pose.SWIMMING) {
+                aimingRecoilModifier = aimingRecoilModifier * gunData.getCrawlRecoilMultiplier();
+            }
+            if (CsgoNametagHider.matchActive() && !CsgoSniperScopeOverlay.isSniperStyle(player, mainHandItem)) {
+                double speed = Math.hypot(player.getDeltaMovement().x, player.getDeltaMovement().z);
+                double move = Cs2Accuracy.movementScale(speed, 215.0);
+                aimingRecoilModifier *= (float) (0.50 + 0.50 * move);
+            }
+            pitchSplineFunction = gunData.getRecoil().genPitchSplineFunction((float) attachmentRecoilModifier.left().eval(aimingRecoilModifier));
+            yawSplineFunction = gunData.getRecoil().genYawSplineFunction((float) attachmentRecoilModifier.right().eval(aimingRecoilModifier));
+            shootTimeStamp = System.currentTimeMillis();
+            xRotO = 0;
+            yRotO = 0;
+        } catch (Throwable t) {
+            // 后坐力曲线异常绝不能冒泡到 S2C 包处理，否则会被当成「网络协议错误」断线
+            pitchSplineFunction = null;
+            yawSplineFunction = null;
+            GunMod.LOGGER.warn("Failed to init camera recoil, ignored to keep connection", t);
+        }
+    }
+
+    public static void applyCameraRecoil(ViewportEvent.ComputeCameraAngles event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        long timeTotal = System.currentTimeMillis() - shootTimeStamp;
+        // 26.1.2: shoulder-surfing 无对应版本，相机后坐力恒走原版路径
+        if (pitchSplineFunction != null && pitchSplineFunction.isValidPoint(timeTotal)) {
+            double value = pitchSplineFunction.value(timeTotal);
+            player.setXRot(player.getXRot() - (float) (value - xRotO));
+            xRotO = value;
+        }
+        if (yawSplineFunction != null && yawSplineFunction.isValidPoint(timeTotal)) {
+            double value = yawSplineFunction.value(timeTotal);
+            player.setYRot(player.getYRot() - (float) (value - yRotO));
+            yRotO = value;
+        }
+    }
+
+    public static void onComputeMovementFov(ComputeFovModifierEvent event) {
+        if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) {
+            event.setNewFovModifier(1.0f);
+            return;
+        }
+        if (!RenderConfig.DISABLE_MOVEMENT_ATTRIBUTE_FOV.get()) return;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        float f = 1.0f;
+        ItemStack held = player.getMainHandItem();
+        if (holdsGunForMovementFov(held)) {
+            IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
+            if (operator.getClientAimingProgress(1.0f) >= 0.35f) {
+                event.setNewFovModifier(1.0f);
+                return;
+            }
+            if (player.getAbilities().flying) {
+                f *= 1.1F;
+            }
+            event.setNewFovModifier(player.isSprinting() ? 1.15f * f : f);
+        }
+    }
+
+    private static boolean holdsGunForMovementFov(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (IGun.getIGunOrNull(stack) != null) return true;
+        return ItemNbt.isVanillaProxy(stack);
+    }
+
+    private static float settleFov(SecondOrderDynamics dynamics, float aimingProgress, float target) {
+        if (ScopedViewStability.snapFov(aimingProgress)) {
+            return dynamics.snap(target);
+        }
+        return dynamics.update(target);
+    }
+}

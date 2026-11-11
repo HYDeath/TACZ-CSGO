@@ -1,0 +1,18 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "tacz:ammo_statue",
+    "entries": [
+      { "threshold": 0.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/iron_ammo_box_open" } },
+      { "threshold": 1.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/iron_ammo_box_close" } },
+      { "threshold": 2.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/gold_ammo_box_open" } },
+      { "threshold": 3.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/gold_ammo_box_close" } },
+      { "threshold": 4.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/diamond_ammo_box_open" } },
+      { "threshold": 5.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/diamond_ammo_box_close" } },
+      { "threshold": 6.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/creative_ammo_box_open" } },
+      { "threshold": 7.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/creative_ammo_box_close" } },
+      { "threshold": 8.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/all_type_creative_ammo_box" } }
+    ],
+    "fallback": { "type": "minecraft:model", "model": "tacz:item/ammo_box/iron_ammo_box_open" }
+  }
+}

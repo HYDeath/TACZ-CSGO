@@ -1,0 +1,51 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 396
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 30
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/quartz"
+      },
+      "count": 42
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 9
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/netherite"
+      },
+      "count": 3
+    },
+    {
+      "item": {
+        "tag": "tacz:rods/blaze"
+      },
+      "count": 9
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "lradd:mg42"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

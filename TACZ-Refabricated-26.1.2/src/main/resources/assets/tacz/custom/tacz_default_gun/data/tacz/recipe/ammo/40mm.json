@@ -1,0 +1,30 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 9
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/copper"
+      },
+      "count": 33
+    },
+    {
+      "item": {
+        "tag": "tacz:gunpowder"
+      },
+      "count": 41
+    }
+  ],
+  "result": {
+    "type": "ammo",
+    "group": "explosives",
+    "id": "tacz:40mm",
+    "count": 6
+  },
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
+}

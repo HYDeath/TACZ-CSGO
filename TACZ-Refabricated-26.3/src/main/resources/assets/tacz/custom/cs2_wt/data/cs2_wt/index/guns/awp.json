@@ -1,0 +1,7 @@
+{
+  "name": "cs2_wt.gun.awp.name",
+  "display": "cs2_wt:awp_display",
+  "data": "cs2_wt:awp_data",
+  "tooltip": "cs2_wt.gun.awp.desc",
+  "type": "sniper"
+}

@@ -1,0 +1,21 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 4
+    },
+    {
+      "item": {
+        "tag": "tacz:glass"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "cs2guns:usp_silencer_naodong"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -1,0 +1,21 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 10
+    },
+    {
+      "item": {
+        "tag": "tacz:leather"
+      },
+      "count": 4
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "tacz:grip_td"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

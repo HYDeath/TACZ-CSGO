@@ -1,0 +1,24 @@
+storage:
+  type: sqlite
+  sqlite-file: csgoarena.db
+  mysql:
+    host: localhost
+    port: 3306
+    database: csgoarena
+    user: root
+    password: ""
+    pool-size: 5
+
+ysm-team-models:
+  enabled: true
+  t-model: misc/4_default_controllers
+  t-texture: default
+  ct-model: misc/3_default_boy
+  ct-texture: blue
+
+residence:
+  enabled: true
+  protect-block-break: true
+  protect-explosions: true
+  require-pvp-flag-for-player-damage: true
+  fail-closed-on-query-error: true

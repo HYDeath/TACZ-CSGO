@@ -1,0 +1,9 @@
+{
+  "name": "bluearchive.gun.nonomi.name",
+  "tooltip": "bluearchive.gun.nonomi.tooltip",
+  "display": "bluearchive:nonomi_display",
+  "data": "bluearchive:nonomi_data",
+  "type": "mg",
+  "item_type": "modern_kinetic",
+  "sort": 992
+}

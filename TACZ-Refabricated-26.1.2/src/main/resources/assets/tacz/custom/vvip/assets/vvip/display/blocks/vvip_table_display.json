@@ -1,0 +1,33 @@
+{
+  // 默认的模型，在包目录下的 models 文件夹中寻找，不可为空
+  "model": "vvip:block/vvip_table",
+  // 默认材质，不可为空
+  "texture": "vvip:block/uv/vvip_table",
+  "transforms":  {
+	"thirdperson_righthand": {
+		"scale": [0.2, 0.2, 0.2]
+	},
+	"thirdperson_lefthand": {
+		"scale": [0.2, 0.2, 0.2]
+	},
+	"firstperson_righthand": {
+		"scale": [0.28, 0.28, 0.28]
+	},
+	"firstperson_lefthand": {
+		"scale": [0.28, 0.28, 0.28]
+	},
+	"ground": {
+		"translation": [-5.5, 0, 0],
+		"scale": [0.5, 0.5, 0.5]
+	},
+	"gui": {
+		"rotation": [32, 160, 4],
+		"translation": [-2.5, -1.75, 0],
+		"scale": [0.32, 0.32, 0.32]
+	},
+	"fixed": {
+		"rotation": [0, -180, 0],
+		"translation": [9.25, 0, -14]
+	}
+}
+}

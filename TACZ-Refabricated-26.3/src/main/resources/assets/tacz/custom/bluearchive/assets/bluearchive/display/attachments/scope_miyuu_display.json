@@ -1,0 +1,12 @@
+{
+  "model": "bluearchive:attachment/scope_miyuu_geo",
+  "slot": "bluearchive:attachment/slot/miyuuscope",
+  "texture": "bluearchive:attachment/uv/miyuuscope",
+  "zoom": [
+    5.0,
+    8.0,
+    10.0
+  ],
+  "scope": true,
+  "fov": 70.0
+}

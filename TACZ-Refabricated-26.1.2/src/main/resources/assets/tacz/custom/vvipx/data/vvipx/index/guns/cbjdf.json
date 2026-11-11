@@ -1,0 +1,9 @@
+{
+    "name": "vvipx.gun.cbjdf.name",
+    "display": "vvipx:cbjdf_display",
+    "data": "vvipx:cbjdf_data",
+    "tooltip": "vvipx.gun.cbjdf.desc",
+    "type": "smg",
+    "item_type": "modern_kinetic",
+    "sort": 10
+}

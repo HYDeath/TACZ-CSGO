@@ -1,0 +1,552 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yaoguang.local/cs2-weapon-schema-v3/weapon.schema.json",
+  "title": "CS2 Weapon Definition v3",
+  "description": "Fabric/NeoForge 可加载的 CS2 武器定义。Java 必须通过 WeaponDefinition 读取，禁止散落硬编码。CFiringModeFloat 映射为 primary/secondary：primary=默认开火模式（消音器开或未开镜），secondary=切换后（消音器关或开镜）。source_* 精度值仍是 CS2 表内单位，不是 Minecraft 散布角。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "display_name",
+    "category",
+    "team",
+    "economy",
+    "damage",
+    "armor",
+    "fire",
+    "ammo",
+    "movement",
+    "ballistics",
+    "data_status"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 3
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$",
+      "description": "稳定 ID，例如 ak_47。Java: WeaponManager.get(id)"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "category": {
+      "enum": ["pistol", "shotgun", "smg", "rifle", "lmg", "sniper", "melee", "grenade", "taser"]
+    },
+    "team": {
+      "enum": ["t", "ct", "both"]
+    },
+    "ammo_type": {
+      "type": ["string", "null"],
+      "description": "弹种键，供以后 ammo/*.json 共用。可空。"
+    },
+    "economy": {
+      "$ref": "#/$defs/economy"
+    },
+    "damage": {
+      "$ref": "#/$defs/damage"
+    },
+    "armor": {
+      "$ref": "#/$defs/armor"
+    },
+    "hitbox_overrides": {
+      "$ref": "#/$defs/hitboxOverrides",
+      "description": "覆盖 global/hitboxes.json。只写与默认不同的部位，例如 M4A1-S 爆头倍率。"
+    },
+    "fire": {
+      "$ref": "#/$defs/fire"
+    },
+    "ammo": {
+      "$ref": "#/$defs/ammo"
+    },
+    "reload": {
+      "$ref": "#/$defs/reload"
+    },
+    "deploy": {
+      "$ref": "#/$defs/timedAction"
+    },
+    "holster": {
+      "$ref": "#/$defs/timedAction"
+    },
+    "movement": {
+      "$ref": "#/$defs/movement"
+    },
+    "movement_accuracy": {
+      "$ref": "#/$defs/movementAccuracy"
+    },
+    "ballistics": {
+      "$ref": "#/$defs/ballistics"
+    },
+    "accuracy": {
+      "$ref": "#/$defs/accuracy"
+    },
+    "spread": {
+      "$ref": "#/$defs/firingModeFloat",
+      "description": "CCSWeaponBaseVData.m_flSpread。与 inaccuracy 相加，不是 recoil。"
+    },
+    "recoil": {
+      "$ref": "#/$defs/recoil"
+    },
+    "alt_fire": {
+      "$ref": "#/$defs/altFire"
+    },
+    "scope": {
+      "$ref": "#/$defs/scope"
+    },
+    "silencer": {
+      "$ref": "#/$defs/silencer"
+    },
+    "tagging": {
+      "$ref": "#/$defs/tagging"
+    },
+    "flinch": {
+      "$ref": "#/$defs/flinch"
+    },
+    "presentation": {
+      "$ref": "#/$defs/presentation"
+    },
+    "minecraft": {
+      "$ref": "#/$defs/minecraft"
+    },
+    "data_status": {
+      "$ref": "#/$defs/dataStatus"
+    },
+    "notes": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "$defs": {
+    "firingModeFloat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary"],
+      "properties": {
+        "primary": { "type": "number" },
+        "secondary": {
+          "type": "number",
+          "description": "省略时 Java 回退为 primary。"
+        }
+      }
+    },
+    "firingModeInt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary"],
+      "properties": {
+        "primary": { "type": "integer" },
+        "secondary": { "type": "integer" }
+      }
+    },
+    "economy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["price"],
+      "properties": {
+        "price": { "type": "integer", "minimum": 0 },
+        "kill_award": { "type": "integer", "minimum": 0 },
+        "gear_slot": {
+          "enum": ["pistol", "rifle", "heavy", "smg", "equipment", "grenade", "c4", "invalid"]
+        }
+      }
+    },
+    "damage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base", "pellets", "head_multiplier", "range_modifier", "range_interval_cs_units"],
+      "properties": {
+        "base": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "CS2 m_nDamage。霰弹枪为单颗弹丸伤害。"
+        },
+        "pellets": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "m_nNumBullets。步枪为 1。"
+        },
+        "head_multiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "m_flHeadshotMultiplier。覆盖默认头倍率。"
+        },
+        "range_modifier": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "m_flRangeModifier。表内 Falloff 2% 对应 0.98。"
+        },
+        "range_interval_cs_units": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "必须为 500。公式：base * pow(range_modifier, cs_distance / 500)"
+        },
+        "max_range_cs_units": {
+          "type": "number",
+          "description": "m_flRange。超出后子弹不再命中。"
+        }
+      }
+    },
+    "armor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ratio_vdata", "penetration_display", "health_damage_factor_when_armored"],
+      "properties": {
+        "ratio_vdata": {
+          "type": "number",
+          "description": "CCSWeaponBaseVData.m_flArmorRatio。CS:GO/CS2 常见值为 显示穿透率 / 0.5，例如 0.775 → 1.55。"
+        },
+        "penetration_display": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "社区表显示的护甲穿透，例如 0.775。不得直接写成 damage *= this。"
+        },
+        "health_damage_factor_when_armored": {
+          "type": "number",
+          "description": "等于 ratio_vdata * 0.5，也等于 penetration_display。护甲公式见 global/damage_pipeline.json。"
+        }
+      }
+    },
+    "hitboxOverrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "head": { "type": "number" },
+        "chest": { "type": "number" },
+        "stomach": { "type": "number" },
+        "arms": { "type": "number" },
+        "legs": { "type": "number" }
+      }
+    },
+    "fire": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rpm", "cycle_time_seconds", "automatic"],
+      "properties": {
+        "rpm": { "type": "number", "exclusiveMinimum": 0 },
+        "cycle_time_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "60 / RPM。客户端必须用高精度时间比较，禁止 tick % N。"
+        },
+        "automatic": { "type": "boolean" },
+        "burst": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "shot_count": { "type": "integer", "minimum": 2 },
+            "cycle_time_when_burst_seconds": { "type": "number" },
+            "time_between_burst_shots_seconds": { "type": "number" },
+            "allow_burst_holster": { "type": "boolean" }
+          }
+        },
+        "revolver": { "type": "boolean" },
+        "cannot_shoot_underwater": { "type": "boolean" },
+        "unzoom_after_shot": { "type": "boolean" }
+      }
+    },
+    "ammo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["magazine", "reserve_ammo"],
+      "properties": {
+        "magazine": { "type": "integer", "minimum": 1 },
+        "reserve_ammo": {
+          "type": "integer", "minimum": 0,
+          "description": "备弹颗数。2026 弹匣丢弃规则下，备弹通常是整匣数 × 弹匣容量。"
+        },
+        "reserve_magazines": { "type": "integer", "minimum": 0 },
+        "total_ammo": { "type": "integer", "minimum": 0 },
+        "reloads_single_shells": { "type": "boolean" }
+      }
+    },
+    "reload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["time_empty_seconds", "discard_remaining_magazine"],
+      "properties": {
+        "time_empty_seconds": { "type": "number", "minimum": 0 },
+        "time_tactical_seconds": { "type": "number", "minimum": 0 },
+        "discard_remaining_magazine": {
+          "type": "boolean",
+          "description": "2026-03-18 起弹匣枪换弹丢弃剩余弹药。霰弹管式填装为 false。"
+        },
+        "single_shell": { "type": "boolean" },
+        "first_shell_seconds": { "type": "number" },
+        "additional_shell_seconds": { "type": "number" },
+        "disallow_attack_after_reload_start_seconds": {
+          "type": "number",
+          "description": "m_flDisallowAttackAfterReloadStartDuration"
+        },
+        "inaccuracy_reload": {
+          "type": "number",
+          "description": "m_flInaccuracyReload"
+        }
+      }
+    },
+    "timedAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["duration_seconds"],
+      "properties": {
+        "duration_seconds": { "type": "number", "minimum": 0 }
+      }
+    },
+    "movement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_speed_cs_units_per_second"],
+      "properties": {
+        "max_speed_cs_units_per_second": { "$ref": "#/$defs/firingModeFloat" },
+        "max_speed_blocks_per_second_physical": { "$ref": "#/$defs/firingModeFloat" },
+        "max_speed_blocks_per_second_vanilla_scaled": { "$ref": "#/$defs/firingModeFloat" },
+        "attack_movespeed_factor": {
+          "type": "number",
+          "description": "m_flAttackMovespeedFactor"
+        }
+      }
+    },
+    "movementAccuracy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["speed_source", "counter_strafe_is_skill"],
+      "properties": {
+        "speed_source": {
+          "const": "horizontal_velocity",
+          "description": "精度只读水平速度，不读 WASD。"
+        },
+        "counter_strafe_is_skill": {
+          "const": false,
+          "description": "急停不是技能。反向输入只通过加速度改变速度。"
+        },
+        "walk_speed_fraction": { "type": "number" },
+        "duck_speed_fraction": { "type": "number" },
+        "full_inaccuracy_speed_fraction": { "type": "number" },
+        "movement_inaccuracy_curve_exponent": { "type": "number" },
+        "use_global_player_constants": {
+          "type": "boolean",
+          "description": "true 时阈值从 global/conversion.json 读取，不在每把枪硬编码 0.34。"
+        }
+      }
+    },
+    "ballistics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["effective_range_cs_units", "distance_scale_blocks_per_cs_unit", "penetration"],
+      "properties": {
+        "effective_range_cs_units": { "type": "number" },
+        "effective_range_blocks": { "type": "number" },
+        "distance_scale_blocks_per_cs_unit": { "const": 0.0254 },
+        "penetration": { "$ref": "#/$defs/penetration" }
+      }
+    },
+    "penetration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["power_vdata", "power_display"],
+      "properties": {
+        "power_vdata": {
+          "type": "number",
+          "description": "m_flPenetration。手枪/SMG 约 1，步枪约 2，狙击约 2.5。"
+        },
+        "power_display": {
+          "type": "integer",
+          "enum": [100, 200, 250],
+          "description": "社区表 100/200/250，等于 power_vdata * 100。"
+        },
+        "max_surfaces": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "一次弹道最多穿透的表面次数，CS 常见为 4。"
+        }
+      }
+    },
+    "accuracy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "CS2 表内 inaccuracy，单位是 spreadsheet×10000，不是角度。Java 先乘 global.conversion.inaccuracy_to_engine_scale 再参与方向扰动。",
+      "properties": {
+        "unit": { "const": "cs2_spreadsheet_x10000" },
+        "crouch": { "$ref": "#/$defs/firingModeFloat" },
+        "stand": { "$ref": "#/$defs/firingModeFloat" },
+        "move": { "$ref": "#/$defs/firingModeFloat" },
+        "ladder": { "$ref": "#/$defs/firingModeFloat" },
+        "jump": { "$ref": "#/$defs/firingModeFloat" },
+        "land": { "$ref": "#/$defs/firingModeFloat" },
+        "fire": { "$ref": "#/$defs/firingModeFloat" },
+        "jump_initial": { "type": "number" },
+        "jump_apex": { "type": "number" },
+        "recovery_time_crouch_seconds": { "type": "number" },
+        "recovery_time_stand_seconds": { "type": "number" },
+        "recovery_time_crouch_final_seconds": { "type": "number" },
+        "recovery_time_stand_final_seconds": { "type": "number" },
+        "recovery_transition_start_bullet": { "type": "integer" },
+        "recovery_transition_end_bullet": { "type": "integer" }
+      }
+    },
+    "recoil": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["magnitude"],
+      "properties": {
+        "seed": { "type": "integer", "description": "m_nRecoilSeed。未导出 pattern 前由种子合成。" },
+        "spread_seed": { "type": "integer" },
+        "angle": { "$ref": "#/$defs/firingModeFloat" },
+        "angle_variance": { "$ref": "#/$defs/firingModeFloat" },
+        "magnitude": { "$ref": "#/$defs/firingModeFloat" },
+        "magnitude_variance": { "$ref": "#/$defs/firingModeFloat" },
+        "reset_time_seconds": {
+          "type": "number",
+          "description": "停止射击后后坐力回正时间。不是 inaccuracy recovery。"
+        },
+        "pattern": {
+          "type": "array",
+          "description": "每发相对准星的 pitch/yaw。空数组表示尚未从 CS2 导出，Java 不得假装已有真实压枪轨迹。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["shot", "pitch", "yaw"],
+            "properties": {
+              "shot": { "type": "integer", "minimum": 1 },
+              "pitch": { "type": "number" },
+              "yaw": { "type": "number" }
+            }
+          }
+        },
+        "pattern_status": {
+          "enum": ["missing", "seed_only", "community_unverified", "vdata_verified"]
+        }
+      }
+    },
+    "altFire": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["none", "silencer_toggle", "scope", "burst", "revolver_charge"]
+        },
+        "secondary_uses_firing_mode_index": {
+          "const": 1,
+          "description": "Java 用 0/1 取 CFiringModeFloat。"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "levels": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "fov1": { "type": "integer" },
+        "fov2": { "type": "integer" },
+        "zoom_time_0_seconds": { "type": "number" },
+        "zoom_time_1_seconds": { "type": "number" },
+        "zoom_time_2_seconds": { "type": "number" },
+        "hide_viewmodel_when_zoomed": { "type": "boolean" },
+        "unzoom_after_shot": { "type": "boolean" },
+        "iron_sight": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pull_up_speed": { "type": "number" },
+            "put_down_speed": { "type": "number" },
+            "fov": { "type": "number" },
+            "pivot_forward": { "type": "number" },
+            "looseness": { "type": "number" }
+          }
+        }
+      }
+    },
+    "silencer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["none", "integrated", "detachable"] },
+        "default_attached": { "type": "boolean" },
+        "toggle_time_seconds": { "type": "number" }
+      }
+    },
+    "tagging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "power_display": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "flinch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "velocity_modifier_large": { "type": "number" },
+        "velocity_modifier_small": { "type": "number" }
+      }
+    },
+    "presentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "表现层，不参与伤害。资源 ID 在有资产前可为占位符。",
+      "properties": {
+        "sounds": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "animations": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "tracer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "particle": { "type": ["string", "null"] },
+            "frequency": { "$ref": "#/$defs/firingModeInt" }
+          }
+        },
+        "muzzle_flash": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "particle": { "type": ["string", "null"] },
+            "generate_light": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "minecraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cs2_player_health", "minecraft_player_health", "damage_scale_if_using_20hp", "distance_scale", "internal_health_is_cs2_100"],
+      "properties": {
+        "cs2_player_health": { "const": 100 },
+        "minecraft_player_health": { "const": 20 },
+        "damage_scale_if_using_20hp": { "const": 0.2 },
+        "distance_scale": { "const": 0.0254 },
+        "internal_health_is_cs2_100": {
+          "const": true,
+          "description": "内部权威生命值必须是 100。20 HP 只用于原版血条映射。"
+        }
+      }
+    },
+    "dataStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["completeness", "verified_against_vdata", "numeric_source"],
+      "properties": {
+        "completeness": {
+          "enum": ["damage_core", "combat_reference", "full_example"]
+        },
+        "verified_against_vdata": { "type": "boolean" },
+        "numeric_source": { "type": "string" },
+        "missing_for_full_gunfeel": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

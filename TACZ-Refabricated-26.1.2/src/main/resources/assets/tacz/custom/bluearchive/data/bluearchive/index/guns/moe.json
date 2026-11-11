@@ -1,0 +1,9 @@
+{
+  "name": "bluearchive.gun.moe.name",
+  "tooltip": "bluearchive.gun.moe.tooltip",
+  "display": "bluearchive:moe_display",
+  "data": "bluearchive:moe_data",
+  "type": "pistol",
+  "item_type": "modern_kinetic",
+  "sort": 1001
+}

@@ -1,0 +1,11 @@
+{
+  "model": "bluearchive:attachment/scope_kurumi_geo",
+  "slot": "bluearchive:attachment/slot/kurumiscope",
+  "texture": "bluearchive:attachment/uv/kurumiscope",
+  "zoom": [
+    2.0
+  ],
+  "scope": true,
+  "sight": false,
+  "fov": 70.0
+}

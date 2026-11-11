@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.tacz.guns.mixin.client.xaero",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.tacz.guns.mixin.client.xaero.XaeroCompatMixinPlugin",
+  "client": [
+    "XaeroRadarListMixin",
+    "XaeroMinimapTrackerCollectorMixin",
+    "XaeroWorldMapTrackerCollectorMixin",
+    "XaeroDeathpointMixin",
+    "XaeroWaypointCollectorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

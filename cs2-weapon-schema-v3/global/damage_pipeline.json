@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "id": "cs2_damage_pipeline_v3",
+  "java_class": "DamageCalculator",
+  "verified_against_vdata": false,
+  "order": [
+    "resolve_firing_mode",
+    "range_falloff",
+    "hitbox_multiplier",
+    "armor",
+    "wall_penetration",
+    "apply_to_cs_health"
+  ],
+  "steps": {
+    "resolve_firing_mode": {
+      "input": ["silencer_attached", "scoped", "burst", "revolver_charged"],
+      "output": "mode_index 0 or 1",
+      "rule": "alt_fire.kind 决定何时使用 secondary。伤害数字本身通常不随消音器变化，但精度/后坐力/移速/曳光会变。"
+    },
+    "range_falloff": {
+      "formula": "range_damage = base * pow(range_modifier, cs_distance / range_interval_cs_units)",
+      "cs_distance": "minecraft_distance_blocks / 0.0254",
+      "range_interval_cs_units": 500.0,
+      "shotgun": "每颗弹丸单独走完整管线，不要先乘 pellets 再衰减。"
+    },
+    "hitbox_multiplier": {
+      "formula": "hit_damage = range_damage * hitbox_multiplier",
+      "head": "优先使用武器 damage.head_multiplier，否则 global/hitboxes.json head.multiplier",
+      "other": "chest 1.0, stomach 1.25, arms 1.0, legs 0.75，可被 hitbox_overrides 覆盖"
+    },
+    "armor": {
+      "do_not": "damage *= armor_penetration",
+      "skip_if": [
+        "legs",
+        "head without helmet",
+        "armor_value <= 0"
+      ],
+      "constants": {
+        "ARMOR_BONUS": 0.5
+      },
+      "formula": [
+        "health_factor = armor.ratio_vdata * ARMOR_BONUS",
+        "health_factor 应等于 armor.health_damage_factor_when_armored 与 armor.penetration_display",
+        "new_health = hit_damage * health_factor",
+        "armor_damage = (hit_damage - new_health) * ARMOR_BONUS",
+        "if armor_damage > armor_value: new_health = hit_damage - armor_value / ARMOR_BONUS; armor_value = 0",
+        "else: armor_value -= armor_damage",
+        "hit_damage = new_health"
+      ]
+    },
+    "wall_penetration": {
+      "do_before_or_with_range": "每穿过一层表面都要扣伤害，伤害降到 1 以下则停止。",
+      "max_surfaces": 4,
+      "thickness_cs_units": "block_thickness / 0.0254",
+      "lost_damage": "currentDamage * damage_lost_modifier + (3.75 / power_vdata) * (modifier * 3) + (modifier * thickness_cs_units^2) / 24",
+      "modifier": "1 / combined_penetration_modifier",
+      "damage_lost_modifier_default": 0.16,
+      "glass_or_grate": {
+        "damage_lost_modifier": 0.05,
+        "penetration_modifier": 3.0
+      },
+      "same_material_wood_or_cardboard": 3.0,
+      "same_material_plastic": 2.0,
+      "source_note": "社区对 CS:GO sv_penetration_type=1 的公开公式，CS2 实现前必须用游戏数据复核。"
+    },
+    "apply_to_cs_health": {
+      "internal_health": 100,
+      "minecraft_display": "optional map cs_health * 0.2 onto vanilla 20 HP",
+      "never_use_cs2_damage_as_minecraft_hp": true
+    }
+  },
+  "inaccuracy_is_not_damage": {
+    "rule": "速度只改变命中概率，不改变已命中子弹的 base damage。",
+    "movement_scale": "RemapClamped(speed2d, maxSpeed*duck_fraction, maxSpeed*0.95, 0, 1) ^ exponent",
+    "current_inaccuracy": "stand_or_crouch + move_inaccuracy * movement_scale + jump/land/ladder/fire stacks"
+  }
+}

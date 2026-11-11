@@ -1,0 +1,7 @@
+{
+  "name": "cs2_wt.gun.mac10.name",
+  "display": "cs2_wt:mac10_display",
+  "data": "cs2_wt:mac10_data",
+  "tooltip": "cs2_wt.gun.mac10.desc",
+  "type": "smg"
+}

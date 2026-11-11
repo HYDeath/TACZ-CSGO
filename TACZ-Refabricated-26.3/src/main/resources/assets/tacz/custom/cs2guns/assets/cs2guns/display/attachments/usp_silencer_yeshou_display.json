@@ -1,0 +1,24 @@
+{
+  
+  "slot": "cs2guns:attachments/slot/usp_silencer_yeshou",
+  
+  "model": "cs2guns:attachments/usp_silencer_yeshou_geo",
+  
+  "texture": "cs2guns:attachments/uv/usp_silencer_yeshou",
+  
+
+  
+  
+  "scope": false,
+  
+  "sight": false,
+
+  "fov": 70.0,
+  
+  "sounds": {
+   
+    "install": "cs2guns:attachments/usp_on",
+   
+    "uninstall": "cs2guns:attachments/usp_off"
+  }
+}

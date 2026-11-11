@@ -1,0 +1,2778 @@
+schema-version: 3
+# 自动生成: 每把枪的服务端权威弹药数据 (逻辑 GunId，已去除 12-hex 构建副本)
+# capacity=基础弹匣容量  bolt=枪机类型  rpm=每分钟射速  reload-empty/reload-tactical=空仓/战术换弹的补弹(feed)时机秒数(与MOD客户端上膛一致)
+# bolt-action=手动/闭膛枪开火后拉栓循环秒数(仅非0时输出;服务端按此门控再次上膛,防止无视拉栓连发)
+# 服务端开火扣弹/射速限制/换弹补弹按此表; 手改后 /taczgun reload 或重启生效
+# speed=TACZ JSON bullet.speed/20（格/tick）。步枪曳光与火箭弹模拟都直接用此值，火箭路径不可再 /20
+# schema 3: 覆盖磁盘里把 midori 等开膛/自动枪误标成 manual_action 的旧表
+default:
+  capacity: 30
+  bolt: open_bolt
+  rpm: 600
+  reload-empty: 2.5
+  reload-tactical: 2.0
+guns:
+  "bluearchive:ako":
+    ammo-id: tacz:9mm
+    capacity: 7
+    bolt: closed_bolt
+    rpm: 350
+    reload-empty: 1.43
+    reload-tactical: 1.43
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:ayane":
+    ammo-id: tacz:9mm
+    capacity: 10
+    bolt: closed_bolt
+    rpm: 640
+    reload-empty: 1.67
+    reload-tactical: 1.2
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:azusa":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1
+    reload-tactical: 1.23
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:chinatsu":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 1000
+    reload-empty: 1.93
+    reload-tactical: 1.13
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:fuuka":
+    ammo-id: tacz:9mm
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 850
+    reload-empty: 1.24
+    reload-tactical: 1.24
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:haruna":
+    ammo-id: tacz:762x39
+    capacity: 20
+    bolt: open_bolt
+    rpm: 450
+    reload-empty: 2.04
+    reload-tactical: 1.45
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:hina":
+    ammo-id: bluearchive:ammohina
+    capacity: 200
+    bolt: open_bolt
+    rpm: 1200
+    reload-empty: 5
+    reload-tactical: 3.55
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:hoshino":
+    ammo-id: tacz:12g
+    capacity: 7
+    bolt: closed_bolt
+    rpm: 171
+    reload-empty: 2.66
+    reload-tactical: 0.43
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:ibuki":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 556
+    reload-empty: 1.4
+    reload-tactical: 1.4
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:iroha":
+    ammo-id: tacz:9mm
+    capacity: 8
+    bolt: closed_bolt
+    rpm: 640
+    reload-empty: 0.78
+    reload-tactical: 0.78
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:kurumi":
+    ammo-id: tacz:45acp
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 550
+    reload-empty: 1.58
+    reload-tactical: 1.58
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:makoto":
+    ammo-id: tacz:762x54
+    capacity: 6
+    bolt: manual_action
+    rpm: 200
+    reload-empty: 2.3
+    reload-tactical: 2.3
+    speed: 20
+    gravity: 0.15
+    friction: 0.03
+    bolt-action: 1.58
+  "bluearchive:midori":
+    ammo-id: tacz:762x54
+    capacity: 20
+    bolt: open_bolt
+    rpm: 550
+    reload-empty: 1.87
+    reload-tactical: 1.24
+    speed: 20
+    gravity: 0.15
+    friction: 0.03
+    bolt-action: 1.58
+    fire-modes: [AUTO, SEMI]
+    default-fire-mode: AUTO
+  "bluearchive:mika":
+    ammo-id: tacz:9mm
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 600
+    reload-empty: 1.24
+    reload-tactical: 1.24
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:miku":
+    ammo-id: bluearchive:ammomiku
+    capacity: 1
+    bolt: open_bolt
+    rpm: 45
+    reload-empty: 5.08
+    reload-tactical: 5.08
+    speed: 3.75
+    gravity: 0.015
+    friction: 0.01
+  "bluearchive:miyako":
+    ammo-id: tacz:9mm
+    capacity: 81
+    bolt: closed_bolt
+    rpm: 900
+    reload-empty: 1.13
+    reload-tactical: 1.13
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:miyuu":
+    ammo-id: tacz:762x39
+    capacity: 4
+    bolt: manual_action
+    rpm: 200
+    reload-empty: 1.7
+    reload-tactical: 1.7
+    speed: 20
+    gravity: 0.15
+    friction: 0.03
+    bolt-action: 1.58
+  "bluearchive:moe":
+    ammo-id: tacz:9mm
+    capacity: 16
+    bolt: closed_bolt
+    rpm: 300
+    reload-empty: 1.1
+    reload-tactical: 1.1
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:momoi":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.85
+    reload-tactical: 1.22
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:natsu":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.97
+    reload-tactical: 1.17
+    speed: 9
+    gravity: 0.0245
+    friction: 0.011
+  "bluearchive:niko":
+    ammo-id: tacz:12g
+    capacity: 7
+    bolt: closed_bolt
+    rpm: 150
+    reload-empty: 2.66
+    reload-tactical: 0.43
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:noa":
+    ammo-id: tacz:9mm
+    capacity: 10
+    bolt: closed_bolt
+    rpm: 120
+    reload-empty: 1.13
+    reload-tactical: 1
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "bluearchive:nonomi":
+    ammo-id: tacz:762x39
+    capacity: 500
+    bolt: open_bolt
+    rpm: 2000
+    reload-empty: 3
+    reload-tactical: 2.5
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:otogi":
+    ammo-id: tacz:50bmg
+    capacity: 10
+    bolt: manual_action
+    rpm: 200
+    reload-empty: 2.88
+    reload-tactical: 2.88
+    speed: 20
+    gravity: 0.15
+    friction: 0.03
+  "bluearchive:serika":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 650
+    reload-empty: 2.63
+    reload-tactical: 1.13
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:shiroko":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 556
+    reload-empty: 3
+    reload-tactical: 2.5
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:toki":
+    ammo-id: bluearchive:ammog11toki
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 400
+    reload-empty: 1.92
+    reload-tactical: 1.21
+    speed: 13.75
+    gravity: 0.15
+    friction: 0.015
+  "bluearchive:wakamo":
+    ammo-id: tacz:762x39
+    capacity: 4
+    bolt: manual_action
+    rpm: 200
+    reload-empty: 1.7
+    reload-tactical: 1.7
+    speed: 20
+    gravity: 0.15
+    friction: 0.03
+    bolt-action: 1.58
+  "bluearchive:wakamoswim":
+    ammo-id: tacz:762x39
+    capacity: 4
+    bolt: manual_action
+    rpm: 200
+    reload-empty: 1.7
+    reload-tactical: 1.7
+    speed: 20
+    gravity: 0.15
+    friction: 0.03
+    bolt-action: 1.58
+  "bluearchive:yukino":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 556
+    reload-empty: 1.73
+    reload-tactical: 1.73
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "bluearchive:yuuka":
+    ammo-id: bluearchive:ammoyuuka
+    capacity: 30
+    bolt: open_bolt
+    rpm: 800
+    reload-empty: 0.87
+    reload-tactical: 0.87
+    speed: 8.5
+    gravity: 0.0245
+    friction: 0.012
+  "cs2_wt:ak47":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 550
+    reload-empty: 2.5
+    reload-tactical: 1.5
+    speed: 30
+    gravity: 0.098
+    friction: 0.02
+  "cs2_wt:awp":
+    ammo-id: tacz:762x39
+    capacity: 10
+    bolt: manual_action
+    rpm: 125
+    reload-empty: 2.7
+    reload-tactical: 2.05
+    speed: 40
+    gravity: 0.125
+    friction: 0.015
+    bolt-action: 0.9
+  "cs2_wt:deagle":
+    ammo-id: tacz:9mm
+    capacity: 7
+    bolt: open_bolt
+    rpm: 300
+    reload-empty: 1.67
+    reload-tactical: 1.2
+    speed: 30
+    gravity: 0.098
+    friction: 0.03
+  "cs2_wt:galilar":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 650
+    reload-empty: 2.5
+    reload-tactical: 1.5
+    speed: 30
+    gravity: 0.0245
+    friction: 0.01
+  "cs2_wt:glock_18":
+    ammo-id: tacz:9mm
+    capacity: 17
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 1.63
+    reload-tactical: 1.05
+    speed: 30
+    gravity: 0.098
+    friction: 0.025
+  "cs2_wt:m4a1":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 700
+    reload-empty: 2.5
+    reload-tactical: 1.5
+    speed: 30
+    gravity: 0.098
+    friction: 0.015
+  "cs2_wt:mac10":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 1000
+    reload-empty: 1.97
+    reload-tactical: 1.17
+    speed: 30
+    gravity: 0.001
+    friction: 0.025
+  "cs2_wt:mag7":
+    ammo-id: tacz:762x39
+    capacity: 6
+    bolt: manual_action
+    rpm: 140
+    reload-empty: 1.63
+    reload-tactical: 1.08
+    speed: 20
+    gravity: 0.15
+    friction: 0.08
+    bolt-action: 0.375
+  "cs2_wt:nova":
+    ammo-id: tacz:12g
+    capacity: 8
+    bolt: manual_action
+    rpm: 68
+    reload-empty: 2.13
+    reload-tactical: 0.67
+    speed: 20
+    gravity: 0.15
+    friction: 0.05
+    bolt-action: 0.55
+    shell-reload: true
+  "cs2_wt:xm1014":
+    ammo-id: tacz:12g
+    capacity: 7
+    bolt: closed_bolt
+    rpm: 171
+    reload-empty: 2.8
+    reload-tactical: 0.7
+    speed: 20
+    gravity: 0.15
+    friction: 0.05
+    shell-reload: true
+  "cs2_wt:sawedoff":
+    ammo-id: tacz:12g
+    capacity: 5
+    bolt: open_bolt
+    rpm: 71
+    reload-empty: 1.83
+    reload-tactical: 1.23
+    speed: 16
+    gravity: 0.15
+    friction: 0.05
+  "cs2_wt:mp9":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 850
+    reload-empty: 1.97
+    reload-tactical: 1.17
+    speed: 30
+    gravity: 0.15
+    friction: 0.025
+  "cs2_wt:usp":
+    ammo-id: tacz:9mm
+    capacity: 15
+    bolt: open_bolt
+    rpm: 475
+    reload-empty: 0.79
+    reload-tactical: 0.79
+    speed: 30
+    gravity: 0.098
+    friction: 0.025
+  "cs2guns:ak47_bamboo":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_bamboo_gold":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_cuihuo":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_hongxian":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_huoshe":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_keranbing":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_kulou":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_mma":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_moyan":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_qxmw":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_ranliao":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_red":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_sakura":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_tengman":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_weimian":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_yehe":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_yehe_a":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_yehe_gold":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_yehe_s":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:ak47_zuojiu":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "cs2guns:awp_beng":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "cs2guns:awp_erximofu":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "cs2guns:awp_hsmy":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "cs2guns:awp_leiji":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "cs2guns:awp_longju":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "cs2guns:awp_longju_gold":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "cs2guns:awp_maomaogougou":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "cs2guns:deagle_fire":
+    ammo-id: tacz:50ae
+    capacity: 6
+    bolt: closed_bolt
+    rpm: 300
+    reload-empty: 1.67
+    reload-tactical: 1.2
+    speed: 50
+    gravity: 0.15
+    friction: 0.03
+  "cs2guns:deagle_jumang":
+    ammo-id: tacz:50ae
+    capacity: 6
+    bolt: closed_bolt
+    rpm: 300
+    reload-empty: 1.67
+    reload-tactical: 1.2
+    speed: 50
+    gravity: 0.15
+    friction: 0.03
+  "cs2guns:deagle_rlfb":
+    ammo-id: tacz:50ae
+    capacity: 6
+    bolt: closed_bolt
+    rpm: 300
+    reload-empty: 1.67
+    reload-tactical: 1.2
+    speed: 50
+    gravity: 0.15
+    friction: 0.03
+  "cs2guns:deagle_zongheng":
+    ammo-id: tacz:50ae
+    capacity: 6
+    bolt: closed_bolt
+    rpm: 300
+    reload-empty: 1.67
+    reload-tactical: 1.2
+    speed: 50
+    gravity: 0.15
+    friction: 0.03
+  "cs2guns:glock17_bushigemen":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock17_gammaduopule":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock17_gammaduopule_s":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock17_jianbian":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock17_nuke":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_bilibili":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_burnt":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_camouflage":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_cat":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_copper":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_cordon":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_creeper":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_crystal":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_dust":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_express":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_fog":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_gold":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_hz":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_ice":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_machinery":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_meat":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_poison":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_porcelain":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_silver":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:glock_17_wave":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "cs2guns:m4a1s_dhcl":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "cs2guns:m4a1s_dhcl_s":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "cs2guns:m4a1s_taix":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "cs2guns:m4a4_fcjy":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "cs2guns:m4a4_fswj":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "cs2guns:m4a4_paoxiao":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "cs2guns:m4a4_yuanpi":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "cs2guns:usp_naodong":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: open_bolt
+    rpm: 352
+    reload-empty: 0.79
+    reload-tactical: 0.79
+    speed: 50
+    gravity: 0.048
+    friction: 0.025
+  "cs2guns:usp_yeshou":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: open_bolt
+    rpm: 352
+    reload-empty: 0.79
+    reload-tactical: 0.79
+    speed: 50
+    gravity: 0.048
+    friction: 0.025
+  "cs2knife:butterfly_knife":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_asiimov":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_damascussteel":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_duopule":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_forest":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_gamaduopule":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_graphene":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_lore":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_pinkduopule":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_slaughter":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_sp":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_water":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:butterfly_knife_web":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:ct_knife":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:karambit":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:karambit_duopule":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:karambit_fade":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:karambit_marblefade":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:m9":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:m9_dammadoppler_special":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:m9_jianbian":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:m9_rusted":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:m9_wet":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "cs2knife:t_knife":
+    ammo-id: cs2knife:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "lradd:acr":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 720
+    reload-empty: 3
+    reload-tactical: 2
+    speed: 16
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:aug":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 570
+    reload-empty: 3
+    reload-tactical: 2.5
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:axmc":
+    ammo-id: tacz:338
+    capacity: 8
+    bolt: manual_action
+    rpm: 200
+    reload-empty: 4
+    reload-tactical: 3
+    speed: 20
+    gravity: 0.0245
+    friction: 0.008
+  "lradd:bam4":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 720
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 14.5
+    gravity: 0.0245
+    friction: 0.005
+  "lradd:famas":
+    ammo-id: tacz:556x45
+    capacity: 25
+    bolt: open_bolt
+    rpm: 670
+    reload-empty: 2.9
+    reload-tactical: 2
+    speed: 20
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:gauss_rifle":
+    ammo-id: lradd:2mm_ec
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 420
+    reload-empty: 3
+    reload-tactical: 2
+    speed: 17.5
+    gravity: 0.0245
+    friction: 0.005
+  "lradd:m200":
+    ammo-id: tacz:338
+    capacity: 10
+    bolt: manual_action
+    rpm: 200
+    reload-empty: 5
+    reload-tactical: 3
+    speed: 22.5
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:m202":
+    ammo-id: tacz:rpg_rocket
+    capacity: 4
+    bolt: open_bolt
+    rpm: 150
+    reload-empty: 4
+    reload-tactical: 4
+    speed: 4.75  # TACZ JSON 95 / 20；火箭弹不可再 /20
+    gravity: 0.0245
+    friction: 0.005
+  "lradd:mag7":
+    ammo-id: tacz:12g
+    capacity: 5
+    bolt: manual_action
+    rpm: 140
+    reload-empty: 1.63
+    reload-tactical: 1.08
+    speed: 50
+    gravity: 0.0245
+    friction: 0.008
+    bolt-action: 0.375
+  "lradd:malorian":
+    ammo-id: tacz:50ae
+    capacity: 8
+    bolt: open_bolt
+    rpm: 70
+    reload-empty: 3
+    reload-tactical: 2
+    speed: 10.5
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:mcx":
+    ammo-id: tacz:68x51fury
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:mg42":
+    ammo-id: tacz:308
+    capacity: 150
+    bolt: open_bolt
+    rpm: 840
+    reload-empty: 5
+    reload-tactical: 5
+    speed: 11
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:mk47":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 670
+    reload-empty: 1.58
+    reload-tactical: 1.58
+    speed: 20
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:nailgun":
+    ammo-id: lradd:nail
+    capacity: 30
+    bolt: open_bolt
+    rpm: 720
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 6
+    gravity: 0.0245
+    friction: 0.35
+  "lradd:nitro_505":
+    ammo-id: lradd:arrow
+    capacity: 1
+    bolt: open_bolt
+    rpm: 300
+    reload-empty: 0.1
+    reload-tactical: 1.42
+    speed: 3
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:p250":
+    ammo-id: tacz:9mm
+    capacity: 12
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 2
+    reload-tactical: 1.13
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:p90":
+    ammo-id: tacz:9mm
+    capacity: 50
+    bolt: open_bolt
+    rpm: 857
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:pp19":
+    ammo-id: tacz:9mm
+    capacity: 64
+    bolt: open_bolt
+    rpm: 750
+    reload-empty: 3
+    reload-tactical: 2
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:qbz191_em":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 600
+    reload-empty: 1.83
+    reload-tactical: 1.83
+    speed: 20
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:rfb":
+    ammo-id: tacz:762x39
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 12.5
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:sa58":
+    ammo-id: tacz:762x39
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 3
+    reload-tactical: 2
+    speed: 13
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:sg553":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 500
+    reload-empty: 3
+    reload-tactical: 2
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:smg45":
+    ammo-id: tacz:45acp
+    capacity: 25
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 3
+    reload-tactical: 2
+    speed: 10
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:txc":
+    ammo-id: lradd:fusion_cell
+    capacity: 100
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 4
+    reload-tactical: 3
+    speed: 25
+    gravity: 0.0245
+    friction: 0.01
+  "lradd:ultimax100":
+    ammo-id: tacz:556x45
+    capacity: 40
+    bolt: open_bolt
+    rpm: 540
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 17.5
+    gravity: 0.0245
+    friction: 0.015
+  "lradd:xm8":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 720
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 12
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_ak":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "mcs2:cs_ak_abyssal_apparition":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "mcs2:cs_ak_asiimov":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "mcs2:cs_ak_elite_build":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "mcs2:cs_ak_fire_serpent":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "mcs2:cs_ak_green_laminate":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "mcs2:cs_ak_vulcan":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.175
+    reload-tactical: 1.175
+    speed: 18
+    gravity: 0
+    friction: 0
+  "mcs2:cs_awp":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "mcs2:cs_awp_dragon_lore":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "mcs2:cs_awp_fade":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: open_bolt
+    rpm: 40
+    reload-empty: 2.03
+    reload-tactical: 2.03
+    speed: 50
+    gravity: 0.02
+    friction: 0.003
+    bolt-action: 1.3
+  "mcs2:cs_glock":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "mcs2:cs_glock_bunsen_burner":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "mcs2:cs_glock_candy_apple":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "mcs2:cs_glock_dragon_tattoo":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "mcs2:cs_glock_high_beam":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "mcs2:cs_glock_moonrise":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "mcs2:cs_glock_reactor":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 400
+    reload-empty: 0.86
+    reload-tactical: 0.86
+    speed: 50
+    gravity: 0.01
+    friction: 0.025
+  "mcs2:cs_m4a1s":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_m4a1s_atomic_alloy":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_m4a1s_blue_phosphor":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_m4a1s_chantico_fire":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_m4a1s_emphorosaur_s":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_m4a1s_hot_rod":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_m4a1s_knight":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_m4a1s_nitro":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_m4a1s_printstream":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.32
+    reload-tactical: 1.32
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "mcs2:cs_usp":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: open_bolt
+    rpm: 352
+    reload-empty: 0.79
+    reload-tactical: 0.79
+    speed: 50
+    gravity: 0.048
+    friction: 0.025
+  "mcs2:cs_usp_printstream":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: open_bolt
+    rpm: 352
+    reload-empty: 0.79
+    reload-tactical: 0.79
+    speed: 50
+    gravity: 0.048
+    friction: 0.025
+  "mcs2:cs_usp_royal_blue":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: open_bolt
+    rpm: 352
+    reload-empty: 0.79
+    reload-tactical: 0.79
+    speed: 50
+    gravity: 0.048
+    friction: 0.025
+  "mcs2:cs_usp_stainless":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: open_bolt
+    rpm: 352
+    reload-empty: 0.79
+    reload-tactical: 0.79
+    speed: 50
+    gravity: 0.048
+    friction: 0.025
+  "mcs2:cs_usp_whiteout":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: open_bolt
+    rpm: 352
+    reload-empty: 0.79
+    reload-tactical: 0.79
+    speed: 50
+    gravity: 0.048
+    friction: 0.025
+  "mcs2:ct_knife":
+    ammo-id: mcs2:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "mcs2:t_knife":
+    ammo-id: mcs2:melee_weapon
+    capacity: 1
+    bolt: open_bolt
+    rpm: 666
+    reload-empty: 0.01
+    reload-tactical: 0.01
+    speed: 0.005
+    gravity: 0.01
+    friction: 0.025
+  "tacz:aa12":
+    ammo-id: tacz:12g
+    capacity: 8
+    bolt: open_bolt
+    rpm: 350
+    reload-empty: 3
+    reload-tactical: 2.3
+    speed: 6.5
+    gravity: 0.15
+    friction: 0.05
+  "tacz:ai_awp":
+    ammo-id: tacz:338
+    capacity: 5
+    bolt: manual_action
+    rpm: 171
+    reload-empty: 2.85
+    reload-tactical: 2.05
+    speed: 28.75
+    gravity: 0.15
+    friction: 0.015
+    bolt-action: 0.9
+  "tacz:ak47":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 600
+    reload-empty: 2.25
+    reload-tactical: 1.55
+    speed: 12.5
+    gravity: 0.15
+    friction: 0.02
+  "tacz:aug":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 710
+    reload-empty: 2.63
+    reload-tactical: 1.42
+    speed: 14.75
+    gravity: 0.15
+    friction: 0.0175
+  "tacz:b93r":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 900
+    reload-empty: 1.53
+    reload-tactical: 1.2
+    speed: 9.5
+    gravity: 0.15
+    friction: 0.025
+  "tacz:cz75":
+    ammo-id: tacz:9mm
+    capacity: 16
+    bolt: closed_bolt
+    rpm: 900
+    reload-empty: 1.75
+    reload-tactical: 1
+    speed: 9
+    gravity: 0.15
+    friction: 0.025
+  "tacz:db_long":
+    ammo-id: tacz:12g
+    capacity: 2
+    bolt: open_bolt
+    rpm: 100
+    reload-empty: 1.83
+    reload-tactical: 1.23
+    speed: 7.5
+    gravity: 0.15
+    friction: 0.05
+  "tacz:db_short":
+    ammo-id: tacz:12g
+    capacity: 2
+    bolt: open_bolt
+    rpm: 150
+    reload-empty: 1.83
+    reload-tactical: 1.23
+    speed: 6
+    gravity: 0.15
+    friction: 0.05
+  "tacz:deagle":
+    ammo-id: tacz:50ae
+    capacity: 7
+    bolt: closed_bolt
+    rpm: 300
+    reload-empty: 1.67
+    reload-tactical: 1.2
+    speed: 8.5
+    gravity: 0.15
+    friction: 0.03
+  "tacz:deagle_golden":
+    ammo-id: tacz:357mag
+    capacity: 9
+    bolt: closed_bolt
+    rpm: 350
+    reload-empty: 1.67
+    reload-tactical: 1.2
+    speed: 10
+    gravity: 0.15
+    friction: 0.03
+  "tacz:fn_evolys":
+    ammo-id: tacz:308
+    capacity: 75
+    bolt: open_bolt
+    rpm: 750
+    reload-empty: 6
+    reload-tactical: 4.82
+    speed: 14
+    gravity: 0.15
+    friction: 0.015
+  "tacz:fn_fal":
+    ammo-id: tacz:308
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 350
+    reload-empty: 2.53
+    reload-tactical: 1.43
+    speed: 16.5
+    gravity: 0.15
+    friction: 0.02
+  "tacz:g36k":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 780
+    reload-empty: 2.4
+    reload-tactical: 1.8
+    speed: 15.5
+    gravity: 0.15
+    friction: 0.015
+  "tacz:glock_17":
+    ammo-id: tacz:9mm
+    capacity: 17
+    bolt: closed_bolt
+    rpm: 400
+    reload-empty: 1.63
+    reload-tactical: 1.05
+    speed: 7.5
+    gravity: 0.15
+    friction: 0.025
+  "tacz:hk416d":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 943
+    reload-empty: 1.86
+    reload-tactical: 1.3
+    speed: 14.5
+    gravity: 0.15
+    friction: 0.015
+  "tacz:hk_g3":
+    ammo-id: tacz:308
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 350
+    reload-empty: 2.7
+    reload-tactical: 1.55
+    speed: 13.5
+    gravity: 0.15
+    friction: 0.015
+  "tacz:hk_mk23":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: closed_bolt
+    rpm: 50
+    reload-empty: 1.96
+    reload-tactical: 1.16
+    speed: 9.5
+    gravity: 0.15
+    friction: 0.035
+  "tacz:hk_mp5a5":
+    ammo-id: tacz:9mm
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 820
+    reload-empty: 2.7
+    reload-tactical: 1.33
+    speed: 9
+    gravity: 0.15
+    friction: 0.02
+  "tacz:kar98":
+    ammo-id: tacz:792x57
+    capacity: 4
+    bolt: manual_action
+    rpm: 250
+    reload-empty: 3.5
+    reload-tactical: 2.85
+    speed: 17
+    gravity: 0.098
+    friction: 0.015
+    bolt-action: 0.85
+  "tacz:lonetrail":
+    ammo-id: tacz:30_06
+    capacity: 1
+    bolt: open_bolt
+    rpm: 90
+    reload-empty: 1.5
+    reload-tactical: 0
+    speed: 18
+    gravity: 0.15
+    friction: 0.02
+    bolt-action: 2.5
+  "tacz:m1014":
+    ammo-id: tacz:12g
+    capacity: 6
+    bolt: closed_bolt
+    rpm: 200
+    reload-empty: 2.13
+    reload-tactical: 0.67
+    speed: 7.5
+    gravity: 0.15
+    friction: 0.05
+  "tacz:m107":
+    ammo-id: tacz:50bmg
+    capacity: 10
+    bolt: manual_action
+    rpm: 400
+    reload-empty: 4.3
+    reload-tactical: 3.28
+    speed: 20
+    gravity: 0.15
+    friction: 0.03
+  "tacz:m16a1":
+    ammo-id: tacz:556x45
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 750
+    reload-empty: 2.17
+    reload-tactical: 1.33
+    speed: 15.5
+    gravity: 0.15
+    friction: 0.015
+  "tacz:m16a4":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 400
+    reload-empty: 2.17
+    reload-tactical: 1.33
+    speed: 15.5
+    gravity: 0.15
+    friction: 0.015
+  "tacz:m1911":
+    ammo-id: tacz:45acp
+    capacity: 7
+    bolt: closed_bolt
+    rpm: 350
+    reload-empty: 1.5
+    reload-tactical: 1.16
+    speed: 9
+    gravity: 0.15
+    friction: 0.035
+  "tacz:m249":
+    ammo-id: tacz:556x45
+    capacity: 75
+    bolt: open_bolt
+    rpm: 750
+    reload-empty: 6.4
+    reload-tactical: 4.7
+    speed: 14
+    gravity: 0.15
+    friction: 0.015
+  "tacz:m320":
+    ammo-id: tacz:40mm
+    capacity: 1
+    bolt: open_bolt
+    rpm: 150
+    reload-empty: 1.78
+    reload-tactical: 0
+    speed: 3  # TACZ JSON 60 / 20（弹速，不是 3 格射程）；火箭弹不可再 /20
+    gravity: 0.15
+    friction: 0.05
+  "tacz:m4a1":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 810
+    reload-empty: 1.87
+    reload-tactical: 1.4
+    speed: 13.5
+    gravity: 0.15
+    friction: 0.015
+  "tacz:m700":
+    ammo-id: tacz:30_06
+    capacity: 5
+    bolt: manual_action
+    rpm: 180
+    reload-empty: 2.85
+    reload-tactical: 1.75
+    speed: 19
+    gravity: 0.15
+    friction: 0.015
+    bolt-action: 0.75
+  "tacz:m870":
+    ammo-id: tacz:12g
+    capacity: 5
+    bolt: manual_action
+    rpm: 180
+    reload-empty: 2.13
+    reload-tactical: 0.67
+    speed: 7.5
+    gravity: 0.15
+    friction: 0.05
+  "tacz:m95":
+    ammo-id: tacz:50bmg
+    capacity: 5
+    bolt: manual_action
+    rpm: 151
+    reload-empty: 4.93
+    reload-tactical: 2.8
+    speed: 20
+    gravity: 0.15
+    friction: 0.03
+    bolt-action: 1.43
+  "tacz:m9a4":
+    ammo-id: tacz:9mm
+    capacity: 17
+    bolt: closed_bolt
+    rpm: 400
+    reload-empty: 1.58
+    reload-tactical: 1.13
+    speed: 7.5
+    gravity: 0.15
+    friction: 0.025
+  "tacz:mk14":
+    ammo-id: tacz:308
+    capacity: 10
+    bolt: closed_bolt
+    rpm: 300
+    reload-empty: 1.97
+    reload-tactical: 1.53
+    speed: 15.5
+    gravity: 0.15
+    friction: 0.01
+  "tacz:p320":
+    ammo-id: tacz:45acp
+    capacity: 12
+    bolt: closed_bolt
+    rpm: 450
+    reload-empty: 1.96
+    reload-tactical: 1.16
+    speed: 8.5
+    gravity: 0.15
+    friction: 0.025
+  "tacz:p90":
+    ammo-id: tacz:57x28
+    capacity: 50
+    bolt: closed_bolt
+    rpm: 810
+    reload-empty: 2.45
+    reload-tactical: 2.01
+    speed: 15.5
+    gravity: 0.15
+    friction: 0.02
+  "tacz:qbz_191":
+    ammo-id: tacz:58x42
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 750
+    reload-empty: 1.73
+    reload-tactical: 1.23
+    speed: 14.5
+    gravity: 0.15
+    friction: 0.02
+  "tacz:qbz_95":
+    ammo-id: tacz:58x42
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 660
+    reload-empty: 2.22
+    reload-tactical: 1.3
+    speed: 13.25
+    gravity: 0.15
+    friction: 0.02
+  "tacz:rhino357":
+    ammo-id: tacz:357mag
+    capacity: 6
+    bolt: open_bolt
+    rpm: 200
+    reload-empty: 3.35
+    reload-tactical: 2.65
+    speed: 9.5
+    gravity: 0.15
+    friction: 0.03
+  "tacz:rpg7":
+    ammo-id: tacz:rpg_rocket
+    capacity: 1
+    bolt: open_bolt
+    rpm: 150
+    reload-empty: 2.63
+    reload-tactical: 2.63
+    speed: 4  # TACZ JSON 80 / 20；火箭弹不可再 /20
+    gravity: 0.015
+    friction: 0.005
+  "tacz:rpk":
+    ammo-id: tacz:762x39
+    capacity: 40
+    bolt: closed_bolt
+    rpm: 630
+    reload-empty: 2.95
+    reload-tactical: 1.95
+    speed: 13.5
+    gravity: 0.15
+    friction: 0.02
+  "tacz:scar_h":
+    ammo-id: tacz:308
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 570
+    reload-empty: 2.05
+    reload-tactical: 1.2
+    speed: 16
+    gravity: 0.15
+    friction: 0.0125
+  "tacz:scar_l":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 650
+    reload-empty: 1.83
+    reload-tactical: 1.13
+    speed: 14.5
+    gravity: 0.15
+    friction: 0.015
+  "tacz:sks_tactical":
+    ammo-id: tacz:762x39
+    capacity: 10
+    bolt: closed_bolt
+    rpm: 510
+    reload-empty: 2.17
+    reload-tactical: 1.6
+    speed: 15
+    gravity: 0.15
+    friction: 0.0125
+  "tacz:spas_12":
+    ammo-id: tacz:12g
+    capacity: 5
+    bolt: manual_action
+    rpm: 200
+    reload-empty: 2.13
+    reload-tactical: 0.67
+    speed: 7.5
+    gravity: 0.15
+    friction: 0.05
+  "tacz:spr15hb":
+    ammo-id: tacz:556x45
+    capacity: 15
+    bolt: closed_bolt
+    rpm: 700
+    reload-empty: 2
+    reload-tactical: 1.17
+    speed: 22.5
+    gravity: 0.15
+    friction: 0.015
+  "tacz:springfield1873":
+    ammo-id: tacz:45_70
+    capacity: 1
+    bolt: open_bolt
+    rpm: 90
+    reload-empty: 2.1
+    reload-tactical: 0
+    speed: 11.65
+    gravity: 0.15
+    friction: 0.02
+    bolt-action: 2.5
+  "tacz:taurus500":
+    ammo-id: tacz:500mag
+    capacity: 5
+    bolt: open_bolt
+    rpm: 120
+    reload-empty: 2.28
+    reload-tactical: 2.28
+    speed: 12.5
+    gravity: 0.15
+    friction: 0.03
+  "tacz:taurus943":
+    ammo-id: tacz:22wmr
+    capacity: 8
+    bolt: open_bolt
+    rpm: 180
+    reload-empty: 6.8
+    reload-tactical: 6.8
+    speed: 6.75
+    gravity: 0.125
+    friction: 0.03
+  "tacz:timeless50":
+    ammo-id: tacz:50ae
+    capacity: 8
+    bolt: closed_bolt
+    rpm: 300
+    reload-empty: 1.96
+    reload-tactical: 1.16
+    speed: 8
+    gravity: 0.15
+    friction: 0.035
+  "tacz:type_81":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 630
+    reload-empty: 2.25
+    reload-tactical: 1.4
+    speed: 12.25
+    gravity: 0.15
+    friction: 0.02
+  "tacz:ump45":
+    ammo-id: tacz:45acp
+    capacity: 25
+    bolt: closed_bolt
+    rpm: 660
+    reload-empty: 2.37
+    reload-tactical: 1.57
+    speed: 9.5
+    gravity: 0.15
+    friction: 0.02
+  "tacz:uzi":
+    ammo-id: tacz:9mm
+    capacity: 20
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 1.97
+    reload-tactical: 1.17
+    speed: 9
+    gravity: 0.15
+    friction: 0.025
+  "tacz:vector45":
+    ammo-id: tacz:45acp
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 1200
+    reload-empty: 2.03
+    reload-tactical: 1.67
+    speed: 9
+    gravity: 0.15
+    friction: 0.02
+  "vvip:ak47huoqilin":
+    ammo-id: tacz:762x39
+    capacity: 50
+    bolt: open_bolt
+    rpm: 566
+    reload-empty: 1.25
+    reload-tactical: 1.25
+    speed: 35.5
+    gravity: 0.1
+    friction: 0.01
+  "vvip:ak47qilin":
+    ammo-id: tacz:762x39
+    capacity: 50
+    bolt: open_bolt
+    rpm: 566
+    reload-empty: 1.25
+    reload-tactical: 1.25
+    speed: 35.5
+    gravity: 0.1
+    friction: 0.01
+  "vvip:ak47wy":
+    ammo-id: tacz:762x39
+    capacity: 50
+    bolt: open_bolt
+    rpm: 566
+    reload-empty: 1.25
+    reload-tactical: 1.25
+    speed: 35.5
+    gravity: 0.1
+    friction: 0.01
+  "vvip:awmtl":
+    ammo-id: tacz:338
+    capacity: 28
+    bolt: manual_action
+    rpm: 80
+    reload-empty: 1.6
+    reload-tactical: 1.6
+    speed: 45.5
+    gravity: 0.005
+    friction: 0.015
+    bolt-action: 0.54
+  "vvip:huimie":
+    ammo-id: tacz:50bmg
+    capacity: 24
+    bolt: manual_action
+    rpm: 80
+    reload-empty: 1.6
+    reload-tactical: 1.6
+    speed: 42.65
+    gravity: 0.005
+    friction: 0.015
+    bolt-action: 1
+  "vvip:jtlly":
+    ammo-id: tacz:762x39
+    capacity: 330
+    bolt: open_bolt
+    rpm: 988
+    reload-empty: 1.9
+    reload-tactical: 1.9
+    speed: 43.45
+    gravity: 0.15
+    friction: 0.015
+  "vvip:m4a1leishen":
+    ammo-id: tacz:556x45
+    capacity: 50
+    bolt: open_bolt
+    rpm: 681
+    reload-empty: 0.92
+    reload-tactical: 0.92
+    speed: 44.2
+    gravity: 0.1
+    friction: 0.01
+  "vvip:masterhero":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 0.92
+    reload-tactical: 0.92
+    speed: 44.2
+    gravity: 0.1
+    friction: 0.01
+  "vvip:pl":
+    ammo-id: tacz:762x39
+    capacity: 290
+    bolt: open_bolt
+    rpm: 580
+    reload-empty: 1.6
+    reload-tactical: 1.6
+    speed: 46.5
+    gravity: 0.015
+    friction: 0.02
+  "vvip:qbz03jsqw":
+    ammo-id: vvip:58
+    capacity: 50
+    bolt: open_bolt
+    rpm: 670
+    reload-empty: 1.04
+    reload-tactical: 1.04
+    speed: 46.5
+    gravity: 0.1
+    friction: 0.02
+  "vvip:tmxll":
+    ammo-id: tacz:45acp
+    capacity: 112
+    bolt: open_bolt
+    rpm: 800
+    reload-empty: 1.5
+    reload-tactical: 1.5
+    speed: 14
+    gravity: 0.015
+    friction: 0.02
+  "vvip:usplb":
+    ammo-id: tacz:45acp
+    capacity: 18
+    bolt: open_bolt
+    rpm: 835
+    reload-empty: 1.5
+    reload-tactical: 1.5
+    speed: 14.35
+    gravity: 0.015
+    friction: 0.02
+  "vvipx:98kxs":
+    ammo-id: tacz:762x39
+    capacity: 5
+    bolt: manual_action
+    rpm: 445
+    reload-empty: 1.96
+    reload-tactical: 1.96
+    speed: 35
+    gravity: 0.005
+    friction: 0.015
+    bolt-action: 0.6667
+  "vvipx:cbjdf":
+    ammo-id: vvipx:65mm
+    capacity: 125
+    bolt: open_bolt
+    rpm: 700
+    reload-empty: 1.5
+    reload-tactical: 1.5
+    speed: 14
+    gravity: 0.015
+    friction: 0.02
+  "vvipx:cbjdf6":
+    ammo-id: vvipx:65mm
+    capacity: 167
+    bolt: open_bolt
+    rpm: 700
+    reload-empty: 1.5
+    reload-tactical: 1.5
+    speed: 14
+    gravity: 0.015
+    friction: 0.02
+  "vvipx:cophl":
+    ammo-id: tacz:9mm
+    capacity: 7
+    bolt: closed_bolt
+    rpm: 800
+    reload-empty: 1.3
+    reload-tactical: 1.3
+    speed: 30
+    gravity: 0.098
+    friction: 0.025
+  "vvipx:m200huanshen":
+    ammo-id: tacz:762x39
+    capacity: 7
+    bolt: manual_action
+    rpm: 140
+    reload-empty: 1.6
+    reload-tactical: 1.6
+    speed: 35
+    gravity: 0.198
+    friction: 0.0125
+    bolt-action: 0.9
+  "vvipx:m4a1heiqishi":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 700
+    reload-empty: 0.92
+    reload-tactical: 0.92
+    speed: 30
+    gravity: 0.098
+    friction: 0.015
+  "vvipx:qbz03yl":
+    ammo-id: tacz:762x39
+    capacity: 30
+    bolt: closed_bolt
+    rpm: 625
+    reload-empty: 1.04
+    reload-tactical: 1.04
+    speed: 30
+    gravity: 0.098
+    friction: 0.015
+  "x27:zeusx27":
+    ammo-id: x27:battery
+    capacity: 1
+    bolt: open_bolt
+    rpm: 600
+    reload-empty: 9.9
+    reload-tactical: 9.9
+    speed: 1.3
+    gravity: 0.4
+    friction: 15
+  "zyadd:aug_qiuyeyuan":
+    ammo-id: tacz:556x45
+    capacity: 30
+    bolt: open_bolt
+    rpm: 570
+    reload-empty: 3
+    reload-tactical: 2.5
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "zyadd:mag7_hexin":
+    ammo-id: tacz:12g
+    capacity: 5
+    bolt: manual_action
+    rpm: 140
+    reload-empty: 1.63
+    reload-tactical: 1.08
+    speed: 50
+    gravity: 0.0245
+    friction: 0.008
+    bolt-action: 0.375
+  "zyadd:mp5_tanyuan":
+    ammo-id: tacz:9mm
+    capacity: 30
+    bolt: open_bolt
+    rpm: 820
+    reload-empty: 2.7
+    reload-tactical: 1.33
+    speed: 50
+    gravity: 0.15
+    friction: 0.02
+  "zyadd:p320_chiwang":
+    ammo-id: tacz:45acp
+    capacity: 20
+    bolt: open_bolt
+    rpm: 450
+    reload-empty: 1.96
+    reload-tactical: 1.16
+    speed: 50
+    gravity: 0.15
+    friction: 0.035
+  "zyadd:p90_baowen":
+    ammo-id: tacz:9mm
+    capacity: 50
+    bolt: open_bolt
+    rpm: 857
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "zyadd:p90_senlin":
+    ammo-id: tacz:9mm
+    capacity: 50
+    bolt: open_bolt
+    rpm: 857
+    reload-empty: 3
+    reload-tactical: 3
+    speed: 50
+    gravity: 0.0245
+    friction: 0.01
+  "zyadd:ump45_fushe":
+    ammo-id: tacz:45acp
+    capacity: 25
+    bolt: open_bolt
+    rpm: 660
+    reload-empty: 2.37
+    reload-tactical: 1.57
+    speed: 50
+    gravity: 0.15
+    friction: 0.02
+  "zyadd:ump45_jianbian":
+    ammo-id: tacz:45acp
+    capacity: 25
+    bolt: open_bolt
+    rpm: 660
+    reload-empty: 2.37
+    reload-tactical: 1.57
+    speed: 50
+    gravity: 0.15
+    friction: 0.02

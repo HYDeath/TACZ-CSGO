@@ -1,0 +1,9 @@
+{
+  "name": "bluearchive.gun.miyuu.name",
+  "tooltip": "bluearchive.gun.miyuu.tooltip",
+  "display": "bluearchive:miyuu_display",
+  "data": "bluearchive:miyuu_data",
+  "type": "sniper",
+  "item_type": "modern_kinetic",
+  "sort": 992
+}

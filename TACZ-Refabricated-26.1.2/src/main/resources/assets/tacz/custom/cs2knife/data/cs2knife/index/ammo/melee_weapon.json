@@ -1,0 +1,7 @@
+{
+  "name": "cs2knife.ammo.melee_weapon.name",
+  "display": "cs2knife:melee_weapon_display",
+  "tooltip": "cs2knife.ammo.melee_weapon.tooltip",
+  "stack_size": 1
+}
+    

@@ -1,0 +1,53 @@
+name: YG-TACZServerBridge
+version: '${version}'
+main: cn.yaoguang.taczbridge.TaczBridgePlugin
+api-version: '1.21'
+folia-supported: true
+depend: [ProtocolLib]
+softdepend: [Residence, YG-CSGOArena, YG-EnchantForge]
+description: >
+  Minimal Folia compatibility bridge for TACZ Fabric clients.
+  Prevents disconnect when creative-mode TACZ items trigger an unknown-registry
+  decode error, and optionally guards against TACZ block placement that would
+  produce unrecognised block-entity data in the Folia world.
+
+commands:
+  taczgun:
+    description: Manage and inspect TACZ proxy guns.
+    usage: /taczgun <give|c4|reload|inspect|movespeed>
+    permission: taczbridge.gun
+    aliases: [tgive]
+
+permissions:
+  taczbridge.gun:
+    description: Allows TACZ proxy gun administration.
+    default: op
+    children:
+      taczbridge.gun.give: true
+      taczbridge.gun.reload: true
+      taczbridge.gun.inspect: true
+      taczbridge.c4.give: true
+      taczbridge.c4.acquire: true
+      taczbridge.c4.place: true
+      taczbridge.c4.destroy: true
+  taczbridge.gun.give:
+    description: Allows giving TACZ proxy gun items.
+    default: op
+  taczbridge.c4.acquire:
+    description: Allows acquiring or crafting the canonical lrtactical:c4 item outside an active Arena match.
+    default: op
+  taczbridge.c4.place:
+    description: Allows placing C4 outside an active CSGO room when in creative.
+    default: op
+  taczbridge.c4.give:
+    description: Allows giving the canonical lrtactical:c4 item.
+    default: op
+  taczbridge.c4.destroy:
+    description: Allows taking (creative tab) and planting C4-破坏 (lrtactical:c4_destroy). It digs a crater, cannot be used inside the CSGO arena or in blocked worlds, and will not plant while Residence is unavailable.
+    default: op
+  taczbridge.gun.reload:
+    description: Allows reloading TACZ generated metadata.
+    default: op
+  taczbridge.gun.inspect:
+    description: Allows inspecting TACZ gun metadata resolution.
+    default: op

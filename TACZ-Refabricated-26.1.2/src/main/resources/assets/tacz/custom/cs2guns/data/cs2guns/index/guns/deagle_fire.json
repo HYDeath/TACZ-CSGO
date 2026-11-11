@@ -1,0 +1,9 @@
+{
+  "name": "cs2guns.gun.deagle_fire.name",
+  "display": "cs2guns:deagle_fire_display",
+  "data": "cs2guns:deagle_data",
+  "tooltip": "cs2guns.gun.deagle_fire.desc",
+  "type": "pistol",
+  "item_type": "modern_kinetic",
+  "sort": 10
+}

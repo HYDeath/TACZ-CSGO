@@ -1,0 +1,319 @@
+{
+  "schema_version": 3,
+  "count": 34,
+  "schema": "schemas/weapon.schema.json",
+  "globals": {
+    "conversion": "global/conversion.json",
+    "hitboxes": "global/hitboxes.json",
+    "materials": "global/materials.json",
+    "damage_pipeline": "global/damage_pipeline.json"
+  },
+  "weapons": [
+    {
+      "id": "glock_18",
+      "file": "weapons/glock_18.json",
+      "display_name": "Glock-18",
+      "category": "pistol",
+      "team": "t",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "usp_s",
+      "file": "weapons/usp_s.json",
+      "display_name": "USP-S",
+      "category": "pistol",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "p2000",
+      "file": "weapons/p2000.json",
+      "display_name": "P2000",
+      "category": "pistol",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "p250",
+      "file": "weapons/p250.json",
+      "display_name": "P250",
+      "category": "pistol",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "dual_berettas",
+      "file": "weapons/dual_berettas.json",
+      "display_name": "Dual Berettas",
+      "category": "pistol",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "five_seven",
+      "file": "weapons/five_seven.json",
+      "display_name": "Five-SeveN",
+      "category": "pistol",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "tec_9",
+      "file": "weapons/tec_9.json",
+      "display_name": "Tec-9",
+      "category": "pistol",
+      "team": "t",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "cz75_auto",
+      "file": "weapons/cz75_auto.json",
+      "display_name": "CZ75-Auto",
+      "category": "pistol",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "desert_eagle",
+      "file": "weapons/desert_eagle.json",
+      "display_name": "Desert Eagle",
+      "category": "pistol",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "r8_revolver",
+      "file": "weapons/r8_revolver.json",
+      "display_name": "R8 Revolver",
+      "category": "pistol",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "nova",
+      "file": "weapons/nova.json",
+      "display_name": "Nova",
+      "category": "shotgun",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "mag_7",
+      "file": "weapons/mag_7.json",
+      "display_name": "MAG-7",
+      "category": "shotgun",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "sawed_off",
+      "file": "weapons/sawed_off.json",
+      "display_name": "Sawed-Off",
+      "category": "shotgun",
+      "team": "t",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "xm1014",
+      "file": "weapons/xm1014.json",
+      "display_name": "XM1014",
+      "category": "shotgun",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "mac_10",
+      "file": "weapons/mac_10.json",
+      "display_name": "MAC-10",
+      "category": "smg",
+      "team": "t",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "mp9",
+      "file": "weapons/mp9.json",
+      "display_name": "MP9",
+      "category": "smg",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "ump_45",
+      "file": "weapons/ump_45.json",
+      "display_name": "UMP-45",
+      "category": "smg",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "mp7",
+      "file": "weapons/mp7.json",
+      "display_name": "MP7",
+      "category": "smg",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "mp5_sd",
+      "file": "weapons/mp5_sd.json",
+      "display_name": "MP5-SD",
+      "category": "smg",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "pp_bizon",
+      "file": "weapons/pp_bizon.json",
+      "display_name": "PP-Bizon",
+      "category": "smg",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "p90",
+      "file": "weapons/p90.json",
+      "display_name": "P90",
+      "category": "smg",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "galil_ar",
+      "file": "weapons/galil_ar.json",
+      "display_name": "Galil AR",
+      "category": "rifle",
+      "team": "t",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "famas",
+      "file": "weapons/famas.json",
+      "display_name": "FAMAS",
+      "category": "rifle",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "ak_47",
+      "file": "weapons/ak_47.json",
+      "display_name": "AK-47",
+      "category": "rifle",
+      "team": "t",
+      "completeness": "full_example",
+      "can_compute_damage": true
+    },
+    {
+      "id": "m4a4",
+      "file": "weapons/m4a4.json",
+      "display_name": "M4A4",
+      "category": "rifle",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "m4a1_s",
+      "file": "weapons/m4a1_s.json",
+      "display_name": "M4A1-S",
+      "category": "rifle",
+      "team": "ct",
+      "completeness": "full_example",
+      "can_compute_damage": true
+    },
+    {
+      "id": "sg_553",
+      "file": "weapons/sg_553.json",
+      "display_name": "SG 553",
+      "category": "rifle",
+      "team": "t",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "aug",
+      "file": "weapons/aug.json",
+      "display_name": "AUG",
+      "category": "rifle",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "negev",
+      "file": "weapons/negev.json",
+      "display_name": "Negev",
+      "category": "lmg",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "m249",
+      "file": "weapons/m249.json",
+      "display_name": "M249",
+      "category": "lmg",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "ssg_08",
+      "file": "weapons/ssg_08.json",
+      "display_name": "SSG 08",
+      "category": "sniper",
+      "team": "both",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "awp",
+      "file": "weapons/awp.json",
+      "display_name": "AWP",
+      "category": "sniper",
+      "team": "both",
+      "completeness": "full_example",
+      "can_compute_damage": true
+    },
+    {
+      "id": "g3sg1",
+      "file": "weapons/g3sg1.json",
+      "display_name": "G3SG1",
+      "category": "sniper",
+      "team": "t",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    },
+    {
+      "id": "scar_20",
+      "file": "weapons/scar_20.json",
+      "display_name": "SCAR-20",
+      "category": "sniper",
+      "team": "ct",
+      "completeness": "combat_reference",
+      "can_compute_damage": true
+    }
+  ]
+}

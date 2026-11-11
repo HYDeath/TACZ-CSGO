@@ -1,0 +1,23 @@
+{
+  "yaoguang_ammo_cost_scaled": true,
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:ingots/copper"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:redstone"
+      },
+      "count": 10
+    }
+  ],
+  "result": {
+    "type": "ammo",
+    "id": "bluearchive:ammoyuuka",
+    "count": 64
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -1,0 +1,25 @@
+protection:
+  price: 100.0
+  term-days: 30
+  reflect: false
+  final-damage-multiplier: 1.0
+  final-damage-cap: .inf
+payment:
+  # vault, playerpoints, or none. Providers remain optional; startup fails if the selected one is absent.
+  provider: vault
+storage:
+  backend: sqlite
+renewal:
+  interval-minutes: 30
+  window-hours: 24
+classifier:
+  provider: paper-tacz-standard
+  damage-types:
+    - tacz:bullet
+    - tacz:bullet_ignore_armor
+    - tacz:bullet_void
+    - tacz:bullet_void_ignore_armor
+diagnostics:
+  damage-source:
+    enabled: false
+    interval-seconds: 5

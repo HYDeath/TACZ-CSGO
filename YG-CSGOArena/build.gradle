@@ -1,0 +1,86 @@
+plugins {
+    id 'java-library'
+    id 'com.gradleup.shadow' version '9.2.2'
+}
+
+group = 'cn.yaoguang'
+version = '1.1.0'
+
+// Non-ASCII path workaround — same as other subprojects in this repo
+layout.buildDirectory = file('C:/gbuild/yg-csgoarena')
+
+def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orElse(
+        'E:/Minecraft - 服务端/测试服务器-folia/libraries/io/nanachiyo0721/shiroha-api/26.3.local-SNAPSHOT/shiroha-api-26.3.local-SNAPSHOT.jar')
+def marketTaxApiJar = providers.gradleProperty('marketTaxApiJar').orElse(
+        'E:/开发项目/瑶光/YG-MarketTax/build/libs/[YG][税收小号]YG-MarketTax.jar')
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    maven { url = 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
+}
+
+dependencies {
+    compileOnly files(serverApiJar)
+    compileOnly files(marketTaxApiJar)
+    compileOnly('net.kyori:adventure-api:5.2.0')
+    compileOnly('com.google.guava:guava:33.5.0-jre')
+    compileOnly('net.md-5:bungeecord-chat:1.21-R0.2-deprecated+build.21')
+    compileOnly('org.jetbrains:annotations:26.0.2')
+    compileOnly('me.clip:placeholderapi:2.11.6')
+    implementation 'org.xerial:sqlite-jdbc:3.47.2.0'
+    implementation 'com.mysql:mysql-connector-j:9.1.0'
+    implementation 'com.zaxxer:HikariCP:6.2.1'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testCompileOnly files(serverApiJar)
+    testCompileOnly 'org.jetbrains:annotations:26.0.2'
+    testCompileOnly 'net.kyori:adventure-api:5.2.0'
+    testCompileOnly 'com.google.guava:guava:33.5.0-jre'
+    testRuntimeOnly files(serverApiJar)
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+test {
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('plugin.yml') { expand(version: project.version) }
+}
+
+// ── 构建产物复制到统一输出目录 ────────────────────────────────────────────────
+def unifiedOutputDir = 'E:/开发项目/瑶光/CSGO专属/构建'
+
+tasks.register('publishPlugin', Copy) {
+    description = '构建并发布插件到统一输出目录'
+    dependsOn tasks.named('build')
+    from(tasks.named('shadowJar').map { it.archiveFile })
+    into(unifiedOutputDir)
+}
+
+jar {
+    from {
+        configurations.runtimeClasspath.findAll { it.name.contains('sqlite-jdbc') || it.name.contains('mysql-connector') || it.name.contains('HikariCP') }.collect { zipTree(it) }
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+shadowJar {
+    archiveClassifier = ''
+    relocate 'com.zaxxer.hikari', 'cn.yaoguang.csgoarena.lib.hikari'
+    mergeServiceFiles()
+}
+
+tasks.named('build') { dependsOn tasks.named('shadowJar') }
