@@ -2,6 +2,7 @@ package com.tacz.guns.client.model;
 
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.animation.AnimationListener;
@@ -13,14 +14,19 @@ import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
 import com.tacz.guns.client.model.functional.*;
 import com.tacz.guns.client.model.listener.model.ModelAdditionalMagazineListener;
+import com.tacz.guns.client.render.scope.ScopeRenderTypes;
+import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
+import com.tacz.guns.client.util.TaczClientDiagnostics;
 import com.tacz.guns.client.resource.pojo.display.gun.TextShow;
 import com.tacz.guns.client.resource.pojo.model.BedrockModelPOJO;
 import com.tacz.guns.client.resource.pojo.model.BedrockVersion;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import com.tacz.guns.compat.ar.ARCompat;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -212,28 +218,22 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         return null;
     }
 
-    /**
-     * {@code additional_magazine} 节点 —— 换弹动画中<b>留在枪身上</b>的那一个弹匣。
-     *
-     * <p><b>第 8 轮修复：撤销第 2 轮的错误改动。</b></p>
-     *
-     * <p>模型里两个弹匣节点语义不同：{@code magazine} 是换弹时<b>跟着手走</b>的那一个，
-     * {@code additional_magazine} 是<b>留在枪上</b>的那一个。上游 1.21.1 的做法是
-     * 在本节点的变换下，把 {@code magazine} 的网格<b>再画一遍</b>（同一份几何渲染两次）。
-     * 默认枪包的 {@code reload_tactical}/{@code reload_empty}/{@code inspect}
-     * 等动画同时驱动这两个节点，正依赖该行为。</p>
-     *
-     * <p>第 2 轮我改成了 {@code return null}，理由是"{@code magazine} 本来就在模型树里
-     * 会被遍历到"—— <b>那个判断是错的</b>：树里那份是跟手的，留在枪上的那份只能靠这里补画。
-     * 症状即你反馈的：换弹/空仓换弹时<b>枪上的弹匣不渲染，只剩手里那个</b>。</p>
-     *
-     * <p>现改为返回 {@link IMirrorGeometry}，由 {@code BedrockRenderSnapshot} 原生处理：
-     * 在本节点变换下先画自己、再画 {@code magazine}，且与枪身共用同一 RenderType
-     * 与 DrawCommand 批次，保证材质与渲染顺序正确。</p>
-     */
-    @Nullable
+    @NotNull
     private IFunctionalRenderer renderAdditionalMagazine(BedrockPart bedrockPart) {
-        return (IMirrorGeometry) () -> magazineNode;
+        return (poseStack, vertexBuffer, transformType, light, overlay) -> {
+            if (bedrockPart.visible) {
+                bedrockPart.compile(poseStack.last(), vertexBuffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+                for (BedrockPart part : bedrockPart.children) {
+                    part.render(poseStack, transformType, vertexBuffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+                }
+                if (magazineNode != null && magazineNode.visible) {
+                    magazineNode.compile(poseStack.last(), vertexBuffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+                    for (BedrockPart part : magazineNode.children) {
+                        part.render(poseStack, transformType, vertexBuffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+                    }
+                }
+            }
+        };
     }
 
     /**
@@ -243,11 +243,16 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         textShowList.forEach((name, textShow) -> this.setFunctionalRenderer(name, bedrockPart -> new TextShowRender(this, textShow, currentGunItem)));
     }
 
-    /** Prepares all stack-dependent visibility state before an immediate render or snapshot extraction. */
-    private boolean prepareRenderState(ItemStack gunItem) {
+    public void render(PoseStack matrixStack, ItemStack gunItem, ItemDisplayContext transformType,
+                       RenderType renderType, int light, int overlay) {
+        render(matrixStack, gunItem, transformType, renderType, null, light, overlay);
+    }
+
+    public void render(PoseStack matrixStack, ItemStack gunItem, ItemDisplayContext transformType,
+                       RenderType renderType, @Nullable Identifier gunTexture, int light, int overlay) {
         IGun iGun = IGun.getIGunOrNull(gunItem);
         if (iGun == null) {
-            return false;
+            return;
         }
         currentGunItem = gunItem;
         currentExtendMagLevel = 0;
@@ -265,58 +270,72 @@ public class BedrockGunModel extends BedrockAnimatedModel {
             IAttachment attachment = IAttachment.getIAttachmentOrNull(attachmentItem);
             if (attachment != null) {
                 TimelessAPI.getClientAttachmentIndex(attachment.getAttachmentId(attachmentItem)).ifPresent(index -> {
+                    // 读取扩容等级，为扩容弹匣渲染做准备
                     if (type == AttachmentType.EXTENDED_MAG) {
                         currentExtendMagLevel = index.getData().getExtendedMagLevel();
                     }
+                    // 读取瞄具 Mount 的渲染需求
                     if (type == AttachmentType.SCOPE) {
                         renderMount = index.isShowMount();
                     }
+                    // 添加需要渲染的转接口
                     if (index.getAdapterNodeName() != null) {
                         adapterToRender.add(index.getAdapterNodeName());
                     }
                 });
             }
         }
-        return true;
-    }
-
-
-    /**
-     * Backend-neutral 26.2 submission path. Stack-dependent state is prepared before the parent
-     * class freezes all part matrices into an immutable BedrockRenderSnapshot.
-     */
-    public void submit(PoseStack poseStack,
-                       ItemStack gunItem,
-                       ItemDisplayContext transformType,
-                       SubmitNodeCollector collector,
-                       RenderType renderType,
-                       int light,
-                       int overlay) {
-        if (!prepareRenderState(gunItem)) {
-            return;
-        }
         if (laserBeamPaths != null) {
-            BeamRenderer.renderLaserBeam(gunItem, poseStack, transformType, laserBeamPaths, collector);
+            BeamRenderer.renderLaserBeam(gunItem, matrixStack, transformType, laserBeamPaths);
         }
 
-        // A6 baseline: submit the scope as normal geometry without raw-GL stencil clipping. This
-        // keeps the scope body/ring/reticle visible on both backends; a PIP implementation can
-        // replace this ordered fallback later without blocking the core gun model.
-        ItemStack scope = currentAttachmentItem.get(AttachmentType.SCOPE);
-        if (scopePosPath != null && scope != null && !scope.isEmpty()) {
-            PoseStack scopePose = new PoseStack();
-            scopePose.last().pose().set(poseStack.last().pose());
-            scopePose.last().normal().set(poseStack.last().normal());
-            for (BedrockPart part : scopePosPath) {
-                part.translateAndRotateAndScale(scopePose);
+		if (ARCompat.shouldAccelerate()) {
+			renderAccelerated(matrixStack, gunItem, transformType, renderType, light, overlay);
+			return;
+		}
+
+        // 26.1.2 瞄具走深度光圈裁剪：第一人称且存在有效 collector 时，用 submit 多批次有序路径
+        // （aperture → body → cleanup → reticle），修复镜内黑块/目镜丢失。其余情况（三人称/物品栏）
+        // 仍走立即模式 renderAttachment。
+        ItemStack attachmentItem = currentAttachmentItem.get(AttachmentType.SCOPE);
+        if (scopePosPath != null && attachmentItem != null && !attachmentItem.isEmpty()) {
+            net.minecraft.client.renderer.SubmitNodeCollector collector =
+                    com.tacz.guns.util.RenderHelper.getCurrentHandSubmitNodeCollector();
+            matrixStack.pushPose();
+            for (BedrockPart bedrockPart : scopePosPath) {
+                bedrockPart.translateAndRotateAndScale(matrixStack);
             }
-            AttachmentRender.submitAttachment(scope.copy(), gunItem.copy(), scopePose,
-                    transformType, collector, light, overlay);
+            if (collector != null && transformType != null && transformType.firstPerson()) {
+                AttachmentRender.submitAttachment(attachmentItem, currentGunItem, matrixStack, transformType, collector, light, overlay);
+            } else {
+                AttachmentRender.renderAttachment(attachmentItem, currentGunItem, matrixStack, transformType, light, overlay);
+            }
+            matrixStack.popPose();
         }
-
-        super.submit(poseStack, transformType, collector, renderType, light, overlay);
+        super.render(matrixStack, transformType,
+                gunTexture == null ? renderType : ScopeRenderTypes.clipForViewmodel(
+                        renderType, gunTexture, transformType != null && transformType.firstPerson()),
+                light, overlay);
     }
 
+	public void renderAccelerated(PoseStack matrixStack, ItemStack gunItem, ItemDisplayContext transformType, RenderType renderType, int light, int overlay) {
+		var attachmentItem = currentAttachmentItem.get(AttachmentType.SCOPE);
+
+		if (scopePosPath != null && attachmentItem != null && !attachmentItem.isEmpty()) {
+			matrixStack.pushPose();
+
+			for (BedrockPart bedrockPart : scopePosPath) {
+				bedrockPart.translateAndRotateAndScale(matrixStack);
+			}
+
+			AttachmentRender.renderAttachment(attachmentItem, currentGunItem, matrixStack, transformType, light, overlay);
+			matrixStack.popPose();
+		}
+
+		ARCompat.setRenderLayer(-943 + 3);
+		super.render(matrixStack, transformType, renderType, light, overlay);
+		ARCompat.resetRenderLayer();
+	}
 
     @Nullable
     private IFunctionalRenderer ammoHiddenRender(BedrockPart bedrockPart, Predicate<IGun> predicate) {

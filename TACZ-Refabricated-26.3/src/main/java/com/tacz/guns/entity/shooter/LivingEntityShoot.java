@@ -7,6 +7,7 @@ import com.tacz.guns.api.entity.ShootResult;
 import com.tacz.guns.api.event.common.GunShootEvent;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
+import com.tacz.guns.api.item.builder.GunDurability;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.config.sync.SyncConfig;
 import com.tacz.guns.network.NetworkHandler;
@@ -22,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -58,6 +60,7 @@ public class LivingEntityShoot {
             return ShootResult.ID_NOT_EXIST;
         }
         CommonGunIndex gunIndex = gunIndexOptional.get();
+        GunDurability.ensureDurability(currentGunItem);
         if (SyncConfig.SERVER_SHOOT_COOLDOWN_V.get()) {
             // 判断射击是否正在冷却
             long coolDown = getShootCoolDown(timestamp);
@@ -71,12 +74,8 @@ public class LivingEntityShoot {
         }
         if (SyncConfig.SERVER_SHOOT_NETWORK_V.get()) {
             // 根据 tick time 和 允许的网络延迟波动 计算 时间戳的接受窗口
-            MinecraftServer server = shooter.level().getServer();
-            if (server == null) {
-                return ShootResult.NETWORK_FAIL;
-            }
-            // 26.2: MinecraftServer.tickTimes removed, use fixed 50ms tick time
-            double tickTime = 50;
+            MinecraftServer server = Objects.requireNonNull(shooter.level().getServer());
+            double tickTime = Math.max(server.getCurrentSmoothedTickTime(), 50);
             long alpha = System.currentTimeMillis() - data.baseTimestamp - timestamp;
             if (alpha < -300 || alpha > 300 + tickTime * 2) { // 允许 +- 300ms 的网络波动、窗口下限再扩大 2 个 tick time 时间(最坏情况射击会延迟2个 tick)
                 if (shooter instanceof ServerPlayer player) {
@@ -97,9 +96,18 @@ public class LivingEntityShoot {
         if (data.isBolting) {
             return ShootResult.IS_BOLTING;
         }
-        // 检查是否在奔跑
+        // The client cancels sprint before sending. The server remains authoritative and
+        // rejects any request until its own residual sprint state reaches zero.
+        if (shooter.isSprinting()) {
+            shooter.setSprinting(false);
+            return ShootResult.IS_SPRINTING;
+        }
         if (data.sprintTimeS > 0) {
             return ShootResult.IS_SPRINTING;
+        }
+        // 检查耐久是否耗尽
+        if (GunDurability.isExhausted(currentGunItem)) {
+            return ShootResult.NO_DURABILITY;
         }
         ChargeData chargeData = gunIndex.getGunData().getChargeData(iGun.getFireMode(currentGunItem));
         if (hasChargeContext && !isChargeProgressReasonable(chargeData, chargeProgress)) {
@@ -156,6 +164,9 @@ public class LivingEntityShoot {
         // 执行枪械射击逻辑
         if (iGun instanceof AbstractGunItem logicGun) {
             logicGun.shoot(data, currentGunItem, pitch, yaw, shooter);
+        }
+        if (shooter.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            GunDurability.damage(currentGunItem, serverLevel, 1);
         }
         return ShootResult.SUCCESS;
     }
@@ -280,7 +291,7 @@ public class LivingEntityShoot {
         if (abstractGunItem.useDummyAmmo(itemStack)) {
             abstractGunItem.findAndExtractDummyAmmo(itemStack, neededAmount);
         } else {
-            shooter.tacz$getItemHandler(null)
+            ((cn.sh1rocu.tacz.api.mixin.ItemHandlerCapability) shooter).tacz$getItemHandler(null)
                     .map(cap -> abstractGunItem.findAndExtractInventoryAmmo(cap, itemStack, neededAmount));
         }
     }

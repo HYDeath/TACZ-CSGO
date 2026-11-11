@@ -20,10 +20,12 @@ import com.tacz.guns.resource.pojo.data.gun.ExtraDamage;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
 import com.tacz.guns.util.AttachmentDataUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -31,6 +33,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 
 import java.text.DecimalFormat;
 import java.util.List;
@@ -149,7 +152,7 @@ public class ClientGunTooltip implements ClientTooltipComponent {
 
             }
             if (iGun.useInventoryAmmo(gun)) {
-                this.ammoCountText = Component.translatable("tooltip.tacz.gun.inventory_mode").withStyle(style -> style.withColor(0xFFFF55));
+                this.ammoCountText = Component.translatable("tooltip.tacz.gun.inventory_mode").withStyle(ChatFormatting.YELLOW);
             }
             this.maxWidth = Math.max(font.width(this.ammoCountText) + 22, this.maxWidth);
         }
@@ -161,15 +164,15 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             int level = iGun.getLevel(gun);
             if (level >= iGun.getMaxLevel()) {
                 String levelText = String.format("%d (MAX)", level);
-                this.levelInfo = Component.translatable("tooltip.tacz.gun.level").append(Component.literal(levelText).withStyle(style -> style.withColor(0xAA00AA)));
+                this.levelInfo = Component.translatable("tooltip.tacz.gun.level").append(Component.literal(levelText).withStyle(ChatFormatting.DARK_PURPLE));
             } else {
                 String levelText = String.format("%d (%.1f%%)", level, expCurrentLevel / (expToNextLevel + expCurrentLevel) * 100f);
-                this.levelInfo = Component.translatable("tooltip.tacz.gun.level").append(Component.literal(levelText).withStyle(style -> style.withColor(0xFFFF55)));
+                this.levelInfo = Component.translatable("tooltip.tacz.gun.level").append(Component.literal(levelText).withStyle(ChatFormatting.YELLOW));
             }
             this.maxWidth = Math.max(font.width(this.levelInfo), this.maxWidth);
 
             String tabKey = "tacz.type." + gunIndex.getType() + ".name";
-            this.gunType = Component.translatable("tooltip.tacz.gun.type").append(Component.translatable(tabKey).withStyle(style -> style.withColor(0x55FFFF)));
+            this.gunType = Component.translatable("tooltip.tacz.gun.type").append(Component.translatable(tabKey).withStyle(ChatFormatting.AQUA));
             this.maxWidth = Math.max(font.width(this.gunType), this.maxWidth);
 
             double damage = AttachmentDataUtils.getDamageWithAttachment(gun, gunData);
@@ -177,9 +180,9 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             int bulletAmount = hasSlugInstalled ? 1 : gunData.getBulletData().getBulletAmount();
             MutableComponent value;
             if (display != null && display.getDamageStyle() == DamageStyle.PER_PROJECTILE && bulletAmount > 1) {
-                value = Component.literal(DAMAGE_FORMAT.format(damage / bulletAmount) + "x" + bulletAmount).withStyle(style -> style.withColor(0x55FFFF));
+                value = Component.literal(DAMAGE_FORMAT.format(damage / bulletAmount) + "x" + bulletAmount).withStyle(ChatFormatting.AQUA);
             } else {
-                value = Component.literal(DAMAGE_FORMAT.format(damage)).withStyle(style -> style.withColor(0x55FFFF));
+                value = Component.literal(DAMAGE_FORMAT.format(damage)).withStyle(ChatFormatting.AQUA);
             }
             if (bulletData.getExplosionData() != null && (AttachmentDataUtils.isExplodeEnabled(gun, gunData) || bulletData.getExplosionData().isExplode())) {
                 value.append(" + ").append(DAMAGE_FORMAT.format(bulletData.getExplosionData().getDamage() * SyncConfig.DAMAGE_BASE_MULTIPLIER.get())).append(Component.translatable("tooltip.tacz.gun.explosion"));
@@ -206,7 +209,7 @@ public class ClientGunTooltip implements ClientTooltipComponent {
 
             double weightFactor = SyncConfig.WEIGHT_SPEED_MULTIPLIER.get();
             double weight = AttachmentDataUtils.getWightWithAttachment(gun, gunData);
-            this.weight = Component.translatable("tooltip.tacz.gun.movement_speed", FORMAT_P_D1.format(-weightFactor * weight)).withStyle(style -> style.withColor(0xFF5555));
+            this.weight = Component.translatable("tooltip.tacz.gun.movement_speed", FORMAT_P_D1.format(-weightFactor * weight)).withStyle(ChatFormatting.RED);
 
             this.maxWidth = Math.max(font.width(this.armorIgnore), this.maxWidth);
             this.maxWidth = Math.max(font.width(this.headShotMultiplier), this.maxWidth);
@@ -216,7 +219,7 @@ public class ClientGunTooltip implements ClientTooltipComponent {
 
         if (shouldShow(GunTooltipPart.UPGRADES_TIP)) {
             String keyName = Component.keybind(RefitKey.REFIT_KEY.getName()).getString().toUpperCase(Locale.ENGLISH);
-            this.tips = Component.translatable("tooltip.tacz.gun.tips", keyName).withStyle(style -> style.withColor(0xFFFF55)).withStyle(style -> style.withItalic(true));
+            this.tips = Component.translatable("tooltip.tacz.gun.tips", keyName).withStyle(ChatFormatting.YELLOW).withStyle(ChatFormatting.ITALIC);
             this.maxWidth = Math.max(font.width(this.tips), this.maxWidth);
         }
 
@@ -225,20 +228,20 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             Identifier gunId = iGun.getGunId(gun);
             PackInfo packInfoObject = ClientAssetsManager.INSTANCE.getPackInfo(gunId);
             if (packInfoObject != null) {
-                packInfo = Component.translatable(packInfoObject.getName()).withStyle(style -> style.withColor(0x5555FF)).withStyle(style -> style.withItalic(true));
+                packInfo = Component.translatable(packInfoObject.getName()).withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.ITALIC);
                 this.maxWidth = Math.max(font.width(this.packInfo), this.maxWidth);
             }
         }
     }
 
     @Override
-    public void extractText(GuiGraphicsExtractor graphics, Font font, int pX, int pY) {
+    public void extractText(GuiGraphicsExtractor gui, Font font, int pX, int pY) {
         int yOffset = pY;
 
         if (shouldShow(GunTooltipPart.DESCRIPTION) && this.desc != null) {
             yOffset += 2;
             for (FormattedCharSequence sequence : this.desc) {
-                graphics.text(font, sequence, pX, yOffset, 0xFFaaaaaa);
+                gui.text(font, sequence, pX, yOffset, 0xFFaaaaaa);
                 yOffset += 10;
             }
         }
@@ -248,10 +251,10 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             yOffset += 4;
 
             // 弹药名
-            graphics.text(font, this.ammoName, pX + 20, yOffset, 0xFFffaa00);
+            gui.text(font, this.ammoName, pX + 20, yOffset, 0xFFffaa00);
 
             // 弹药数
-            graphics.text(font, this.ammoCountText, pX + 20, yOffset + 10, 0xFF777777);
+            gui.text(font, this.ammoCountText, pX + 20, yOffset + 10, 0xFF777777);
 
             yOffset += 20;
         }
@@ -261,17 +264,17 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             yOffset += 4;
 
             // 等级信息
-            graphics.text(font, this.levelInfo, pX, yOffset, 0xFF777777);
+            gui.text(font, this.levelInfo, pX, yOffset, 0xFF777777);
             yOffset += 10;
 
             // 枪械类型
             if (this.gunType != null) {
-                graphics.text(font, this.gunType, pX, yOffset, 0xFF777777);
+                gui.text(font, this.gunType, pX, yOffset, 0xFF777777);
                 yOffset += 10;
             }
 
             // 伤害
-            graphics.text(font, this.damage, pX, yOffset, 0xFF777777);
+            gui.text(font, this.damage, pX, yOffset, 0xFF777777);
             yOffset += 10;
         }
 
@@ -280,14 +283,14 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             yOffset += 4;
 
             // 穿甲伤害
-            graphics.text(font, this.armorIgnore, pX, yOffset, 0xFFffaa00);
+            gui.text(font, this.armorIgnore, pX, yOffset, 0xFFffaa00);
             yOffset += 10;
 
             // 爆头伤害
-            graphics.text(font, this.headShotMultiplier, pX, yOffset, 0xFFffaa00);
+            gui.text(font, this.headShotMultiplier, pX, yOffset, 0xFFffaa00);
             yOffset += 10;
 
-            graphics.text(font, this.weight, pX, yOffset, 0xFFffffff);
+            gui.text(font, this.weight, pX, yOffset, 0xFFffffff);
             yOffset += 10;
         }
 
@@ -296,7 +299,7 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             yOffset += 4;
 
             // Z 键说明
-            graphics.text(font, this.tips, pX, yOffset, 0xFFffffff);
+            gui.text(font, this.tips, pX, yOffset, 0xFFffffff);
             yOffset += 10;
         }
 
@@ -305,13 +308,13 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             // 枪包名
             if (packInfo != null) {
                 yOffset += 4;
-                graphics.text(font, this.packInfo, pX, yOffset, 0xFFffffff);
+                gui.text(font, this.packInfo, pX, yOffset, 0xFFffffff);
             }
         }
     }
 
     @Override
-    public void extractImage(Font pFont, int pX, int pY, int width, int height, GuiGraphicsExtractor graphics) {
+    public void extractImage(Font pFont, int pX, int pY, int width, int height, GuiGraphicsExtractor guiGraphics) {
         IGun iGun = IGun.getIGunOrNull(this.gun);
         if (iGun == null) {
             return;
@@ -321,7 +324,7 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             if (shouldShow(GunTooltipPart.DESCRIPTION) && this.desc != null) {
                 yOffset += this.desc.size() * 10 + 2;
             }
-            graphics.item(ammo, pX, yOffset + 4);
+            guiGraphics.item(ammo, pX, yOffset + 4);
         }
     }
 

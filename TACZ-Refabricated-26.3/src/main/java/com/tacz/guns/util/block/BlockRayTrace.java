@@ -41,7 +41,7 @@ public final class BlockRayTrace {
             return getBlockHitResult(level, rayTraceContext, blockPos, blockState);
         }, (rayTraceContext) -> {
             Vec3 vec3 = rayTraceContext.getFrom().subtract(rayTraceContext.getTo());
-            return BlockHitResult.miss(rayTraceContext.getTo(), Direction.getApproximateNearest(vec3.x, vec3.y, vec3.z), BlockPos.containing(rayTraceContext.getTo()));
+            return BlockHitResult.miss(rayTraceContext.getTo(), Direction.getNearest((int) Math.signum(vec3.x), (int) Math.signum(vec3.y), (int) Math.signum(vec3.z), null), BlockPos.containing(rayTraceContext.getTo()));
         });
     }
 

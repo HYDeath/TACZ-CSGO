@@ -10,7 +10,6 @@ import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.InternalAssetLoader;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.entity.EntityKineticBullet;
-import com.tacz.guns.compat.iris.IrisCompat;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,6 +20,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -33,23 +33,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
-import java.util.Objects;
 import java.util.Optional;
 
-public class EntityBulletRenderer extends EntityRenderer<EntityKineticBullet, EntityBulletRenderer.BulletRenderState> {
-
-    public static class BulletRenderState extends EntityRenderState {
-        public EntityKineticBullet bullet;
-        public float partialTicks;
-    }
-
+public class EntityBulletRenderer extends EntityRenderer<EntityKineticBullet, EntityBulletRenderer.State> {
     public EntityBulletRenderer(EntityRendererProvider.Context pContext) {
         super(pContext);
-    }
-
-    @Override
-    public BulletRenderState createRenderState() {
-        return new BulletRenderState();
     }
 
     public static Optional<BedrockModel> getModel() {
@@ -57,126 +45,151 @@ public class EntityBulletRenderer extends EntityRenderer<EntityKineticBullet, En
     }
 
     @Override
-    public void extractRenderState(EntityKineticBullet bullet, BulletRenderState state, float partialTicks) {
-        super.extractRenderState(bullet, state, partialTicks);
-        state.bullet = bullet;
-        state.partialTicks = partialTicks;
+    public State createRenderState() {
+        return new State();
     }
 
     @Override
-    public void submit(BulletRenderState state, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState cameraState) {
-        EntityKineticBullet bullet = state.bullet;
-        if (bullet == null) return;
-        float partialTicks = state.partialTicks;
-        
-        Identifier gunId = bullet.getGunId();
-        Identifier gunDisplayId = bullet.getGunDisplayId();
-        Optional<GunDisplayInstance> display = TimelessAPI.getGunDisplay(gunDisplayId, gunId);
-        if (display.isEmpty()) {
-            return;
+    public void extractRenderState(EntityKineticBullet bullet, State state, float partialTicks) {
+        super.extractRenderState(bullet, state, partialTicks);
+        state.gunId = bullet.getGunId();
+        state.gunDisplayId = bullet.getGunDisplayId();
+        state.ammoId = bullet.getAmmoId();
+        state.tracerColorOverride = bullet.getTracerColorOverride().orElse(null);
+        state.isTracerAmmo = bullet.isTracerAmmo();
+        state.tracerSizeOverride = bullet.getTracerSizeOverride();
+        state.yRotO = bullet.yRotO;
+        state.yRot = bullet.getYRot();
+        state.xRotO = bullet.xRotO;
+        state.xRot = bullet.getXRot();
+        state.partialTicks = partialTicks;
+        state.position = bullet.getPosition(partialTicks);
+        state.previousPosition = new Vec3(bullet.xOld, bullet.yOld, bullet.zOld);
+        state.deltaMovementLength = bullet.getDeltaMovement().length();
+        state.tickCount = bullet.tickCount;
+
+        Entity shooter = bullet.getOwner();
+        state.shooter = shooter;
+        if (shooter != null) {
+            state.shooterEyePosition = shooter.getEyePosition(partialTicks);
+            state.shooterEyePositionNoPartial = shooter.getEyePosition();
         }
-        float @Nullable [] tracerColor = bullet.getTracerColorOverride().orElse(display.get().getTracerColor());
-        Identifier ammoId = bullet.getAmmoId();
-        TimelessAPI.getClientAmmoIndex(ammoId).ifPresent(ammoIndex -> {
+        state.isFirstPerson = this.entityRenderDispatcher.options.getCameraType().isFirstPerson() && shooter instanceof LocalPlayer;
+        state.firstPersonRenderOffset = bullet.getFirstPersonRenderOffset();
+        state.cameraXRot = bullet.getCameraXRot();
+        state.cameraYRot = bullet.getCameraYRot();
+        if (state.isFirstPerson) {
+            Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
+            Vector3f currentOffset = new Vector3f(GunItemRendererWrapper.muzzleRenderOffset);
+            Vector3f smoothedOffset = state.firstPersonRenderOffset;
+            if (isFiniteOffset(currentOffset)) {
+                if (smoothedOffset == null || !isFiniteOffset(smoothedOffset)) {
+                    smoothedOffset = currentOffset;
+                } else {
+                    smoothedOffset = new Vector3f(smoothedOffset).lerp(currentOffset, 0.35F);
+                }
+                bullet.setFirstPersonRenderOffset(smoothedOffset);
+            }
+            bullet.setCameraXRot(camera.xRot());
+            bullet.setCameraYRot(camera.yRot());
+            state.firstPersonRenderOffset = smoothedOffset;
+            state.cameraXRot = camera.xRot();
+            state.cameraYRot = camera.yRot();
+        }
+    }
+
+    private static boolean isFiniteOffset(Vector3f offset) {
+        return offset != null && Float.isFinite(offset.x()) && Float.isFinite(offset.y())
+                && Float.isFinite(offset.z()) && Math.abs(offset.x()) <= 2.0F
+                && Math.abs(offset.y()) <= 2.0F && Math.abs(offset.z()) <= 5.0F;
+    }
+
+    @Override
+    public void submit(State state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState) {
+        int packedLight = state.lightCoords;
+        Optional<GunDisplayInstance> display = TimelessAPI.getGunDisplay(state.gunDisplayId, state.gunId);
+        @Nullable float[] tracerColor = state.tracerColorOverride;
+        if (tracerColor == null && display.isPresent()) {
+            tracerColor = display.get().getTracerColor();
+        }
+        final float[] resolvedDisplayTracerColor = validTracerColor(tracerColor);
+        TimelessAPI.getClientAmmoIndex(state.ammoId).ifPresent(ammoIndex -> {
             BedrockAmmoModel ammoEntityModel = ammoIndex.getAmmoEntityModel();
             Identifier textureLocation = ammoIndex.getAmmoEntityTextureLocation();
             if (ammoEntityModel != null && textureLocation != null) {
-                poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, bullet.yRotO, bullet.getYRot()) - 180.0F));
-                poseStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, bullet.xRotO, bullet.getXRot())));
                 poseStack.pushPose();
+                poseStack.rotate(Axis.YP.rotationDegrees(Mth.rotLerp(state.partialTicks, state.yRotO, state.yRot) - 180.0F));
+                poseStack.rotate(Axis.XP.rotationDegrees(Mth.rotLerp(state.partialTicks, state.xRotO, state.xRot)));
                 poseStack.translate(0, 1.5, 0);
                 poseStack.scale(-1, -1, 1);
-                ammoEntityModel.submit(poseStack, ItemDisplayContext.GROUND, collector, getRenderType(textureLocation), state.lightCoords, OverlayTexture.NO_OVERLAY);
+                ammoEntityModel.submit(poseStack, ItemDisplayContext.GROUND, submitNodeCollector,
+                        RenderTypes.entityTranslucent(textureLocation, true), packedLight, OverlayTexture.NO_OVERLAY);
                 poseStack.popPose();
             }
-
-            // 曳光弹发光
-            if (bullet.isTracerAmmo()) {
-                float[] actualTracerColor = Objects.requireNonNullElse(tracerColor, ammoIndex.getTracerColor());
-                renderTracerAmmo(bullet, actualTracerColor, partialTicks, poseStack, collector, state.lightCoords);
-            }
         });
-    }
-    
-    private RenderType getRenderType(Identifier textureLocation) {
-        // 由于entityTranslucentCull不可用，使用entityTranslucent作为替代
-        return RenderTypes.entityTranslucent(textureLocation);
+
+        if (state.isTracerAmmo) {
+            float[] bridgeTracerColor = resolvedDisplayTracerColor != null
+                    ? resolvedDisplayTracerColor
+                    : TimelessAPI.getClientAmmoIndex(state.ammoId)
+                    .map(ammoIndex -> validTracerColor(ammoIndex.getTracerColor()))
+                    .orElse(null);
+            if (bridgeTracerColor == null) {
+                bridgeTracerColor = new float[]{0.92F, 0.94F, 0.98F};
+            }
+            submitTracerAmmo(state, bridgeTracerColor, poseStack, submitNodeCollector, packedLight);
+        }
     }
 
-    public void renderTracerAmmo(EntityKineticBullet bullet, float[] tracerColor, float partialTicks, PoseStack poseStack, SubmitNodeCollector collector, int packedLight) {
+    private static float @Nullable [] validTracerColor(float @Nullable [] color) {
+        if (color == null || color.length < 3) return null;
+        for (int i = 0; i < 3; i++) {
+            if (!Float.isFinite(color[i]) || color[i] < 0.0F || color[i] > 1.0F) return null;
+        }
+        return new float[]{color[0], color[1], color[2]};
+    }
+
+    public void submitTracerAmmo(State state, float[] tracerColor, PoseStack poseStack,
+                                 SubmitNodeCollector collector, int packedLight) {
         getModel().ifPresent(model -> {
-            Entity shooter = bullet.getOwner();
+            Entity shooter = state.shooter;
             if (shooter == null) {
-                return;
+                shooter = Minecraft.getInstance().player;
             }
-            boolean isFirstPerson = this.entityRenderDispatcher.options.getCameraType().isFirstPerson() && shooter instanceof LocalPlayer;
+            if (shooter == null) return;
+            boolean isFirstPerson = state.isFirstPerson;
             if (isFirstPerson && !RenderConfig.FIRST_PERSON_BULLET_TRACER_ENABLE.get()) {
                 return;
             }
             poseStack.pushPose();
             {
-                float width = 0.005f;
-                Vec3 bulletPosition = bullet.getPosition(partialTicks);
-                double trailLength = 0.85 * bullet.getDeltaMovement().length();
-                double disToEye = bulletPosition.distanceTo(shooter.getEyePosition(partialTicks));
+                float width = 0.008f;
+                Vec3 bulletPosition = state.position;
+                double trailLength = 0.85 * state.deltaMovementLength;
+                double disToEye = bulletPosition.distanceTo(shooter.getEyePosition());
                 trailLength = Math.min(trailLength, disToEye * 0.8);
 
                 if (isFirstPerson) {
-                    // 第一人称渲染自己的曳光弹的时候需要应用偏移（偏移量 = 枪口相对摄像机的位置）
-                    //
-                    // 【第 9 轮修复】曳光弹不从枪口射出、而是固定从某个位置射出。
-                    //
-                    // 移植版这里有两处偏差：
-                    //   1) 摄像机旋转被硬编码成 0（原注释写"无法获取相机旋转，暂时设置默认值"）。
-                    //      于是下面的"旋转 -> 平移 -> 反旋转"退化成在<b>未旋转坐标系</b>里做平移，
-                    //      muzzleRenderOffset 被当成世界轴偏移 —— 无论朝哪个方向开枪，
-                    //      曳光弹起点都固定在同一处。
-                    //   2) 上游那对"旋转/反旋转"<b>只在 Iris 光影启用时</b>才需要
-                    //      （1.21.1+ 的渲染坐标空间已不需要手动转换，但 Iris 仍是老样子）。
-                    //      移植版无条件执行，即使拿到正确角度也会引入多余变换。
-                    //
-                    // 摄像机可直接从 Minecraft.gameRenderer.getMainCamera() 取得（与上游一致）。
-                    // 26.2: GameRenderer#getMainCamera() -> mainCamera()，Camera#getXRot/getYRot -> xRot()/yRot()
-                    Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
-                    Vector3f offset = bullet.getFirstPersonRenderOffset();
-                    if (offset == null) {
-                        offset = new Vector3f(GunItemRendererWrapper.muzzleRenderOffset);
-                        // 记录开火瞬间的摄像机朝向，之后整条弹道都沿用，避免转视角时曳光弹跟着甩
-                        bullet.setCameraXRot(camera.xRot());
-                        bullet.setCameraYRot(camera.yRot());
-                        bullet.setFirstPersonRenderOffset(offset);
-                    }
-                    // 按照生存时间减少曳光弹的偏移，避免渲染位置距离落点太远
+                    Vector3f offset = state.firstPersonRenderOffset;
                     double offsetReducer = Math.max(0, (50 - disToEye)) / 50;
-                    // 摄像机旋转（仅 Iris 需要，见上）
-                    // 上游用的是 IrisCompat.isPackInUseQuick()；本移植版对应的方法名为 isUsingRenderPack()，
-                    // 内部同样是反射查询 IrisApi#isShaderPackInUse，无硬依赖。
-                    boolean needCameraSpaceFix = IrisCompat.isUsingRenderPack();
-                    if (needCameraSpaceFix) {
-                        poseStack.mulPose(Axis.YN.rotationDegrees(bullet.getCameraYRot() + 180f));
-                        poseStack.mulPose(Axis.XN.rotationDegrees(bullet.getCameraXRot()));
-                    }
-                    // 应用偏移
-                    poseStack.translate(offset.x * offsetReducer, offset.y * offsetReducer, offset.z * offsetReducer);
-                    // 逆转摄像机旋转
-                    if (needCameraSpaceFix) {
-                        poseStack.mulPose(Axis.XP.rotationDegrees(bullet.getCameraXRot()));
-                        poseStack.mulPose(Axis.YP.rotationDegrees(bullet.getCameraYRot() + 180f));
+                    if (offset != null && Float.isFinite(offset.x()) && Float.isFinite(offset.y()) && Float.isFinite(offset.z())
+                            && Math.abs(offset.x()) <= 2 && Math.abs(offset.y()) <= 2 && Math.abs(offset.z()) <= 5) {
+                        Vector3f worldOffset = new Vector3f(offset)
+                                .rotate(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
+                        poseStack.translate(worldOffset.x() * offsetReducer,
+                                worldOffset.y() * offsetReducer,
+                                worldOffset.z() * offsetReducer);
                     }
                 }
-                // 说是 override 其实默认值是 1
-                // 所以这里直接乘也没关系
-                width *= bullet.getTracerSizeOverride();
+                width *= state.tracerSizeOverride;
                 width *= (float) Math.max(1.0, disToEye / 3.5);
-                poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, bullet.yRotO, bullet.getYRot()) - 180.0F));
-                poseStack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, bullet.xRotO, bullet.getXRot())));
+                poseStack.rotate(Axis.YP.rotationDegrees(Mth.rotLerp(state.partialTicks, state.yRotO, state.yRot) - 180.0F));
+                poseStack.rotate(Axis.XP.rotationDegrees(Mth.rotLerp(state.partialTicks, state.xRotO, state.xRot)));
                 poseStack.translate(0, isFirstPerson ? 0 : -0.2, trailLength / 2.0);
                 poseStack.scale(width, width, (float) trailLength);
-                // 距离两格外才渲染，只在前 5 tick 判定
                 double bulletDistance = bulletPosition.distanceTo(shooter.getEyePosition());
-                if (bullet.tickCount >= 5 || bulletDistance > 2) {
-                    // 由于 energySwirl 不可用，使用 entityTranslucent 替代
-                    RenderType type = RenderTypes.entityTranslucent(InternalAssetLoader.DEFAULT_BULLET_TEXTURE);
+                if (trailLength > 1.0e-4 && (state.tickCount >= 5 || bulletDistance > 2.0)) {
+                    RenderType type = RenderTypes.energySwirl(InternalAssetLoader.DEFAULT_BULLET_TEXTURE, 15, 15);
                     model.submit(poseStack, ItemDisplayContext.NONE, collector, type, packedLight, OverlayTexture.NO_OVERLAY,
                             tracerColor[0], tracerColor[1], tracerColor[2], 1);
                 }
@@ -185,12 +198,50 @@ public class EntityBulletRenderer extends EntityRenderer<EntityKineticBullet, En
         });
     }
 
+    protected int getBlockLightLevel(@NotNull EntityKineticBullet entityBullet, @NotNull BlockPos blockPos) {
+        return 15;
+    }
+
     @Override
-    public boolean shouldRender(EntityKineticBullet bullet, Frustum camera, double pCamX, double pCamY, double pCamZ) {
-        AABB aabb = bullet.getBoundingBox().inflate(0.5);
+    public boolean shouldRender(EntityKineticBullet bullet, Frustum camera, double pCamX, double pCamY, double pCamZ, float partialTick) {
+        Vec3 current = bullet.position();
+        Vec3 previous = new Vec3(bullet.xOld, bullet.yOld, bullet.zOld);
+        Vec3 velocityTail = current.subtract(bullet.getDeltaMovement());
+        double minX = Math.min(current.x, Math.min(previous.x, velocityTail.x));
+        double minY = Math.min(current.y, Math.min(previous.y, velocityTail.y));
+        double minZ = Math.min(current.z, Math.min(previous.z, velocityTail.z));
+        double maxX = Math.max(current.x, Math.max(previous.x, velocityTail.x));
+        double maxY = Math.max(current.y, Math.max(previous.y, velocityTail.y));
+        double maxZ = Math.max(current.z, Math.max(previous.z, velocityTail.z));
+        AABB aabb = new AABB(minX, minY, minZ, maxX, maxY, maxZ).inflate(0.5);
         if (aabb.hasNaN() || aabb.getSize() == 0) {
             aabb = new AABB(bullet.getX() - 2.0, bullet.getY() - 2.0, bullet.getZ() - 2.0, bullet.getX() + 2.0, bullet.getY() + 2.0, bullet.getZ() + 2.0);
         }
         return camera.isVisible(aabb);
+    }
+
+    public static class State extends EntityRenderState {
+        public Identifier gunId;
+        public Identifier gunDisplayId;
+        public Identifier ammoId;
+        public @Nullable float[] tracerColorOverride;
+        public boolean isTracerAmmo;
+        public float tracerSizeOverride;
+        public float yRotO;
+        public float yRot;
+        public float xRotO;
+        public float xRot;
+        public float partialTicks;
+        public Vec3 position;
+        public Vec3 previousPosition;
+        public double deltaMovementLength;
+        public int tickCount;
+        public Entity shooter;
+        public Vec3 shooterEyePosition;
+        public Vec3 shooterEyePositionNoPartial;
+        public boolean isFirstPerson;
+        public Vector3f firstPersonRenderOffset;
+        public float cameraXRot;
+        public float cameraYRot;
     }
 }

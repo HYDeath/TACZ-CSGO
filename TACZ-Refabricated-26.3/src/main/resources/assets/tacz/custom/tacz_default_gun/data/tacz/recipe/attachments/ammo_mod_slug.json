@@ -1,11 +1,15 @@
 {
   "materials": [
     {
-      "item": "minecraft:crying_obsidian",
+      "item": {
+        "item": "minecraft:crying_obsidian"
+      },
       "count": 3
     },
     {
-      "item": "#c:raw_materials/netherite"
+      "item": {
+        "tag": "tacz:ores/netherite_scrap"
+      }
     }
   ],
   "result": {

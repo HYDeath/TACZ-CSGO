@@ -28,6 +28,13 @@ public final class ScopeNodeSet {
     /** 发光准星节点（名字以 {@code _illuminated} 结尾，会被强制满亮度）。 */
     private final List<BedrockPart> illuminatedReticle;
 
+    /**
+     * Whether this model has any reticle geometry small enough to be a mark rather than blackout.
+     * The final per-cube filter remains in the renderer; this cached gate only decides whether a
+     * division tree is semantically worth scheduling at all.
+     */
+    private final boolean hasRenderableMarks;
+
     private final ReticleKind kind;
 
     /**
@@ -90,10 +97,21 @@ public final class ScopeNodeSet {
         return out;
     }
 
+    private static boolean hasRenderableMarks(List<BedrockPart> parts) {
+        for (BedrockPart part : parts) {
+            if (ReticleMarkFilter.hasThinMark(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public ScopeNodeSet(List<BedrockPart> etchedReticle, List<BedrockPart> illuminatedReticle) {
         // 【按实际几何过滤】空占位节点一律不算数，详见 hasGeometry 的说明。
         this.etchedReticle = withGeometry(etchedReticle);
         this.illuminatedReticle = withGeometry(illuminatedReticle);
+        this.hasRenderableMarks = hasRenderableMarks(this.etchedReticle)
+                || hasRenderableMarks(this.illuminatedReticle);
         boolean hasEtched = !this.etchedReticle.isEmpty();
         boolean hasIlluminated = !this.illuminatedReticle.isEmpty();
         if (hasEtched && hasIlluminated) {
@@ -131,8 +149,12 @@ public final class ScopeNodeSet {
         return !illuminatedReticle.isEmpty();
     }
 
+    public boolean hasRenderableMarks() {
+        return hasRenderableMarks;
+    }
+
     public boolean isEmpty() {
-        return kind == ReticleKind.NONE;
+        return kind == ReticleKind.NONE || !hasRenderableMarks;
     }
 
     /** 便于日志排查：返回形态与两类节点的数量。 */

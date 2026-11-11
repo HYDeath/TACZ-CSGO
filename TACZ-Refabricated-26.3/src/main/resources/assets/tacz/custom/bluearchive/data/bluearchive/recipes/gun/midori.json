@@ -1,0 +1,30 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:lime_dye"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "bluearchive:midori",
+    "attachments": {
+      "scope": "bluearchive:scope_midori"
+    }
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -1,7 +1,7 @@
 package com.tacz.guns.config;
 
 import com.tacz.guns.config.sync.SyncConfig;
-import net.minecraftforge.common.ForgeConfigSpec;
+import cn.sh1rocu.tacz.compat.forgeconfig.common.ForgeConfigSpec;
 
 public class ServerConfig {
     /**

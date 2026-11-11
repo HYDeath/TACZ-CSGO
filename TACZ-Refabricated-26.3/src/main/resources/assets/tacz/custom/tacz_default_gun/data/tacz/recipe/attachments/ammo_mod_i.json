@@ -1,14 +1,20 @@
 {
   "materials": [
     {
-      "item": "minecraft:crying_obsidian",
+      "item": {
+        "item": "minecraft:crying_obsidian"
+      },
       "count": 2
     },
     {
-      "item": "minecraft:fire_charge"
+      "item": {
+        "item": "minecraft:fire_charge"
+      }
     },
     {
-      "item": "#c:rods/blaze",
+      "item": {
+        "tag": "tacz:rods/blaze"
+      },
       "count": 4
     }
   ],

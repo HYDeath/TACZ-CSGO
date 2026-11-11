@@ -1,0 +1,45 @@
+{
+  "model": "bluearchive:gun/hoshino_geo",
+  "texture": "bluearchive:gun/uv/hoshino",
+  "slot": "bluearchive:gun/slot/hoshino",
+  "hud": "bluearchive:gun/hud/hoshino",
+  "third_person_animation": "default",
+  "sounds": {
+    "shoot": "bluearchive:item/hoshino",
+    "shoot_3p": "bluearchive:item/hoshino",
+    "dry_fire": "tacz:dry_fire",
+    "inspect": "bluearchive:item/hoshino_inspect",
+    "inspect_empty": "bluearchive:item/hoshino_inspect",
+    "draw": "bluearchive:item/yukino_draw"
+},
+"transform": {
+  "scale": {
+    "thirdperson": [0.4, 0.4, 0.4],
+    "ground": [0.6, 0.6, 0.6],
+    "fixed": [1.2, 1.2, 1.2]
+  }
+},
+"offhand_show": {
+  "pos": [4, 13, -1],
+  "rotate": [-90, -35, 90],
+  "scale": [0.5, 0.5, 0.5]
+},
+"shell": {
+  "initial_velocity": [5, 2, 1],
+  "random_velocity": [1, 1, 0.25],
+  "acceleration": [0.0, -10, 0.0],
+  "angular_velocity": [360, -1200, 90],
+  "living_time": 1.0
+},
+  "muzzle_flash": {
+  "texture": "tacz:flash/common_muzzle_flash",
+  "scale": 1
+},
+"animation": "bluearchive:hoshino",
+  "state_machine": "bluearchive:hoshino_script",
+  "state_machine_param": {
+    "bolt_shell_ejecting_time": 0.0000014,
+    "intro_shell_ejecting_time": 0.000001
+  },
+"use_default_animation": "rifle"
+}

@@ -1,5 +1,6 @@
 package com.tacz.guns.api.item;
 
+import cn.sh1rocu.tacz.util.ItemNbt;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.GunProperty;
 import com.tacz.guns.api.item.attachment.AttachmentType;
@@ -15,22 +16,56 @@ import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 这里不包含枪械的逻辑，只包含枪械的各种 nbt 访问。<br>
  * 你可以在 {@link AbstractGunItem} 看到枪械逻辑
  */
 public interface IGun {
+
+    // ── VanillaProxy support ────────────────────────────────────────────────
     /**
-     * @return 如果物品类型为 IGun 则返回显式转换后的实例，否则返回 null。
+     * NBT marker written by TACZServerBridge into a vanilla item's
+     * {@code minecraft:custom_data} to indicate it is a proxy gun.
+     * Value is {@code 1b} (boolean true).
+     */
+    String VANILLA_PROXY_MARKER = "TaczBridgeProxy";
+
+    /**
+     * Holds the singleton {@link IGun} implementation used for vanilla proxy
+     * items.  Populated by {@code VanillaProxyGun} at class-load time; null
+     * only before that class is first touched (i.e. before the mod registers
+     * its items).
+     */
+    AtomicReference<IGun> VANILLA_PROXY = new AtomicReference<>();
+
+    // ── Static helpers ───────────────────────────────────────────────────────
+
+    /**
+     * Returns the {@link IGun} for {@code stack}, or {@code null}.
+     *
+     * <p>Recognises two kinds of gun item:
+     * <ol>
+     *   <li>Normal TACZ gun items whose item class implements {@link IGun}.</li>
+     *   <li>Vanilla proxy items sent by TACZServerBridge: any item whose
+     *       {@code minecraft:custom_data} contains {@code TaczBridgeProxy:1b}.
+     *       These carry the same NBT keys as a real gun so every
+     *       {@link com.tacz.guns.api.item.nbt.GunItemDataAccessor} default
+     *       method works without modification.</li>
+     * </ol>
      */
     @Nullable
     static IGun getIGunOrNull(@Nullable ItemStack stack) {
-        if (stack == null) {
+        if (stack == null || stack.isEmpty()) {
             return null;
         }
         if (stack.getItem() instanceof IGun iGun) {
             return iGun;
+        }
+        IGun proxy = VANILLA_PROXY.get();
+        if (proxy != null && ItemNbt.isVanillaProxy(stack)) {
+            return proxy;
         }
         return null;
     }
@@ -40,14 +75,14 @@ public interface IGun {
      */
     @Deprecated
     static boolean mainhandHoldGun(LivingEntity livingEntity) {
-        return livingEntity.getMainHandItem().getItem() instanceof IGun;
+        return getIGunOrNull(livingEntity.getMainHandItem()) != null;
     }
 
     /**
      * 是否主手持枪
      */
     static boolean mainHandHoldGun(LivingEntity livingEntity) {
-        return livingEntity.getMainHandItem().getItem() instanceof IGun;
+        return getIGunOrNull(livingEntity.getMainHandItem()) != null;
     }
 
     /**
@@ -56,7 +91,8 @@ public interface IGun {
     @Deprecated
     static FireMode getMainhandFireMode(LivingEntity livingEntity) {
         ItemStack mainHandItem = livingEntity.getMainHandItem();
-        if (mainHandItem.getItem() instanceof IGun iGun) {
+        IGun iGun = getIGunOrNull(mainHandItem);
+        if (iGun != null) {
             return iGun.getFireMode(mainHandItem);
         }
         return FireMode.UNKNOWN;
@@ -67,7 +103,8 @@ public interface IGun {
      */
     static FireMode getMainHandFireMode(LivingEntity livingEntity) {
         ItemStack mainHandItem = livingEntity.getMainHandItem();
-        if (mainHandItem.getItem() instanceof IGun iGun) {
+        IGun iGun = getIGunOrNull(mainHandItem);
+        if (iGun != null) {
             return iGun.getFireMode(mainHandItem);
         }
         return FireMode.UNKNOWN;
@@ -309,14 +346,11 @@ public interface IGun {
     @Nullable
     CompoundTag getAttachmentTag(ItemStack gun, AttachmentType type);
 
-    /**
-     * 写回已安装配件自身的 custom_data 标签。
-     *
-     * <p>第 18 轮：接口上补回该声明（上游 IGun 第 314 行有，我们移植时漏了）。
-     * 实现见 {@code GunItemDataAccessor#setAttachmentTag}（第 16 轮补回）。
-     * 主要用途是可变倍瞄具切换倍率后把 ZoomNumber 持久化。
-     */
     void setAttachmentTag(ItemStack gun, AttachmentType type, CompoundTag attachmentTag);
+
+    int getScopeZoomNumber(ItemStack gun);
+
+    void setScopeZoomNumber(ItemStack gun, int zoomNumber);
 
     @Nonnull
     Identifier getBuiltInAttachmentId(ItemStack gun, AttachmentType type);

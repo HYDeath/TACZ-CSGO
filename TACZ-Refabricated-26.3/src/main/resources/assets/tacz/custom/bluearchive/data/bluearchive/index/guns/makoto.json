@@ -1,0 +1,9 @@
+{
+  "name": "bluearchive.gun.makoto.name",
+  "tooltip": "bluearchive.gun.makoto.tooltip",
+  "display": "bluearchive:makoto_display",
+  "data": "bluearchive:makoto_data",
+  "type": "sniper", 
+  "item_type": "modern_kinetic", 
+  "sort": 991
+}

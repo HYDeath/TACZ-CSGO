@@ -1,6 +1,5 @@
 package com.tacz.guns.client.tooltip;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.collect.Lists;
@@ -14,11 +13,12 @@ import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.inventory.tooltip.AttachmentItemTooltip;
 import com.tacz.guns.resource.pojo.data.attachment.AttachmentData;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -27,6 +27,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 
 import java.util.Arrays;
 import java.util.List;
@@ -54,7 +55,7 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
     private void addPackInfo() {
         PackInfo packInfoObject = ClientAssetsManager.INSTANCE.getPackInfo(attachmentId);
         if (packInfoObject != null) {
-            packInfo = Component.translatable(packInfoObject.getName()).withStyle(style -> style.withColor(0x5555FF)).withStyle(style -> style.withItalic(true));
+            packInfo = Component.translatable(packInfoObject.getName()).withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.ITALIC);
         }
     }
 
@@ -75,7 +76,7 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
 
     @Override
     public int getHeight(Font font) {
-        if (!isShiftDown()) {
+        if (!Minecraft.getInstance().hasShiftDown()) {
             return components.size() * 10 + 28;
         }
         return (showGuns.size() - 1) / 16 * 18 + 50 + components.size() * 10;
@@ -88,7 +89,7 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
             width[0] = Math.max(width[0], font.width(packInfo) + 4);
         }
         components.forEach(c -> width[0] = Math.max(width[0], font.width(c)));
-        if (!isShiftDown()) {
+        if (!Minecraft.getInstance().hasShiftDown()) {
             return Math.max(width[0], font.width(tips) + 4);
         } else {
             width[0] = Math.max(width[0], font.width(support) + 4);
@@ -100,39 +101,39 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void extractText(GuiGraphicsExtractor graphics, Font font, int pX, int pY) {
+    public void extractText(GuiGraphicsExtractor gui, Font font, int pX, int pY) {
         int yOffset = pY;
         for (Component component : this.components) {
-            graphics.text(font, component, pX, yOffset, 0xFFffaa00);
+            gui.text(font, component, pX, yOffset, 0xFFffaa00);
             yOffset += 10;
         }
-        if (!isShiftDown()) {
-            graphics.text(font, tips, pX, pY + 5 + this.components.size() * 10, 0xFF9e9e9e);
+        if (!Minecraft.getInstance().hasShiftDown()) {
+            gui.text(font, tips, pX, pY + 5 + this.components.size() * 10, 0xFF9e9e9e);
             yOffset += 10;
         } else {
             yOffset += (showGuns.size() - 1) / 16 * 18 + 32;
         }
         // 枪包名
         if (packInfo != null) {
-            graphics.text(font, this.packInfo, pX, yOffset + 8, 0xFFffffff);
+            gui.text(font, this.packInfo, pX, yOffset + 8, 0xFFffffff);
         }
     }
 
     @Override
-    public void extractImage(Font font, int mouseX, int mouseY, int width, int height, GuiGraphicsExtractor graphics) {
-        if (!isShiftDown()) {
+    public void extractImage(Font font, int mouseX, int mouseY, int width, int height, GuiGraphicsExtractor gui) {
+        if (!Minecraft.getInstance().hasShiftDown()) {
             return;
         }
         int minY = components.size() * 10 + 3;
         int maxX = getWidth(font);
-        graphics.fill(mouseX, mouseY + minY, mouseX + maxX, mouseY + minY + 11, 0x8F00b0ff);
-        graphics.text(font, support, mouseX + 2, mouseY + minY + 2, 0xFFe3f2fd);
+        gui.fill(mouseX, mouseY + minY, mouseX + maxX, mouseY + minY + 11, 0x8F00b0ff);
+        gui.text(font, support, mouseX + 2, mouseY + minY + 2, 0xFFe3f2fd);
 
         for (int i = 0; i < showGuns.size(); i++) {
             ItemStack stack = showGuns.get(i);
             int x = i % 16 * 16 + 2;
             int y = i / 16 * 18 + minY + 15;
-            graphics.item(stack, mouseX + x, mouseY + y);
+            gui.item(stack, mouseX + x, mouseY + y);
         }
     }
 
@@ -142,11 +143,6 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
         } catch (ExecutionException e) {
             e.printStackTrace();
         }
-    }
-
-    private static boolean isShiftDown() {
-        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_LSHIFT)
-                || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_RSHIFT);
     }
 
     public static String rgbToHex(int rgb) {
@@ -164,7 +160,7 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
             if (tooltipKey != null) {
                 String text = I18n.get(tooltipKey);
                 String[] split = text.split("\n");
-                Arrays.stream(split).forEach(s -> components.add(Component.literal(s).withStyle(style -> style.withColor(0xAAAAAA))));
+                Arrays.stream(split).forEach(s -> components.add(Component.literal(s).withStyle(ChatFormatting.GRAY)));
             }
 
             if (attachment.getItem() instanceof IAttachment iAttachment) {
@@ -187,18 +183,18 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
                         zoomText[i] = "x" + zoom[i];
                     }
                     String zoomJoinText = StringUtils.join(zoomText, ", ");
-                    components.add(Component.translatable("tooltip.tacz.attachment.zoom", zoomJoinText).withStyle(style -> style.withColor(0xFFAA00)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.zoom", zoomJoinText).withStyle(ChatFormatting.GOLD));
                 }
             }
 
             if (type == AttachmentType.EXTENDED_MAG) {
                 int magLevel = data.getExtendedMagLevel();
                 if (magLevel == 1) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.extended_mag_level_1").withStyle(style -> style.withColor(0xAAAAAA)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.extended_mag_level_1").withStyle(ChatFormatting.GRAY));
                 } else if (magLevel == 2) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.extended_mag_level_2").withStyle(style -> style.withColor(0x5555FF)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.extended_mag_level_2").withStyle(ChatFormatting.BLUE));
                 } else if (magLevel == 3) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.extended_mag_level_3").withStyle(style -> style.withColor(0xFF55FF)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.extended_mag_level_3").withStyle(ChatFormatting.LIGHT_PURPLE));
                 }
             }
 

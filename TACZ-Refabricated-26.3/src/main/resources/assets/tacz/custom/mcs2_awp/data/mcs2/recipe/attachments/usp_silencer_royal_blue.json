@@ -1,0 +1,25 @@
+{
+  "type": "tacz:gun_smith_table_crafting",
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:dyes/blue"
+      },
+      "count": 4
+    },
+    {
+      "item": {
+        "type": "tacz:partial_nbt",
+        "item": "tacz:attachment",
+        "nbt": {
+          "AttachmentId": "mcs2:usp_silencer"
+        }
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "mcs2:usp_silencer_royal_blue"
+  }
+}

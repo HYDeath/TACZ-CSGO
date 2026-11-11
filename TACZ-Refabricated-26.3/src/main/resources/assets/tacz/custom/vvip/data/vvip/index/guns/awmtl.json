@@ -1,0 +1,9 @@
+{
+  "name": "vvip.gun.awmtl.name",
+  "display": "vvip:awmtl_display",
+  "data": "vvip:awmtl_data",
+  "tooltip": "vvip.gun.awmtl.desc",
+  "type": "sniper",
+  "sort":3
+
+}

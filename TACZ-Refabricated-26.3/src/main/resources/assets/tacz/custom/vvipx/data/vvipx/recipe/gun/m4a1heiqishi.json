@@ -1,0 +1,45 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 264
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 165
+    },
+    {
+      "item": {
+        "item": "minecraft:dragon_head"
+      },
+      "count": 3
+    },
+    {
+      "item": {
+        "tag": "tacz:storage_blocks/coal"
+      },
+      "count": 24
+    },
+    {
+      "item": {
+        "tag": "tacz:dusts/redstone"
+      },
+      "count": 24
+    },
+    {
+      "item": {
+        "item": "minecraft:nether_star"
+      },
+      "count": 3
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "vvipx:m4a1heiqishi"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

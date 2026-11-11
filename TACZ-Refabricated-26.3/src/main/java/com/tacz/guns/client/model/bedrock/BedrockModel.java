@@ -4,11 +4,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tacz.guns.client.model.IFunctionalRenderer;
 import com.tacz.guns.client.renderer.snapshot.BedrockRenderSnapshot;
+import com.tacz.guns.client.util.TaczClientDiagnostics;
 import com.tacz.guns.client.resource.pojo.model.*;
+import com.tacz.guns.compat.iris.IrisCompat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.StagedVertexBuffer;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -350,43 +352,109 @@ public class BedrockModel {
     }
 
     public void render(PoseStack matrixStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay) {
-        render(matrixStack, transformType, renderType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+        SubmitNodeCollector collector = com.tacz.guns.util.RenderHelper.getCurrentHandSubmitNodeCollector();
+        if (collector != null) {
+            submitModern(collector, matrixStack, transformType, renderType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+            return;
+        }
+        renderLegacy(matrixStack, transformType, renderType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    @Deprecated
     public void render(PoseStack matrixStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay, float red, float green, float blue, float alpha) {
-        // 26.2: Minecraft.renderBuffers() removed. Use submit() or renderInto() with an explicit VertexConsumer instead.
-        // Fallback: no-op for deprecated path. Callers should migrate to submit().
+        SubmitNodeCollector collector = com.tacz.guns.util.RenderHelper.getCurrentHandSubmitNodeCollector();
+        if (collector != null) {
+            submitModern(collector, matrixStack, transformType, renderType, light, overlay, red, green, blue, alpha);
+            return;
+        }
+        renderLegacy(matrixStack, transformType, renderType, light, overlay, red, green, blue, alpha);
     }
-    public void renderInto(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
-        poseStack.pushPose();
-        for (BedrockPart model : shouldRender) { model.render(poseStack, transformType, consumer, light, overlay, red, green, blue, alpha); }
-        poseStack.popPose();
-        for (IFunctionalRenderer renderer : delegateRenderers) { renderer.render(poseStack, consumer, transformType, light, overlay); }
-        delegateRenderers = new ArrayList<>();
-    }
-    public void renderInto(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay) { renderInto(poseStack, transformType, consumer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F); }
-    public void submit(PoseStack poseStack, ItemDisplayContext transformType, SubmitNodeCollector collector, RenderType renderType, int light, int overlay, float red, float green, float blue, float alpha) {
-        // Extraction happens now; the delayed callback receives immutable matrices rather than the
-        // shared BedrockPart objects that cleanAnimationTransform() or another entity can mutate.
-        BedrockRenderSnapshot snapshot = BedrockRenderSnapshot.capture(
-                this, poseStack, transformType, light, overlay, red, green, blue, alpha
-        );
 
+    private void submitModern(SubmitNodeCollector collector, PoseStack matrixStack, ItemDisplayContext transformType,
+                              RenderType renderType, int light, int overlay,
+                              float red, float green, float blue, float alpha) {
+        BedrockRenderSnapshot snapshot = BedrockRenderSnapshot.capture(
+                this, matrixStack, transformType, light, overlay, red, green, blue, alpha);
         if (!snapshot.isEmpty()) {
-            // Matrices in the snapshot already include the complete incoming item/entity pose.
-            // Submit from an identity stack to avoid applying that root transform twice.
             PoseStack identity = new PoseStack();
-            collector.submitCustomGeometry(identity, renderType, (entryPose, consumer) -> snapshot.write(consumer));
+            collector.submitCustomGeometry(identity, renderType, (pose, builder) -> snapshot.write(builder));
         }
         snapshot.submitFunctionalTasks(collector);
-
-        // Legacy delegate renderers cannot safely submit nested RenderTypes from a VertexConsumer
-        // callback. A3 migrates them to collector-aware immutable tasks; never retain them across
-        // submissions in the meantime.
+        int skipped = snapshot.skippedFunctionalNodeCount();
+        if (skipped > 0) {
+            TaczClientDiagnostics.warnEvery("bedrock-submit", getClass().getName(), 3000,
+                    "skipped {} legacy functional nodes during collector submission model={}", skipped, getClass().getName());
+        }
+        // Collector submissions must never retain legacy delegates into a later frame.
         delegateRenderers = new ArrayList<>();
     }
-    public void submit(PoseStack matrixStack, ItemDisplayContext transformType, SubmitNodeCollector collector, RenderType renderType, int light, int overlay) { submit(matrixStack, transformType, collector, renderType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F); }
+
+    /**
+     * 快照式提交路径（26.1.2 瞄具深度光圈系统使用）。
+     *
+     * <p>与 {@link #render} / {@code submitModern} 的 {@code RenderHelper} 回调路径并存：
+     * 本路径先把可变模型抽取成不可变的 {@link BedrockRenderSnapshot}，再交给延迟收集器，
+     * 从而允许瞄具把 ocular / body / reticle 拆成多个有序批次单独提交。YSM 手部渲染与 Folia
+     * 集成继续走原有的 {@code render()} 路径，本方法只在需要有序快照的调用点使用。</p>
+     */
+    public void submit(PoseStack poseStack, ItemDisplayContext transformType, SubmitNodeCollector collector,
+                       RenderType renderType, int light, int overlay,
+                       float red, float green, float blue, float alpha) {
+        BedrockRenderSnapshot snapshot = BedrockRenderSnapshot.capture(
+                this, poseStack, transformType, light, overlay, red, green, blue, alpha);
+        if (!snapshot.isEmpty()) {
+            // 快照矩阵已含完整入参 pose，从单位矩阵提交，避免根变换叠加两次。
+            PoseStack identity = new PoseStack();
+            collector.submitCustomGeometry(identity, renderType,
+                    (entryPose, consumer) -> snapshot.write(consumer));
+        }
+        snapshot.submitFunctionalTasks(collector);
+        // legacy delegate renderer 无法安全地从 VertexConsumer 回调里提交嵌套 RenderType，
+        // 快照路径下不保留它们（与上游一致）。
+        delegateRenderers = new ArrayList<>();
+    }
+
+    public void submit(PoseStack matrixStack, ItemDisplayContext transformType, SubmitNodeCollector collector,
+                       RenderType renderType, int light, int overlay) {
+        submit(matrixStack, transformType, collector, renderType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** 直接写入给定 VertexConsumer（物品栏/离屏预览等已持有 buffer 的场景）。 */
+    public void renderInto(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer,
+                           int light, int overlay, float red, float green, float blue, float alpha) {
+        poseStack.pushPose();
+        for (BedrockPart model : shouldRender) {
+            model.render(poseStack, transformType, consumer, light, overlay, red, green, blue, alpha);
+        }
+        poseStack.popPose();
+        for (IFunctionalRenderer renderer : delegateRenderers) {
+            renderer.render(poseStack, consumer, transformType, light, overlay);
+        }
+        delegateRenderers = new ArrayList<>();
+    }
+
+    public void renderInto(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer,
+                           int light, int overlay) {
+        renderInto(poseStack, transformType, consumer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private void renderLegacy(PoseStack matrixStack, ItemDisplayContext transformType, RenderType renderType, int light, int overlay, float red, float green, float blue, float alpha) {
+        MultiBufferSource.BufferSource bufferSource = com.tacz.guns.client.compat.TaczClientAccess.bufferSource();
+        VertexConsumer builder = bufferSource.getBuffer(renderType);
+
+        matrixStack.pushPose();
+        for (BedrockPart model : shouldRender) {
+            model.render(matrixStack, transformType, builder, light, overlay, red, green, blue, alpha);
+        }
+        matrixStack.popPose();
+
+        for (IFunctionalRenderer renderer : delegateRenderers) {
+            renderer.render(matrixStack, builder, transformType, light, overlay);
+        }
+        delegateRenderers = new ArrayList<>();
+        if (!IrisCompat.endBatch(bufferSource)) {
+            bufferSource.endBatch(renderType);
+        }
+    }
 
     protected List<BedrockPart> getPath(@Nullable ModelRendererWrapper rendererWrapper) {
         if (rendererWrapper == null) {

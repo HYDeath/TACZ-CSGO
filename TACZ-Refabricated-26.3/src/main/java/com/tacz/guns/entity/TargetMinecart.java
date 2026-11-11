@@ -24,9 +24,10 @@ import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -35,13 +36,12 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import net.minecraft.server.level.ServerLevel;
 
 public class TargetMinecart extends AbstractMinecart implements ITargetEntity, IMinecart {
     public static EntityType<TargetMinecart> TYPE = EntityType.Builder.<TargetMinecart>of(TargetMinecart::new, MobCategory.MISC)
             .sized(0.75F, 2.4F)
             .clientTrackingRange(8)
-            .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("tacz", "target_minecart")));
+            .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.parse("tacz:target_minecart")));
 
     private @Nullable GameProfile gameProfile = null;
 
@@ -68,7 +68,7 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity, I
             this.markHurt();
             this.setDamage(10);
             double dis = this.position().distanceTo(sourceEntity.position());
-            player.sendSystemMessage(Component.translatable("message.tacz.target_minecart.hit", String.format("%.1f", damage), String.format("%.2f", dis)));
+            player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", String.format("%.1f", damage), String.format("%.2f", dis)));
             // 原版的声音传播距离由 volume 决定
             // 当声音大于 1 时，距离为 = 16 * volume
             float volume = OtherConfig.TARGET_SOUND_DISTANCE.get() / 16.0f;
@@ -86,9 +86,11 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity, I
     }
 
     @Override
-    protected boolean shouldSourceDestroy(DamageSource source) {
-        if (source.is(DamageTypeTags.IS_EXPLOSION)) return false;
-        return super.shouldSourceDestroy(source);
+    public boolean hurtServer(ServerLevel serverLevel, DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.IS_EXPLOSION)) {
+            return false;
+        }
+        return super.hurtServer(serverLevel, source, amount);
     }
 
     @Override
@@ -107,14 +109,14 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity, I
     }
 
     @Override
-    protected void destroy(ServerLevel level, DamageSource source) {
+    public void destroy(ServerLevel serverLevel, DamageSource source) {
         this.remove(Entity.RemovalReason.KILLED);
-        if (level.getGameRules().get(GameRules.ENTITY_DROPS)) {
+        if (Boolean.TRUE.equals(serverLevel.getGameRules().get(GameRules.ENTITY_DROPS))) {
             ItemStack itemStack = new ItemStack(ModItems.TARGET_MINECART);
             if (this.hasCustomName()) {
                 itemStack.set(DataComponents.CUSTOM_NAME, this.getCustomName());
             }
-            this.spawnAtLocation(level, itemStack);
+            this.spawnAtLocation(serverLevel, itemStack);
         }
     }
 
@@ -135,7 +137,9 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity, I
     @Nullable
     public GameProfile getGameProfile() {
         if (this.gameProfile == null && this.getCustomName() != null) {
-            this.gameProfile = new GameProfile(null, this.getCustomName().getString());
+            // 26.1.2: SkullBlockEntity.updateGameprofile 已移除；改为离线 profile（皮肤解析降级）
+            String name = this.getCustomName().getString();
+            this.gameProfile = new GameProfile(java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8)), name);
         }
         return gameProfile;
     }
@@ -145,7 +149,6 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity, I
     public BlockState getDefaultDisplayBlockState() {
         return ModBlocks.TARGET.defaultBlockState();
     }
-
 
     @Override
     protected double getMaxSpeed(ServerLevel level) {

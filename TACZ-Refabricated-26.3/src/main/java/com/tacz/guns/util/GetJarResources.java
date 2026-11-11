@@ -12,8 +12,9 @@ import org.apache.commons.io.filefilter.TrueFileFilter;
 
 import javax.annotation.Nullable;
 import java.io.*;
-import java.net.JarURLConnection;
+import java.net.URI;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -40,6 +41,9 @@ public final class GetJarResources {
     private static final String EXPORT_STATE_FILE_NAME = ".export-state.json";
     private static final int EXPORT_STATE_VERSION = 1;
     private static final Gson EXPORT_STATE_GSON = new GsonBuilder().setPrettyPrinting().create();
+    /** 同一个 jar 的中央目录只读一次，12 个枪包共用。 */
+    private static final Map<String, List<JarEntryStamp>> JAR_ENTRY_CACHE = new HashMap<>();
+    private static boolean loggedExportSkip;
 
     private GetJarResources() {
     }
@@ -106,24 +110,101 @@ public final class GetJarResources {
 
     private static void exportFolderIfChanged(Class<?> resourceClass, String srcPath, URL sourceUrl, Path root, String path) throws IOException {
         String stateKey = getExportStateKey(resourceClass, srcPath, path);
-        String sourceFingerprint = calculateSourceFingerprint(sourceUrl);
         ExportStateFile stateFile = readExportState(root);
         Path targetPath = root.resolve(path);
         String previousFingerprint = stateFile.entries.get(stateKey);
-        if (Files.isDirectory(targetPath) && sourceFingerprint.equals(previousFingerprint)) {
-            GunMod.LOGGER.debug("Skipping unchanged exported resource {}", targetPath);
+        String jarToken = currentJarToken(sourceUrl);
+        String jarTokenKey = stateKey + "|jar";
+        boolean folderReady = Files.isDirectory(targetPath) && previousFingerprint != null;
+
+        // 同一个 jar 已经解压过：只比文件大小和修改时间，不开 zip、不写枪包。
+        if (folderReady && jarToken != null && jarToken.equals(stateFile.entries.get(jarTokenKey))) {
+            logExportSkip(targetPath);
             return;
         }
 
-        GunMod.LOGGER.info("Exporting resource pack {} to {}", srcPath, targetPath);
+        String sourceFingerprint = calculateSourceFingerprint(sourceUrl);
+        if (folderReady && sourceFingerprint.equals(previousFingerprint)) {
+            if (jarToken != null) {
+                stateFile.version = EXPORT_STATE_VERSION;
+                stateFile.entries.put(jarTokenKey, jarToken);
+                writeExportState(root, stateFile);
+            }
+            logExportSkip(targetPath);
+            return;
+        }
+
+        long startMs = System.currentTimeMillis();
+        GunMod.LOGGER.info("Exporting resource pack {} to {} (this may take a while on first launch)...", srcPath, targetPath);
         copyFolder(sourceUrl, targetPath);
+        GunMod.LOGGER.info("Finished exporting {} in {} ms", srcPath, System.currentTimeMillis() - startMs);
         stateFile.version = EXPORT_STATE_VERSION;
         stateFile.entries.put(stateKey, sourceFingerprint);
+        if (jarToken != null) {
+            stateFile.entries.put(jarTokenKey, jarToken);
+        }
         writeExportState(root, stateFile);
+    }
+
+    private static void logExportSkip(Path targetPath) {
+        if (loggedExportSkip) {
+            return;
+        }
+        loggedExportSkip = true;
+        GunMod.LOGGER.info("Gun packs already exported, skip extract: {}", targetPath.getParent());
     }
 
     private static String getExportStateKey(Class<?> resourceClass, String srcPath, String path) {
         return resourceClass.getName() + "|" + srcPath + "|" + path;
+    }
+
+    /**
+     * 不打开 zip。jar 没换过就用这个判断，避免每次启动都读中央目录。
+     */
+    @Nullable
+    private static String currentJarToken(URL sourceUrl) {
+        if (!"jar".equals(sourceUrl.getProtocol())) {
+            return null;
+        }
+        try {
+            Path jarPath = jarPathFromUrl(sourceUrl);
+            if (!Files.isRegularFile(jarPath)) {
+                return null;
+            }
+            BasicFileAttributes attributes = Files.readAttributes(jarPath, BasicFileAttributes.class);
+            return jarPath.toAbsolutePath().normalize() + "|" + attributes.size() + "|" + attributes.lastModifiedTime().toMillis();
+        } catch (Exception exception) {
+            GunMod.LOGGER.debug("Unable to read jar identity for {}", sourceUrl, exception);
+            return null;
+        }
+    }
+
+    private static Path jarPathFromUrl(URL sourceUrl) throws IOException {
+        String external = sourceUrl.toExternalForm();
+        int separator = external.indexOf("!/");
+        if (!external.startsWith("jar:") || separator < 0) {
+            throw new IOException("Jar url missing entry: " + sourceUrl);
+        }
+        try {
+            return Paths.get(URI.create(external.substring("jar:".length(), separator)));
+        } catch (Exception exception) {
+            throw new IOException("Failed to resolve jar path " + sourceUrl, exception);
+        }
+    }
+
+    private static String entryNameFromJarUrl(URL sourceUrl) {
+        String external = sourceUrl.toExternalForm();
+        int separator = external.indexOf("!/");
+        if (separator < 0) {
+            return "";
+        }
+        String entry = external.substring(separator + 2);
+        try {
+            entry = URLDecoder.decode(entry, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException ignored) {
+            // 条目名本身没有百分号转义时保持原样
+        }
+        return normalizeDirectoryEntryName(entry);
     }
 
     private static ExportStateFile readExportState(Path root) {
@@ -153,9 +234,9 @@ public final class GetJarResources {
     }
 
     private static String calculateSourceFingerprint(URL sourceUrl) throws IOException {
-        List<String> lines = "jar".equals(sourceUrl.getProtocol())
+        List<String> lines = new ArrayList<>("jar".equals(sourceUrl.getProtocol())
                 ? collectJarFingerprintLines(sourceUrl)
-                : collectPathFingerprintLines(resolveSourcePath(sourceUrl));
+                : collectPathFingerprintLines(resolveSourcePath(sourceUrl)));
         Collections.sort(lines);
         return Md5Utils.md5Hex(String.join("\n", lines).getBytes(StandardCharsets.UTF_8));
     }
@@ -179,32 +260,48 @@ public final class GetJarResources {
     }
 
     private static List<String> collectJarFingerprintLines(URL sourceUrl) throws IOException {
-        JarURLConnection connection = (JarURLConnection) sourceUrl.openConnection();
-        connection.setUseCaches(false);
-        String rootEntry = normalizeDirectoryEntryName(connection.getEntryName());
+        String rootEntry = entryNameFromJarUrl(sourceUrl);
         List<String> lines = new ArrayList<>();
-        try (JarFile jarFile = connection.getJarFile()) {
-            Enumeration<JarEntry> entries = jarFile.entries();
-            while (entries.hasMoreElements()) {
-                JarEntry entry = entries.nextElement();
-                if (entry.isDirectory() || !entry.getName().startsWith(rootEntry)) {
-                    continue;
-                }
-                String relativePath = entry.getName().substring(rootEntry.length());
-                if (relativePath.isEmpty()) {
-                    continue;
-                }
-                lines.add(relativePath + "|" + entry.getSize() + "|" + entry.getTime() + "|" + entry.getCrc());
+        for (JarEntryStamp stamp : loadJarEntryStamps(sourceUrl)) {
+            if (!stamp.directory() && stamp.name().startsWith(rootEntry)) {
+                lines.add(stamp.name() + "|" + stamp.size() + "|" + stamp.crc());
             }
         }
         return lines;
     }
 
+    private static List<JarEntryStamp> loadJarEntryStamps(URL sourceUrl) throws IOException {
+        String jarToken = currentJarToken(sourceUrl);
+        if (jarToken != null) {
+            List<JarEntryStamp> cached = JAR_ENTRY_CACHE.get(jarToken);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        List<JarEntryStamp> stamps = new ArrayList<>();
+        try (JarFile jarFile = new JarFile(jarPathFromUrl(sourceUrl).toFile())) {
+            Enumeration<JarEntry> entries = jarFile.entries();
+            while (entries.hasMoreElements()) {
+                JarEntry entry = entries.nextElement();
+                stamps.add(new JarEntryStamp(entry.getName(), entry.isDirectory(), entry.getSize(), entry.getCrc()));
+            }
+        }
+        if (jarToken != null) {
+            JAR_ENTRY_CACHE.put(jarToken, stamps);
+        }
+        return stamps;
+    }
+
     private static void copyFolder(URL sourceUrl, Path targetPath) throws IOException {
         if (Files.isDirectory(targetPath)) {
-            // 备份原文件夹
-            backupFiles(targetPath);
-            // 删掉原文件夹，达到强行覆盖的效果
+            if ("jar".equals(sourceUrl.getProtocol())) {
+                incrementalJarSync(sourceUrl, targetPath);
+            } else {
+                incrementalPathSync(resolveSourcePath(sourceUrl), targetPath);
+            }
+            return;
+        }
+        if (Files.isDirectory(targetPath)) {
             deleteFiles(targetPath);
         } else if (Files.exists(targetPath)) {
             Files.delete(targetPath);
@@ -215,6 +312,64 @@ public final class GetJarResources {
         } else {
             copyPathBackedFolder(resolveSourcePath(sourceUrl), targetPath);
         }
+    }
+
+    private static void incrementalPathSync(Path sourceRoot, Path targetPath) throws IOException {
+        Map<String, IncrementalCopy.FileStamp> desired = new java.util.LinkedHashMap<>();
+        try (Stream<Path> walk = Files.walk(sourceRoot)) {
+            for (Path file : walk.filter(Files::isRegularFile).toList()) {
+                String relative = sourceRoot.relativize(file).toString().replace('\\', '/');
+                var attributes = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class);
+                desired.put(relative, new IncrementalCopy.FileStamp(attributes.size(), attributes.lastModifiedTime().toMillis()));
+            }
+        }
+        Path manifest = targetPath.getParent().resolve("." + targetPath.getFileName() + ".export-manifest.tsv");
+        IncrementalCopy.Result result = IncrementalCopy.sync(targetPath, desired,
+                relative -> {
+                    try {
+                        return Files.newInputStream(sourceRoot.resolve(relative));
+                    } catch (IOException exception) {
+                        throw new UncheckedIOException(exception);
+                    }
+                }, manifest);
+        GunMod.LOGGER.info("Incremental export {}: copied {}, skipped {}, deleted {}",
+                targetPath.getFileName(), result.copied(), result.skipped(), result.deleted());
+    }
+
+    private static void incrementalJarSync(URL sourceUrl, Path targetPath) throws IOException {
+        String rootEntry = entryNameFromJarUrl(sourceUrl);
+        Map<String, IncrementalCopy.FileStamp> desired = new java.util.LinkedHashMap<>();
+        for (JarEntryStamp stamp : loadJarEntryStamps(sourceUrl)) {
+            if (stamp.directory() || !stamp.name().startsWith(rootEntry) || stamp.name().length() <= rootEntry.length()) {
+                continue;
+            }
+            desired.put(stamp.name().substring(rootEntry.length()), new IncrementalCopy.FileStamp(stamp.size(), stamp.crc()));
+        }
+        Path manifest = targetPath.getParent().resolve("." + targetPath.getFileName() + ".export-manifest.tsv");
+        long started = TaczPerf.start();
+        IncrementalCopy.Result result;
+        try (JarFile jarFile = new JarFile(jarPathFromUrl(sourceUrl).toFile())) {
+            result = IncrementalCopy.sync(targetPath, desired, relative -> {
+                ZipEntry entry = jarFile.getEntry(rootEntry + relative);
+                if (entry == null) {
+                    return null;
+                }
+                try {
+                    return jarFile.getInputStream(entry);
+                } catch (IOException exception) {
+                    throw new UncheckedIOException(exception);
+                }
+            }, manifest);
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+        TaczPerf.end("incremental-export " + targetPath.getFileName()
+                + " copied=" + result.copied() + " skipped=" + result.skipped() + " deleted=" + result.deleted(), started);
+        GunMod.LOGGER.info("Incremental export {}: copied {}, skipped {}, deleted {}",
+                targetPath.getFileName(), result.copied(), result.skipped(), result.deleted());
+    }
+
+    private record JarEntryStamp(String name, boolean directory, long size, long crc) {
     }
 
     private static void copyPathBackedFolder(Path sourceRoot, Path targetPath) throws IOException {
@@ -239,11 +394,23 @@ public final class GetJarResources {
     }
 
     private static void copyJarProtocolFolder(URL sourceUrl, Path targetPath) throws IOException {
-        JarURLConnection connection = (JarURLConnection) sourceUrl.openConnection();
-        connection.setUseCaches(false);
-        String rootEntry = normalizeDirectoryEntryName(connection.getEntryName());
+        String rootEntry = entryNameFromJarUrl(sourceUrl);
         Files.createDirectories(targetPath);
-        try (JarFile jarFile = connection.getJarFile()) {
+        try (JarFile jarFile = new JarFile(jarPathFromUrl(sourceUrl).toFile())) {
+            // 先统计文件数，便于进度日志（避免长时间无输出被当成未响应）
+            int totalFiles = 0;
+            Enumeration<JarEntry> countEntries = jarFile.entries();
+            while (countEntries.hasMoreElements()) {
+                JarEntry entry = countEntries.nextElement();
+                if (!entry.isDirectory() && entry.getName().startsWith(rootEntry)
+                        && entry.getName().length() > rootEntry.length()) {
+                    totalFiles++;
+                }
+            }
+            GunMod.LOGGER.info("Unpacking {} files from jar entry {}", totalFiles, rootEntry);
+
+            int copied = 0;
+            int nextLogAt = Math.max(1, totalFiles / 10);
             Enumeration<JarEntry> entries = jarFile.entries();
             while (entries.hasMoreElements()) {
                 JarEntry entry = entries.nextElement();
@@ -262,6 +429,11 @@ public final class GetJarResources {
                 Files.createDirectories(target.getParent());
                 try (InputStream inputStream = jarFile.getInputStream(entry)) {
                     Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+                copied++;
+                if (copied == totalFiles || copied % nextLogAt == 0) {
+                    GunMod.LOGGER.info("Export progress: {}/{} files ({}%)",
+                            copied, totalFiles, totalFiles == 0 ? 100 : (copied * 100 / totalFiles));
                 }
             }
         }

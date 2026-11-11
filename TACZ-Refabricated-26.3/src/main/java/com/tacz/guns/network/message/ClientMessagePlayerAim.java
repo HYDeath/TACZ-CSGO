@@ -2,17 +2,15 @@ package com.tacz.guns.network.message;
 
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.entity.IGunOperator;
+import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
-public class ClientMessagePlayerAim implements CustomPacketPayload {
-    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_player_aim");
-    public static final CustomPacketPayload.Type<ClientMessagePlayerAim> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
-    public static final StreamCodec<FriendlyByteBuf, ClientMessagePlayerAim> CODEC = StreamCodec.ofMember(ClientMessagePlayerAim::write, ClientMessagePlayerAim::new);
+public class ClientMessagePlayerAim implements FabricPacket {
+    public static final PacketType<ClientMessagePlayerAim> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_player_aim"), ClientMessagePlayerAim::new);
 
     private final boolean isAim;
 
@@ -24,12 +22,13 @@ public class ClientMessagePlayerAim implements CustomPacketPayload {
         this.isAim = buf.readBoolean();
     }
 
-        public void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeBoolean(isAim);
     }
 
     @Override
-    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+    public PacketType<?> getType() {
         return TYPE;
     }
 

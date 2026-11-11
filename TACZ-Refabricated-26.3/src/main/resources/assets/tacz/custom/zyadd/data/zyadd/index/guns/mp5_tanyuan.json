@@ -1,0 +1,7 @@
+{
+  "name": "zyadd.gun.mp5_tanyuan.name",
+  "display": "zyadd:mp5_tanyuan_display",
+  "data": "zyadd:hk_mp5a5_data",
+  "tooltip": "zyadd.gun.mp5_tanyuan.desc",
+  "type": "smg"
+}

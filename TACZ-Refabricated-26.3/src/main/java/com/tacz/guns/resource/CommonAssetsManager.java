@@ -7,9 +7,14 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.tacz.guns.api.vmlib.LuaGunLogicConstant;
 import com.tacz.guns.api.vmlib.LuaLibrary;
+import com.tacz.guns.GunMod;
+import com.tacz.guns.compat.lrtactical.MeleeCompatData;
+import com.tacz.guns.compat.lrtactical.MeleeCombatServer;
+import com.tacz.guns.compat.lrtactical.MeleeCompatManager;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatData;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatManager;
 import com.tacz.guns.crafting.GunSmithTableIngredient;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
-import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
 import com.tacz.guns.crafting.result.GunSmithTableResult;
 import com.tacz.guns.init.ModRecipe;
 import com.tacz.guns.network.NetworkHandler;
@@ -50,9 +55,7 @@ import java.util.function.Consumer;
 public class CommonAssetsManager implements ICommonResourceProvider {
     private static CommonAssetsManager INSTANCE;
     public static final Gson GSON = new GsonBuilder()
-            // Gun packs intentionally support JSON5-style comments and trailing commas.
-            .setStrictness(com.google.gson.Strictness.LENIENT)
-            .registerTypeAdapter(Identifier.class, new IdentifierSerializer())
+            .registerTypeAdapter(Identifier.class, new com.tacz.guns.resource.serialize.IdentifierSerializer())
             .registerTypeAdapter(Pair.class, new PairSerializer())
             .registerTypeAdapter(GunSmithTableIngredient.class, new GunSmithTableIngredientSerializer())
             .registerTypeAdapter(GunSmithTableResult.class, new GunSmithTableResultSerializer())
@@ -64,6 +67,9 @@ public class CommonAssetsManager implements ICommonResourceProvider {
             .registerTypeAdapter(CommonAmmoIndex.class, new CommonAmmoIndexSerializer())
             .registerTypeAdapter(CommonAttachmentIndex.class, new CommonAttachmentIndexSerializer())
             .registerTypeAdapter(CommonBlockIndex.class, new CommonBlockIndexSerializer())
+            .registerTypeAdapter(MeleeCompatData.Attributes.class, new MeleeCompatData.Attributes.Deserializer())
+            .registerTypeAdapter(MeleeCompatData.AttackSet.class, new MeleeCompatData.AttackSet.Deserializer())
+            .registerTypeAdapter(MeleeCompatData.Hitbox.class, new MeleeCompatData.Hitbox.Deserializer())
             .registerTypeAdapter(TabConfig.class, new TabConfig.Deserializer())
             .create();
 
@@ -75,8 +81,6 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     private CommonDataManager<CommonGunIndex> gunIndex;
     private CommonDataManager<CommonAttachmentIndex> attachmentIndex;
     private CommonDataManager<CommonBlockIndex> blockIndex;
-    /** 第 12 轮：枪械工作台配方，需同步到客户端供 GunSmithTableScreen 使用。 */
-    private CommonDataManager<TableRecipe> tableRecipe;
     private RecipeFilterManager recipeFilterManager;
     private LootInjectionManager lootInjectionManager;
 
@@ -96,21 +100,16 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         register.accept(scriptManager);
 
         ammoIndex = register(new CommonDataManager<>(DataType.AMMO_INDEX, CommonAmmoIndex.class, GSON, "index/ammo", "AmmoIndexLoader"));
+        register(MeleeCompatManager.INSTANCE);
+        register(ThrowableCompatManager.INSTANCE);
         gunIndex = register(new CommonDataManager<>(DataType.GUN_INDEX, CommonGunIndex.class, GSON, "index/guns", "GunIndexLoader"));
         attachmentIndex = register(new CommonDataManager<>(DataType.ATTACHMENT_INDEX, CommonAttachmentIndex.class, GSON, "index/attachments", "AttachmentIndexLoader"));
         blockIndex = register(new CommonDataManager<>(DataType.BLOCK_INDEX, CommonBlockIndex.class, GSON, "index/blocks", "BlockIndexLoader"));
-        // 第 12 轮：把工作台配方也纳入同步。目录与 vanilla 数据包配方一致（data/<ns>/recipe），
-        // 这样客户端无需 RecipeManager 也能列出配方（26.2 客户端已无完整配方表）。
-        //
-        // 必须用 TableRecipeManager 而非裸的 CommonDataManager：该目录里混着原版
-        // 与其他模组的配方（实测原版 1585 条），不按 "type" 过滤会全部灌进
-        // TableRecipe 的解析器刷屏，并被原样打进同步包。详见该类的注释。
-        tableRecipe = register(new TableRecipeManager());
 
         listeners.forEach(register);
         register.accept((sharedState, backgroundExecutor, barrier, gameExecutor) -> {
             return barrier
-                    .wait(null)
+                    .wait(Void.TYPE)
                     .thenRunAsync(AllowAttachmentTagMatcher::resetCache, gameExecutor);
         });
     }
@@ -150,20 +149,6 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     @Nullable
     public RecipeFilter getRecipeFilter(Identifier id) {
         return recipeFilterManager.getFilter(id);
-    }
-
-    /**
-     * 枪包声明过要注入的<b>目标战利品表 ID 集合</b>。
-     *
-     * <p>供 {@code LootTableInjectorModifier} 做「正查」用：26.2 无法由 LootTable 实例
-     * 反查其注册 ID（RELOADABLE 层只给 HolderLookup，没有反查接口），
-     * 因此改为拿这个候选集去逐个正查比对实例。默认枪包只有 1 个目标表。</p>
-     */
-    public Set<Identifier> getLootInjectionTargets() {
-        if (lootInjectionManager == null) {
-            return Set.of();
-        }
-        return lootInjectionManager.getInjectionTargets();
     }
 
     public List<LootTableInjection> getLootTableInjections(Identifier lootTable) {
@@ -217,18 +202,31 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         return blockIndex.getData(blockId);
     }
 
+    @Nullable
     @Override
-    public TableRecipe getTableRecipe(Identifier recipeId) {
-        return tableRecipe == null ? null : tableRecipe.getData(recipeId);
+    public MeleeCompatData getMeleeIndex(Identifier meleeId) {
+        return MeleeCompatManager.INSTANCE.get(meleeId).orElse(null);
+    }
+
+    @Nullable
+    @Override
+    public ThrowableCompatData getThrowableIndex(Identifier throwableId) {
+        return ThrowableCompatManager.INSTANCE.get(throwableId).orElse(null);
     }
 
     @Override
-    public Set<Map.Entry<Identifier, TableRecipe>> getAllTableRecipes() {
-        return tableRecipe == null ? java.util.Collections.emptySet() : tableRecipe.getAllData().entrySet();
-    }
-
     public Set<Map.Entry<Identifier, CommonBlockIndex>> getAllBlocks() {
         return blockIndex.getAllData().entrySet();
+    }
+
+    @Override
+    public Set<Map.Entry<Identifier, MeleeCompatData>> getAllMelees() {
+        return MeleeCompatManager.INSTANCE.getAllData().entrySet();
+    }
+
+    @Override
+    public Set<Map.Entry<Identifier, ThrowableCompatData>> getAllThrowables() {
+        return ThrowableCompatManager.INSTANCE.getAllData().entrySet();
     }
 
     @Override
@@ -277,10 +275,6 @@ public class CommonAssetsManager implements ICommonResourceProvider {
 
     public RecipeManager recipeManager;
 
-    public RecipeManager getRecipeManager() {
-        return recipeManager;
-    }
-
     /**
      * 这个事件理论上会在server resource已经完成重载和传输到客户端之前触发<br/>
      * 尝试根据common data初始化延迟加载的配方
@@ -288,13 +282,13 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     public static void onReload(RegistryAccess registries, boolean client) {
         if (!client) {
             if (getInstance() != null && getInstance().recipeManager != null) {
-                List<GunSmithTableRecipe> recipes = getInstance().recipeManager.getRecipes().stream()
-                        .map(net.minecraft.world.item.crafting.RecipeHolder::value)
-                        .filter(recipe -> recipe.getType() == ModRecipe.GUN_SMITH_TABLE_CRAFTING)
-                        .map(GunSmithTableRecipe.class::cast)
-                        .toList();
-                for (GunSmithTableRecipe recipe : recipes) {
-                    recipe.init();
+                for (net.minecraft.world.item.crafting.RecipeHolder<?> holder : getInstance().recipeManager.getRecipes()) {
+                    if (holder.value() instanceof GunSmithTableRecipe recipe) {
+                        // 回填真实配方 id，避免 PLACEHOLDER_ID 导致 GUI/合成全乱
+                        // 26.1.2: ResourceKey 用 identifier()，没有 location()
+                        recipe.bindId(holder.id().identifier());
+                        recipe.init();
+                    }
                 }
             }
         }
@@ -308,12 +302,36 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         if (getInstance() == null) {
             return;
         }
+        boolean memoryConnection = isMemoryConnection(player);
+        if (memoryConnection) {
+            NetworkHandler.sendToClientPlayer(new com.tacz.guns.network.message.ServerMessageClientIndexReady(), player);
+            com.tacz.guns.util.TaczPerf.log("skip full gunpack sync on memory connection");
+            return;
+        }
+        long started = com.tacz.guns.util.TaczPerf.start();
         ServerMessageSyncGunPack message = new ServerMessageSyncGunPack(getInstance().getNetworkCache());
         NetworkHandler.sendToClientPlayer(message, player);
+        com.tacz.guns.util.TaczPerf.end("sync-gunpack", started);
 
     }
 
+    private static boolean isMemoryConnection(ServerPlayer player) {
+        if (player.connection == null) {
+            return false;
+        }
+        try {
+            var field = net.minecraft.server.network.ServerCommonPacketListenerImpl.class.getDeclaredField("connection");
+            field.setAccessible(true);
+            Object connection = field.get(player.connection);
+            return connection instanceof net.minecraft.network.Connection link && link.isMemoryConnection();
+        } catch (ReflectiveOperationException error) {
+            GunMod.LOGGER.warn("Unable to detect memory connection", error);
+            return false;
+        }
+    }
+
     public static void reloadAllPack() {
+        MeleeCombatServer.clearAll();
         var server = TaCZFabric.getServer();
         if (server == null) {
             return;

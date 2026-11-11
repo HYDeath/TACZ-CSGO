@@ -1,0 +1,91 @@
+{
+  "weight": 6.0,
+  "movement_speed": {
+    "base": 0.0,
+    "aim": -0.1,
+    "reload": -0.05
+  },
+  "ammo": "tacz:556x45",
+  "ammo_amount": 25,
+  "extended_mag_ammo_amount": [
+    28,
+    32,
+    35
+  ],
+  "bolt": "open_bolt",
+  "rpm": 670,
+  "bullet": {
+    "life": 0.5,
+    "bullet_amount": 1,
+    "damage": 4.8,
+    "tracer_count_interval": 0,
+    "extra_damage": {
+      "armor_ignore": 0.7,
+      "head_shot_multiplier": 4.5,
+      "damage_adjust": [
+        {"distance": 10, "damage": 4.8},
+        {"distance": 20, "damage": 4.5},
+        {"distance": 45, "damage": 4.2},
+        {"distance": "infinite", "damage": 4}
+      ]
+    },
+    "speed": 400,
+    "gravity": 0.0245,
+    "knockback": 0,
+    "friction": 0.01,
+    "ignite": false,
+    "pierce": 1
+  },
+  "reload": {
+    "type": "magazine",
+    "feed": {
+      "empty": 2.9,
+      "tactical": 2
+    },
+    "cooldown": {
+      "empty": 2.9583,
+      "tactical": 2.4583
+    }
+  },
+  "draw_time": 0.6667,
+  "put_away_time": 0,
+  "aim_time": 0.15,
+  "sprint_time": 0,
+  "fire_mode": [
+    "auto",
+    "semi"
+  ],
+  "recoil": {
+    "pitch": [
+       {"time": 0, "value": [0.8,0.8]},
+       {"time": 0.05, "value": [0.7, 0.7]},
+       {"time": 0.28, "value": [0.6, 0.6]}
+     ],
+     "yaw": [
+       {"time": 0, "value": [0, 0]},
+       {"time": 0.05, "value": [-0.8, 0.3]}
+     ]
+
+    },
+  "inaccuracy": {
+    "stand": 0.4,
+    "move": 8,
+    "sneak": 0.35,
+    "lie": 0.3,
+    "aim": 0.15
+  },
+  "move_speed": {
+    "base": 0.85,
+    // 瞄准情况
+    "aim": 0.68
+  },
+  // 开放的配件槽。未指定的槽位默认关闭。全部配件槽类型有:
+  // scope, stock, muzzle, grip, laser, extended_mag
+  "allow_attachment_types": [
+    "scope",
+    "muzzle",
+    "grip",
+    "laser",
+    "extended_mag"
+  ]
+}

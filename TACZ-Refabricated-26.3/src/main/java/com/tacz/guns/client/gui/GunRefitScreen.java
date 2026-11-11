@@ -22,12 +22,14 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.NotNull;
 
 @Environment(EnvType.CLIENT)
 public class GunRefitScreen extends Screen {
@@ -110,53 +112,28 @@ public class GunRefitScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float pPartialTick) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float pPartialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, pPartialTick);
 
         if (!HIDE_GUN_PROPERTY_DIAGRAMS) {
             GunPropertyDiagrams.draw(graphics, font, 11, 11);
         }
 
-        // 26.2 tooltip API: widgets push tooltip contents through their existing consumer hooks.
-        ((ScreenAccessor) this).tacz$getRenderables().stream().filter(w -> w instanceof IComponentTooltip).forEach(w -> {
-            IComponentTooltip tooltipWidget = (IComponentTooltip) w;
-            tooltipWidget.renderTooltip(lines -> graphics.setTooltipForNextFrame(font, lines, java.util.Optional.empty(), mouseX, mouseY));
-        });
-        ((ScreenAccessor) this).tacz$getRenderables().stream().filter(w -> w instanceof IStackTooltip).forEach(w -> {
-            IStackTooltip tooltipWidget = (IStackTooltip) w;
-            tooltipWidget.renderTooltip(stack -> {
-                if (!stack.isEmpty()) {
-                    graphics.setTooltipForNextFrame(font, Screen.getTooltipFromItem(Minecraft.getInstance(), stack), stack.getTooltipImage(), mouseX, mouseY);
-                }
-            });
-        });
-    }
+        if (RefitTransform.getCurrentTransformType() != AttachmentType.NONE && !hasInventoryAttachmentOptions()) {
+            graphics.text(font, Component.translatable("gui.tacz.gun_refit.attachment.empty"), 20, 55, 0xFFAAAAAA, false);
+        }
 
-    /**
-     * 改装界面<b>不要</b>全屏模糊 —— 与上游 1.21.1 行为一致。
-     *
-     * <p>上游 {@code GunRefitScreen} 里有一个空实现的
-     * <pre>
-     * &#64;Override protected void renderBlurredBackground(float partialTick) { }
-     * </pre>
-     * 移植时漏掉了，于是走 vanilla 默认实现，改装界面糊上一层背景模糊。
-     *
-     * <p>26.2 的对应方法改名为 {@code extractBlurredBackground(GuiGraphicsExtractor)}，
-     * 调用链（字节码确认）：
-     * <pre>
-     * Screen#extractBackground
-     *   -> Screen#extractBlurredBackground
-     *        -> if (options.getMenuBackgroundBlurriness() != 0)
-     *               graphics.blurBeforeThisStratum();
-     * </pre>
-     * 覆写为空即可精确复刻上游「不模糊」的效果。
-     *
-     * <p>这里必须留空而不是不覆写：玩家一边看着枪模型一边装配件，
-     * 背景模糊会把枪身也一起糊掉（模糊是整个 stratum 之前的全屏后处理），
-     * 严重影响观察配件外观 —— 这正是上游特意关掉它的原因。
-     */
-    @Override
-    protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+        // 仅当鼠标真正悬停在控件上时才渲染 tooltip。控件内部用 isHoveredOrFocused() 判断，
+        // 点击配件槽后该槽获得焦点、isHoveredOrFocused() 会持续为真，导致文字一直跟随鼠标
+        // 直到点击别的按钮才消失（问题1）。此处用实时鼠标坐标的 isMouseOver 作为额外闸门。
+        ((ScreenAccessor) this).tacz$getRenderables().stream()
+                .filter(w -> w instanceof IComponentTooltip && w instanceof AbstractWidget aw && aw.isMouseOver(mouseX, mouseY))
+                .forEach(w -> ((IComponentTooltip) w)
+                        .renderTooltip(component -> graphics.setComponentTooltipForNextFrame(font, component, mouseX, mouseY)));
+        ((ScreenAccessor) this).tacz$getRenderables().stream()
+                .filter(w -> w instanceof IStackTooltip && w instanceof AbstractWidget aw && aw.isMouseOver(mouseX, mouseY))
+                .forEach(w -> ((IStackTooltip) w)
+                        .renderTooltip(stack -> graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)));
     }
 
     @Override
@@ -164,8 +141,29 @@ public class GunRefitScreen extends Screen {
         return false;
     }
 
+    private boolean hasInventoryAttachmentOptions() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return true;
+        }
+        IGun iGun = IGun.getIGunOrNull(player.getMainHandItem());
+        if (iGun == null) {
+            return true;
+        }
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack inventoryItem = inventory.getItem(i);
+            IAttachment attachment = IAttachment.getIAttachmentOrNull(inventoryItem);
+            if (attachment != null && attachment.getType(inventoryItem) == RefitTransform.getCurrentTransformType()
+                    && iGun.allowAttachment(player.getMainHandItem(), inventoryItem)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void addInventoryAttachmentButtons() {
-        LocalPlayer player = this.minecraft.player;
+        LocalPlayer player = Minecraft.getInstance().player;
         if (RefitTransform.getCurrentTransformType() == AttachmentType.NONE || player == null) {
             return;
         }
@@ -222,7 +220,7 @@ public class GunRefitScreen extends Screen {
     }
 
     private void addAttachmentTypeButtons() {
-        LocalPlayer player = this.minecraft.player;
+        LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
             return;
         }
@@ -311,7 +309,7 @@ public class GunRefitScreen extends Screen {
     @Override
     public void onClose() {
         // 关闭界面时，一次性上传所有的染色数据
-        LocalPlayer player = this.minecraft.player;
+        LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             ItemStack gun = player.getMainHandItem();
             if (player.getMainHandItem().getItem() instanceof IGun) {

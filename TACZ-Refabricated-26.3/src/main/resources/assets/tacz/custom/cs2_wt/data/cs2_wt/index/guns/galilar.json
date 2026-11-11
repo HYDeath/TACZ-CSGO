@@ -1,0 +1,7 @@
+{
+  "name": "cs2_wt.gun.galilar.name",
+  "display": "cs2_wt:galilar_display",
+  "data": "cs2_wt:galilar_data",
+  "tooltip": "cs2_wt.gun.galilar.desc",
+  "type": "rifle"
+}

@@ -31,7 +31,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.commands.arguments.ParticleArgument;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import org.apache.commons.lang3.StringUtils;
@@ -94,8 +93,9 @@ public class GunDisplayInstance {
     private float ironZoom;
     private float zoomModelFov;
     private boolean showCrosshair = false;
+    private @Nullable Boolean allowAim;
     private @Nullable AmmoParticle particle;
-    private float @Nullable [] tracerColor = null;
+    @Nullable private float[] tracerColor = null;
     private EnumMap<FireMode, ControllableData> controllableData = new EnumMap<>(FireMode.class);
     private AmmoCountStyle ammoCountStyle = AmmoCountStyle.NORMAL;
     private DamageStyle damageStyle = DamageStyle.PER_PROJECTILE;
@@ -176,11 +176,18 @@ public class GunDisplayInstance {
         }
         CompletableFuture<Void> task = modelWarmUpTask;
         if (task == null) {
+            if (ResourceConfig.ENABLE_LAZY_CLIENT_ASSET_LOAD.get()) {
+                warmUpModel();
+                return;
+            }
             try {
                 loadModelIfNecessary();
             } catch (Throwable throwable) {
                 handleModelLoadFailure(throwable);
             }
+            return;
+        }
+        if (!task.isDone()) {
             return;
         }
         try {
@@ -196,11 +203,18 @@ public class GunDisplayInstance {
         }
         CompletableFuture<Void> task = lodWarmUpTask;
         if (task == null) {
+            if (ResourceConfig.ENABLE_LAZY_CLIENT_ASSET_LOAD.get()) {
+                warmUpLod();
+                return;
+            }
             try {
                 loadLodIfNecessary();
             } catch (Throwable throwable) {
                 handleLodLoadFailure(throwable);
             }
+            return;
+        }
+        if (!task.isDone()) {
             return;
         }
         try {
@@ -216,16 +230,25 @@ public class GunDisplayInstance {
         }
         ensureModelLoaded();
         if (!modelLoaded) {
-            animationLoadFailed = true;
+            if (modelLoadFailed) {
+                animationLoadFailed = true;
+            }
             return;
         }
         CompletableFuture<Void> task = animationWarmUpTask;
         if (task == null) {
+            if (ResourceConfig.ENABLE_LAZY_CLIENT_ASSET_LOAD.get()) {
+                warmUpRuntime();
+                return;
+            }
             try {
                 loadAnimationAfterModelReady();
             } catch (Throwable throwable) {
                 handleAnimationLoadFailure(throwable);
             }
+            return;
+        }
+        if (!task.isDone()) {
             return;
         }
         try {
@@ -371,6 +394,7 @@ public class GunDisplayInstance {
             is3rdFixedHand = display.is3rdFixedHand();
         }
         showCrosshair = display.isShowCrosshair();
+        allowAim = display.getAllowAim();
         controllableData = display.getControllableData();
         ammoCountStyle = display.getAmmoCountStyle();
         damageStyle = display.getDamageStyle();
@@ -407,37 +431,18 @@ public class GunDisplayInstance {
     private void checkTextureAndModel(GunDisplay display) {
         //获取模型类型
         String modelType = display.getModelType();
+        GunMod.LOGGER.debug("[TACZ-DIAG][gun-display-resolve] displayId={} modelType={} modelResource={} textureResource={}",
+                displayId, modelType, display.getModelLocation(), display.getModelTexture());
         BiFunction<BedrockModelPOJO, BedrockVersion, ? extends BedrockGunModel> constructor = GunModelTypeManager.getModelInstanceConstructor(modelType);
         // 检查模型
         Identifier modelLocation = display.getModelLocation();
         Preconditions.checkArgument(modelLocation != null, "display object missing model field");
         BedrockModelPOJO modelPOJO = ClientAssetsManager.INSTANCE.getBedrockModelPOJO(modelLocation);
-
-        // FALLBACK: 如果高模不存在，尝试加载 LOD 模型作为替代
-        if (modelPOJO == null) {
-            GunLod gunLod = display.getGunLod();
-            if (gunLod != null && gunLod.getModelLocation() != null) {
-                BedrockModelPOJO lodPOJO = ClientAssetsManager.INSTANCE.getBedrockModelPOJO(gunLod.getModelLocation());
-                if (lodPOJO != null) {
-                    GunMod.LOGGER.warn("High-poly model not found for {}, falling back to LOD model", modelLocation);
-                    modelPOJO = lodPOJO;
-                    // 使用 LOD 模型的材质
-                    if (gunLod.getModelTexture() != null) {
-                        modelTexture = gunLod.getModelTexture();
-                    }
-                }
-            }
-            if (modelPOJO == null) {
-                throw new IllegalArgumentException("there is no corresponding model file: " + modelLocation);
-            }
-        }
-
+        Preconditions.checkArgument(modelPOJO != null, "there is no corresponding model file");
         // 检查默认材质是否存在
-        if (modelTexture == null) {
-            Identifier textureLocation = display.getModelTexture();
-            Preconditions.checkArgument(textureLocation != null, "missing default texture");
-            modelTexture = textureLocation;
-        }
+        Identifier textureLocation = display.getModelTexture();
+        Preconditions.checkArgument(textureLocation != null, "missing default texture");
+        modelTexture = textureLocation;
         // 先判断是不是 1.10.0 版本基岩版模型文件
         if (BedrockVersion.isLegacyVersion(modelPOJO) && modelPOJO.getGeometryModelLegacy() != null) {
             gunModel = constructor.apply(modelPOJO, BedrockVersion.LEGACY);
@@ -446,7 +451,7 @@ public class GunDisplayInstance {
         if (BedrockVersion.isNewVersion(modelPOJO) && modelPOJO.getGeometryModelNew() != null) {
             gunModel = constructor.apply(modelPOJO, BedrockVersion.NEW);
         }
-        Preconditions.checkArgument(gunModel != null, "there is no model data in the model file: " + modelLocation);
+        Preconditions.checkArgument(gunModel != null, "there is no model data in the model file");
     }
 
     private void checkLod(GunDisplay display) {
@@ -491,21 +496,18 @@ public class GunDisplayInstance {
                 // 用 gltf 动画资源创建动画控制器
                 controller = Animations.createControllerFromGltf(gltfAnimations, gunModel);
             } else {
-                // FALLBACK: 动画文件缺失时创建空控制器，而不是崩溃
-                GunMod.LOGGER.warn("Animation not found for {}: {}, using empty controller", displayId, location);
-                controller = new AnimationController(Lists.newArrayList(), gunModel);
+                throw new IllegalArgumentException("animation not found: " + location);
             }
             // 将默认动画填入动画控制器
             Identifier defaultAnimation = display.getDefaultAnimation();
             if (defaultAnimation != null) {
                 BedrockAnimationFile animationFile = ClientAssetsManager.INSTANCE.getBedrockAnimations(defaultAnimation);
-                if (animationFile != null) {
-                    List<ObjectAnimation> animations = Animations.createAnimationFromBedrock(animationFile);
-                    for (ObjectAnimation animation : animations) {
-                        controller.providePrototypeIfAbsent(animation.name, () -> new ObjectAnimation(animation));
-                    }
-                } else {
-                    GunMod.LOGGER.warn("Default animation not found for {}: {}", displayId, defaultAnimation);
+                if (animationFile == null) {
+                    throw new IllegalArgumentException("animation not found: " + defaultAnimation);
+                }
+                List<ObjectAnimation> animations = Animations.createAnimationFromBedrock(animationFile);
+                for (ObjectAnimation animation : animations) {
+                    controller.providePrototypeIfAbsent(animation.name, () -> new ObjectAnimation(animation));
                 }
             } else {
                 DefaultAnimationType defaultAnimationType = display.getDefaultAnimationType();
@@ -538,8 +540,7 @@ public class GunDisplayInstance {
                     .setLuaScripts(script)
                     .build();
         } else {
-            // FALLBACK: 状态机脚本缺失时记录警告，而不是崩溃
-            GunMod.LOGGER.warn("State machine script not found for {}: {}", displayId, stateMachineLocation);
+            throw new IllegalArgumentException("statemachine not found: " + stateMachineLocation);
         }
         // 加载状态机参数
         Map<String, Object> params = display.getStateMachineParam();
@@ -629,7 +630,7 @@ public class GunDisplayInstance {
             try {
                 String name = particle.getName();
                 if (StringUtils.isNoneBlank()) {
-                    particle.setParticleOptions(ParticleArgument.readParticle(new StringReader(name), RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY)));
+                    particle.setParticleOptions(ParticleArgument.readParticle(new StringReader(name), net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY)));
                     Preconditions.checkArgument(particle.getCount() > 0, "particle count must be greater than 0");
                     Preconditions.checkArgument(particle.getLifeTime() > 0, "particle life time must be greater than 0");
                     this.particle = particle;
@@ -669,6 +670,18 @@ public class GunDisplayInstance {
     public @Nullable BedrockGunModel getGunModel() {
         ensureModelLoaded();
         return gunModel;
+    }
+
+    public Identifier getDisplayId() {
+        return displayId;
+    }
+
+    public @Nullable Identifier getModelResource() {
+        return display.getModelLocation();
+    }
+
+    public String getModelType() {
+        return display.getModelType();
     }
 
     @Nullable
@@ -727,7 +740,7 @@ public class GunDisplayInstance {
         return shellEjection;
     }
 
-    public float @Nullable [] getTracerColor() {
+    @Nullable public float[] getTracerColor() {
         return tracerColor;
     }
 
@@ -760,6 +773,10 @@ public class GunDisplayInstance {
 
     public boolean isShowCrosshair() {
         return showCrosshair;
+    }
+
+    public boolean canAim() {
+        return allowAim == null || allowAim;
     }
 
     public @Nullable Identifier getPlayerAnimator3rd() {

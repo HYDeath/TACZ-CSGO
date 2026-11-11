@@ -1,14 +1,9 @@
 package com.tacz.guns.compat.carryon;
 
-import com.tacz.guns.GunMod;
-import net.minecraft.core.registries.BuiltInRegistries;
-import tschipp.carryon.common.config.ListHandler;
-
+/**
+ * Carry On 在 MC 26.1.2 无对应版本，骨架空实现。
+ */
 public class BlackList {
-    private static final String CARRY_ON_ID = "carryon";
-
     public static void addBlackList() {
-        BuiltInRegistries.BLOCK.keySet().stream().filter(id -> id.getNamespace().equals(GunMod.MOD_ID))
-                .forEach(id -> ListHandler.addForbiddenTiles(id.toString()));
     }
 }

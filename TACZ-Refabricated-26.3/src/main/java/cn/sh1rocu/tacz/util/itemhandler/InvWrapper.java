@@ -1,8 +1,8 @@
 package cn.sh1rocu.tacz.util.itemhandler;
 
+import cn.sh1rocu.tacz.util.ItemNbt;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -160,7 +160,7 @@ public class InvWrapper implements IItemHandlerModifiable {
         ListTag nbtTagList = new ListTag();
         for (int i = 0; i < getSlots(); i++) {
             if (!getStackInSlot(i).isEmpty()) {
-                CompoundTag itemTag = (CompoundTag) ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, getStackInSlot(i)).getOrThrow();
+                CompoundTag itemTag = ItemNbt.save(getStackInSlot(i));
                 itemTag.putInt("Slot", i);
                 nbtTagList.add(itemTag);
             }
@@ -179,7 +179,7 @@ public class InvWrapper implements IItemHandlerModifiable {
             int slot = itemTags.getIntOr("Slot", 0);
 
             if (slot >= 0 && slot < size) {
-                setStackInSlot(slot, ItemStack.CODEC.parse(NbtOps.INSTANCE, itemTags).result().orElse(ItemStack.EMPTY));
+                setStackInSlot(slot, ItemNbt.load(itemTags));
             }
         }
     }

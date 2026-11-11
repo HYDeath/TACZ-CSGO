@@ -1,0 +1,11 @@
+{
+  "slot": "vvipx:attachment/slot/scope_xs",
+  "model": "vvipx:attachment/scope_xs_geo",
+  "texture": "vvipx:attachment/uv/scope_xs",
+  "zoom": [
+    2.7,
+    8.2
+  ],
+  "scope": true,
+  "fov": 20.0
+}

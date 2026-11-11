@@ -1,8 +1,11 @@
 package com.tacz.guns.init;
 
+import cn.sh1rocu.tacz.util.forge.PartialNBTIngredient;
+import cn.sh1rocu.tacz.util.forge.StrictNBTIngredient;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
 import com.tacz.guns.crafting.GunSmithTableSerializer;
+import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredientSerializer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -12,10 +15,11 @@ import net.minecraft.world.item.crafting.RecipeType;
 
 public class ModRecipe {
     public static void init() {
-
+        CustomIngredientSerializer.register(StrictNBTIngredient.Serializer.INSTANCE);
+        CustomIngredientSerializer.register(PartialNBTIngredient.Serializer.INSTANCE);
     }
 
-    public static RecipeSerializer<GunSmithTableRecipe> GUN_SMITH_TABLE_RECIPE_SERIALIZER = registerSerializer("gun_smith_table_crafting", GunSmithTableSerializer.create());
+    public static RecipeSerializer<?> GUN_SMITH_TABLE_RECIPE_SERIALIZER = registerSerializer("gun_smith_table_crafting", GunSmithTableSerializer.INSTANCE);
     public static RecipeType<GunSmithTableRecipe> GUN_SMITH_TABLE_CRAFTING = registerRecipe("gun_smith_table_crafting", new RecipeType<>() {
         @Override
         public String toString() {

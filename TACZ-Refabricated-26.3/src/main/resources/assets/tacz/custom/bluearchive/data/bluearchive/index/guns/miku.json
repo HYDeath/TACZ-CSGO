@@ -1,0 +1,9 @@
+{
+  "name": "bluearchive.gun.miku.name",
+  "tooltip": "bluearchive.gun.miku.tooltip",
+  "display": "bluearchive:miku_display",
+  "data": "bluearchive:miku_data",
+  "type": "rpg",
+  "item_type": "modern_kinetic",
+  "sort": 991
+}

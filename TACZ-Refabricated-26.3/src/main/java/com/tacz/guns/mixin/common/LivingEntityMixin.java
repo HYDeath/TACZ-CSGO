@@ -220,6 +220,12 @@ public abstract class LivingEntityMixin extends Entity implements IGunOperator, 
     private void onTickServerSide(CallbackInfo ci) {
         // 仅在服务端调用
         if (!level().isClientSide()) {
+            boolean active = tacz$shouldTickGunLogic();
+            if (!active && !this.tacz$gunLogicWasActive) {
+                return;
+            }
+            // 手里的枪刚放下时多跑一轮，让瞄准/速度修正/冷却同步回到初始状态。
+            this.tacz$gunLogicWasActive = active;
             // 完成各种 tick 任务
             ReloadState reloadState = this.tacz$reload.tickReloadState();
             this.tacz$aim.tickAimingProgress();
@@ -240,6 +246,24 @@ public abstract class LivingEntityMixin extends Entity implements IGunOperator, 
             ModSyncedEntityData.IS_AIMING_KEY.setValue(tacz$shooter, this.tacz$data.isAiming);
             ModSyncedEntityData.SPRINT_TIME_KEY.setValue(tacz$shooter, this.tacz$data.sprintTimeS);
         }
+    }
+
+    @Unique
+    private boolean tacz$gunLogicWasActive;
+
+    @Unique
+    private boolean tacz$shouldTickGunLogic() {
+        if (tacz$shooter instanceof net.minecraft.world.entity.player.Player) {
+            return true;
+        }
+        ItemStack hand = tacz$shooter.getMainHandItem();
+        if (hand.isEmpty()) {
+            return false;
+        }
+        if (hand.getItem() instanceof com.tacz.guns.api.item.IGun) {
+            return true;
+        }
+        return cn.sh1rocu.tacz.util.ItemNbt.isVanillaProxy(hand);
     }
 
     @Override

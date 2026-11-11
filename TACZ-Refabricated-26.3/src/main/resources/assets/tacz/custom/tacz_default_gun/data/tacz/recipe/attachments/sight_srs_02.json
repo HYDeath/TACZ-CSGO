@@ -1,15 +1,21 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/iron",
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
       "count": 6
     },
     {
-      "item": "#c:dusts/redstone",
+      "item": {
+        "tag": "tacz:dusts/redstone"
+      },
       "count": 2
     },
     {
-      "item": "#c:glass_blocks",
+      "item": {
+        "tag": "tacz:glass"
+      },
       "count": 2
     }
   ],

@@ -1,0 +1,35 @@
+{
+  "model": "cs2_wt:melee/css_geo",
+  "animation": "cs2_wt:melee/css",
+  "state_machine": "cs2_wt:default_melee_state_machine",
+  "texture": "cs2_wt:melee/css_uv",
+  "slot_texture": "cs2_wt:melee/slot/css",
+  "state_machine": "cs2_wt:css_melee_state_machine",
+  "transforms": {
+    "thirdperson_righthand": {
+			"rotation": [90.25, 0, 0],
+			"translation": [0, -0.25, 0.5],
+			"scale": [1, 0.68359, 0.51172]
+    },
+    "thirdperson_lefthand": {
+			"rotation": [78.25, 0, 0],
+			"translation": [0, -0.25, 0.5],
+			"scale": [1, 0.68359, 0.51172]
+    },
+    "ground": {
+      "rotation": [45, 0, 0],
+      "translation": [0, 6, 0]
+    },
+    "gui": {
+      "rotation": [0, 0, -45],
+      "translation": [4.5, 4, 0]
+    },
+    "head": {
+      "translation": [0, 4.75, 0]
+    },
+    "fixed": {
+      "translation": [0, 11, 0],
+      "scale": [2, 2, 2]
+    }
+  }
+}

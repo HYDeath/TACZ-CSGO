@@ -1,6 +1,5 @@
 package com.tacz.guns.client.particle;
 
-import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.init.ModBlocks;
 import com.tacz.guns.particles.BulletHoleOption;
@@ -10,24 +9,24 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.RandomSource;
+import net.minecraft.util.Mth;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * Author: Forked from MrCrayfish, continued by Timeless devs
- * 26.2: TextureSheetParticle → SingleQuadParticle, render → extract
  */
 public class BulletHoleParticle extends SingleQuadParticle {
     private final Direction direction;
@@ -37,7 +36,9 @@ public class BulletHoleParticle extends SingleQuadParticle {
     private float textureDensity;
 
     public BulletHoleParticle(ClientLevel world, double x, double y, double z, Direction direction, BlockPos pos, String ammoId, String gunId, String gunDisplayId) {
-        super(world, x, y, z, getSpriteForPos(pos));
+        // 26.1.2: TextureSheetParticle 移除, SingleQuadParticle 构造需直接传入 sprite
+        super(world, x, y, z, getSpriteFor(pos));
+        this.setSprite(getSpriteFor(pos));
         this.direction = direction;
         this.pos = pos;
         this.lifetime = this.getLifetimeFromConfig(world);
@@ -49,33 +50,7 @@ public class BulletHoleParticle extends SingleQuadParticle {
         if (state.is(ModBlocks.TARGET) || shouldRemove()) {
             this.remove();
         }
-        TimelessAPI.getGunDisplay(Identifier.parse(gunDisplayId), Identifier.parse(gunId)).ifPresent(gunIndex -> {
-            float[] gunTracerColor = gunIndex.getTracerColor();
-            if (gunTracerColor != null) {
-                this.rCol = gunTracerColor[0];
-                this.gCol = gunTracerColor[1];
-                this.bCol = gunTracerColor[2];
-            } else {
-                TimelessAPI.getClientAmmoIndex(Identifier.parse(ammoId)).ifPresent(ammoIndex -> {
-                    float[] ammoTracerColor = ammoIndex.getTracerColor();
-                    this.rCol = ammoTracerColor[0];
-                    this.gCol = ammoTracerColor[1];
-                    this.bCol = ammoTracerColor[2];
-                });
-            }
-        });
         this.alpha = 0.9F;
-    }
-
-    private static TextureAtlasSprite getSpriteForPos(BlockPos pos) {
-        Minecraft minecraft = Minecraft.getInstance();
-        Level world = minecraft.level;
-        if (world != null) {
-            BlockState state = world.getBlockState(pos);
-            return minecraft.getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite();
-        }
-        // Fallback: should not normally happen
-        return minecraft.getModelManager().getBlockStateModelSet().missingModel().particleMaterial().sprite();
     }
 
     private int getLifetimeFromConfig(ClientLevel world) {
@@ -93,6 +68,16 @@ public class BulletHoleParticle extends SingleQuadParticle {
         this.vOffset = this.random.nextInt(16);
         // 材质应该都是方形
         this.textureDensity = (sprite.getU1() - sprite.getU0()) / 16.0F;
+    }
+
+    private static TextureAtlasSprite getSpriteFor(BlockPos pos) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Level world = minecraft.level;
+        if (world != null) {
+            BlockState state = world.getBlockState(pos);
+            return minecraft.getModelManager().getBlockStateModelSet().getParticleMaterial(state).sprite();
+        }
+        return Minecraft.getInstance().getAtlasManager().get(new net.minecraft.client.resources.model.sprite.SpriteId(TextureAtlas.LOCATION_BLOCKS, MissingTextureAtlasSprite.getLocation()));
     }
 
     @Override
@@ -123,71 +108,36 @@ public class BulletHoleParticle extends SingleQuadParticle {
         }
     }
 
-    /**
-     * <b>第 8 轮修复：击碎方块时天上出现会变大的怪异方片。</b>
-     *
-     * <p>原代码写的是：</p>
-     * <pre>
-     * this.extractRotatedQuad(state, quaternion, red, green, blue, alphaFade);
-     * </pre>
-     *
-     * <p>看起来像是"传旋转 + 颜色"，但 26.2 的 {@code SingleQuadParticle} 里<b>没有</b>
-     * 接收颜色的重载（反编译确认，只有三个）：</p>
-     * <pre>
-     * extractRotatedQuad(QuadParticleRenderState, Camera, Quaternionf, float partialTick)
-     * extractRotatedQuad(QuadParticleRenderState, Quaternionf, float x, float y, float z, float partialTick)
-     * </pre>
-     *
-     * <p>于是这次调用被静默绑定到了第二个重载 —— <b>把 r/g/b 当成了 x/y/z 坐标</b>，
-     * 把 alpha 当成了 partialTick。颜色是 0~1 的浮点，所以四边形被画在
-     * "相对摄像机 (r, g, b)"这个<b>固定偏移</b>处（+x 偏东、+z 偏南、+y 在上方），
-     * 与实际弹孔位置完全无关 —— 这就是你看到的"固定出现在西-西南方向屏幕上方"。</p>
-     *
-     * <p>而颜色取自枪械/弹药的 <b>tracerColor</b>，所以<b>不同枪械出现在不同位置</b>；
-     * 随着 {@code colorPercent} 衰减到 0，坐标也趋近摄像机原点，
-     * 视觉上就是"逐渐变大后消失"，生命周期约 60 tick ≈ 3 秒 —— 与反馈逐条吻合。</p>
-     *
-     * <p>正确做法：用带 Camera 的重载，让父类自己算出相机相对坐标；
-     * 颜色则通过 {@code rCol/gCol/bCol/alpha} 字段传递（父类 {@code extractRotatedQuad}
-     * 内部用 {@code ARGB.colorFromFloat(this.alpha, this.rCol, this.gCol, this.bCol)} 取值）。</p>
-     */
     @Override
-    public void extract(QuadParticleRenderState state, Camera camera, float partialTicks) {
-        // 0 - 30 tick 内，从 15 亮度到 0 亮度
-        int light = Math.max(15 - this.age / 2, 0);
+    public void extract(QuadParticleRenderState state, Camera renderInfo, float partialTicks) {
+        // 26.1.2: 粒子渲染改为提交制。弹孔仍按方块面朝向绘制，亮度/颜色/透明度随寿命衰减
+        int light = 15;
+        float colorPercent = 1.0f;
+        double configuredThreshold = RenderConfig.BULLET_HOLE_PARTICLE_FADE_THRESHOLD.get() * this.lifetime;
+        double fadeStart = Mth.clamp(configuredThreshold, 0.0, Math.max(this.lifetime - 1.0, 0.0));
+        double fadeDuration = Math.max(1.0, this.lifetime - fadeStart);
+        float fade = Mth.clamp(1.0f - (float) (Math.max(this.age - fadeStart, 0.0) / fadeDuration), 0.0f, 1.0f);
 
-        // 颜色，逐渐渐变到 0 0 0，也就是黑色
-        float colorPercent = light / 15.0f;
-
-        // 透明度，逐渐变成 0，也就是透明
-        double threshold = RenderConfig.BULLET_HOLE_PARTICLE_FADE_THRESHOLD.get() * this.lifetime;
-        float fade = 1.0f - (float) (Math.max(this.age - threshold, 0) / (this.lifetime - threshold));
-
-        // 备份基色，渲染时临时写入父类字段（父类从这些字段取色），渲染完再还原，
-        // 避免把衰减后的颜色累积回基色。
-        float baseR = this.rCol;
-        float baseG = this.gCol;
-        float baseB = this.bCol;
-        float baseA = this.alpha;
-        this.rCol = baseR * colorPercent;
-        this.gCol = baseG * colorPercent;
-        this.bCol = baseB * colorPercent;
-        this.alpha = baseA * fade;
-        try {
-            // 使用方向四元数旋转四边形；位置交给带 Camera 的重载计算。
-            Quaternionf quaternion = this.direction.getRotation();
-            this.extractRotatedQuad(state, camera, quaternion, partialTicks);
-        } finally {
-            this.rCol = baseR;
-            this.gCol = baseG;
-            this.bCol = baseB;
-            this.alpha = baseA;
-        }
-    }
-
-    @Override
-    public ParticleRenderType getGroup() {
-        return ParticleRenderType.SINGLE_QUADS;
+        Vec3 view = renderInfo.position();
+        double epsilon = 0.003;
+        double offsetX = this.direction.getStepX() * epsilon;
+        double offsetY = this.direction.getStepY() * epsilon;
+        double offsetZ = this.direction.getStepZ() * epsilon;
+        float particleX = (float) (Mth.lerp(partialTicks, this.xo, this.x) + offsetX - view.x());
+        float particleY = (float) (Mth.lerp(partialTicks, this.yo, this.y) + offsetY - view.y());
+        float particleZ = (float) (Mth.lerp(partialTicks, this.zo, this.z) + offsetZ - view.z());
+        Quaternionf quaternion = new Quaternionf().rotationTo(
+                new Vector3f(0.0f, 0.0f, 1.0f),
+                new Vector3f(direction.getStepX(), direction.getStepY(), direction.getStepZ())
+        );
+        // 方块面法向朝上原型旋转到面朝向, 再略微偏移防 z-fight
+        state.add(getLayer(),
+                particleX, particleY, particleZ,
+                quaternion.x, quaternion.y, quaternion.z, quaternion.w,
+                this.getQuadSize(partialTicks),
+                this.getU0(), this.getU1(), this.getV0(), this.getV1(),
+                net.minecraft.util.ARGB.colorFromFloat(this.alpha * fade, this.rCol * colorPercent, this.gCol * colorPercent, this.bCol * colorPercent),
+                LightCoordsUtil.pack(light, light));
     }
 
     @Override
@@ -196,22 +146,7 @@ public class BulletHoleParticle extends SingleQuadParticle {
     }
 
     private boolean shouldRemove() {
-        final BlockState blockState = this.level.getBlockState(this.pos);
-        if (blockState.isAir()) {
-            return true;
-        } else {
-            // 阻止弹孔在与方块不构成有效附着时继续渲染
-            VoxelShape shape = blockState.getCollisionShape(this.level, this.pos);
-            if (shape.isEmpty()) {
-                return true;
-            }
-            AABB baseBlockBoundingBox = shape.bounds();
-            AABB blockBoundingBox = baseBlockBoundingBox.move(this.pos);
-            boolean intersects = blockBoundingBox.intersects(
-                    this.x - 0.1, this.y - 0.1, this.z - 0.1,
-                    this.x + 0.1, this.y + 0.1, this.z + 0.1);
-            return !intersects;
-        }
+        return this.level.getBlockState(this.pos).isAir();
     }
 
     @Environment(EnvType.CLIENT)
@@ -220,8 +155,9 @@ public class BulletHoleParticle extends SingleQuadParticle {
         }
 
         @Override
-        public BulletHoleParticle createParticle(@NotNull BulletHoleOption option, @NotNull ClientLevel world, double x, double y, double z, double pXSpeed, double pYSpeed, double pZSpeed, RandomSource random) {
-            return new BulletHoleParticle(world, x, y, z, option.getDirection(), option.getPos(), option.getAmmoId(), option.getGunId(), option.getGunDisplayId());
+        public BulletHoleParticle createParticle(@NotNull BulletHoleOption option, @NotNull ClientLevel world, double x, double y, double z, double pXSpeed, double pYSpeed, double pZSpeed, @NotNull net.minecraft.util.RandomSource randomSource) {
+            BulletHoleParticle particle = new BulletHoleParticle(world, x, y, z, option.getDirection(), option.getPos(), option.getAmmoId(), option.getGunId(), option.getGunDisplayId());
+            return particle;
         }
     }
 }

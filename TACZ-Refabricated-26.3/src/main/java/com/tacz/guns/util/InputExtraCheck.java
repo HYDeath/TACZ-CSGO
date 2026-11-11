@@ -12,8 +12,8 @@ public final class InputExtraCheck {
         if (mc.gui.overlay() != null) {
             return false;
         }
-        // 不能打开任何 GUI - 26.2 GUI重组: screen -> gui.screen()
-        if (mc.gui.screen() != null) {
+        // 不能打开任何 GUI
+        if (com.tacz.guns.client.compat.TaczClientAccess.screen(mc) != null) {
             return false;
         }
         // 当前窗口捕获鼠标操作

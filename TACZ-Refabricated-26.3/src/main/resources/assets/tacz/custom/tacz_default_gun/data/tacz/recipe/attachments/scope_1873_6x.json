@@ -1,15 +1,21 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/copper",
-      "count": 16
+      "item": {
+        "tag": "tacz:ingots/copper"
+      },
+      "count":16
     },
     {
-      "item": "#c:ingots/iron",
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
       "count": 4
     },
     {
-      "item": "#c:glass_blocks",
+      "item": {
+        "tag": "tacz:glass"
+      },
       "count": 4
     }
   ],

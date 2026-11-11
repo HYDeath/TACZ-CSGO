@@ -1,0 +1,9 @@
+{
+  "name": "bluearchive.gun.midori.name",
+  "tooltip": "bluearchive.gun.midori.tooltip",
+  "display": "bluearchive:midori_display",
+  "data": "bluearchive:midori_data",
+  "type": "sniper", 
+  "item_type": "modern_kinetic", 
+  "sort": 993
+}

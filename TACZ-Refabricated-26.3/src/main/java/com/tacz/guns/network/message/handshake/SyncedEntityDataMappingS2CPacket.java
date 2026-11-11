@@ -5,6 +5,7 @@ import com.tacz.guns.entity.sync.core.SyncedDataKey;
 import com.tacz.guns.entity.sync.core.SyncedEntityData;
 import com.tacz.guns.network.IHandshakeMessage;
 import io.netty.channel.ChannelFutureListener;
+import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -17,7 +18,7 @@ import java.util.*;
 import java.util.function.Consumer;
 
 public class SyncedEntityDataMappingS2CPacket implements IHandshakeMessage {
-    public static final Identifier ID = Identifier.fromNamespaceAndPath("tacz", "synced_entity_data_mapping");
+    public static final PacketType<SyncedEntityDataMappingS2CPacket> TYPE = PacketType.create(Identifier.fromNamespaceAndPath("tacz", "synced_entity_data_mapping"), SyncedEntityDataMappingS2CPacket::new);
     private static final Marker HANDSHAKE = MarkerFactory.getMarker("TACZ_HANDSHAKE");
     private Map<Identifier, List<Pair<Identifier, Integer>>> keyMap;
 
@@ -58,7 +59,7 @@ public class SyncedEntityDataMappingS2CPacket implements IHandshakeMessage {
         return new AcknowledgeC2SPacket();
     }
 
-    public Identifier getId() {
-        return ID;
+    public PacketType<?> getType() {
+        return TYPE;
     }
 }

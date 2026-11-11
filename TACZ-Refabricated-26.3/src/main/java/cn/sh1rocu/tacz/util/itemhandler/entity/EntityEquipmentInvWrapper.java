@@ -12,19 +12,20 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 public abstract class EntityEquipmentInvWrapper implements IItemHandlerModifiable {
     protected final LivingEntity entity;
 
     protected final List<EquipmentSlot> slots;
 
-    public EntityEquipmentInvWrapper(final LivingEntity entity, final EquipmentSlot.Type slotType) {
+    public EntityEquipmentInvWrapper(final LivingEntity entity, final Predicate<EquipmentSlot> slotFilter) {
         this.entity = entity;
 
         final List<EquipmentSlot> slots = new ArrayList<EquipmentSlot>();
 
         for (final EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getType() == slotType) {
+            if (slotFilter.test(slot)) {
                 slots.add(slot);
             }
         }
@@ -108,7 +109,7 @@ public abstract class EntityEquipmentInvWrapper implements IItemHandlerModifiabl
     @Override
     public int getSlotLimit(final int slot) {
         final EquipmentSlot equipmentSlot = validateSlotIndex(slot);
-        return equipmentSlot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR ? 1 : Item.DEFAULT_MAX_STACK_SIZE;
+        return equipmentSlot.isArmor() ? 1 : Item.DEFAULT_MAX_STACK_SIZE;
     }
 
     protected int getStackLimit(final int slot, final ItemStack stack) {
@@ -140,6 +141,7 @@ public abstract class EntityEquipmentInvWrapper implements IItemHandlerModifiabl
                 new EntityHandsInvWrapper(entity)), LazyOptional.of(() ->
                 new EntityArmorInvWrapper(entity)), null};
         ret[2] = LazyOptional.of(() -> new CombinedInvWrapper(ret[0].orElse(null), ret[1].orElse(null)));
+       
         return ret;
     }
 }

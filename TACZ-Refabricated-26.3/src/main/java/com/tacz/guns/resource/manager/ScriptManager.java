@@ -34,7 +34,7 @@ import java.util.function.Supplier;
 public class ScriptManager extends SimplePreparableReloadListener<List<Map.Entry<String, Supplier<LuaTable>>>> implements IdentifiableResourceReloadListener {
     private static final Marker MARKER = MarkerFactory.getMarker("ScriptLoader");
     private Globals globals;
-    private final Map<String, LuaTable> scriptMap = Maps.newHashMap();
+    private final Map<String, Supplier<LuaTable>> scriptLoaders = Maps.newHashMap();
     private final FileToIdConverter filetoidconverter;
     private final List<LuaLibrary> libraries;
 
@@ -65,8 +65,8 @@ public class ScriptManager extends SimplePreparableReloadListener<List<Map.Entry
 
     @Override
     protected void apply(List<Map.Entry<String, Supplier<LuaTable>>> pObject, ResourceManager pResourceManager, ProfilerFiller pProfiler) {
-        scriptMap.clear();
-        pObject.forEach(entry -> scriptMap.put(entry.getKey(), entry.getValue().get()));
+        scriptLoaders.clear();
+        pObject.forEach(entry -> scriptLoaders.put(entry.getKey(), entry.getValue()));
     }
 
     private Map.Entry<String, Supplier<LuaTable>> wrapLoadingFunction(Identifier rawResourceLocation, Resource resource) {
@@ -105,7 +105,8 @@ public class ScriptManager extends SimplePreparableReloadListener<List<Map.Entry
     }
 
     public LuaTable getScript(Identifier id) {
-        return scriptMap.get(getModuleName(id));
+        Supplier<LuaTable> loader = scriptLoaders.get(getModuleName(id));
+        return loader == null ? null : loader.get();
     }
 
     private static Globals secureStandardGlobals() {

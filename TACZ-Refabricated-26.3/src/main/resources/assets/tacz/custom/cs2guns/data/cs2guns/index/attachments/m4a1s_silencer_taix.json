@@ -1,0 +1,6 @@
+{
+  "name": "cs2guns.attachment.m4a1s_silencer_taix.name",
+  "display": "cs2guns:m4a1s_silencer_taix_display",
+  "data": "cs2guns:m4a1s_silencer_taix_data",
+  "type": "muzzle"
+}

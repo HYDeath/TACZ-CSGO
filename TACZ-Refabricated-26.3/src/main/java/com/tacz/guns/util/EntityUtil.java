@@ -1,5 +1,6 @@
 package com.tacz.guns.util;
 
+import com.tacz.guns.api.entity.GunHitZone;
 import com.tacz.guns.config.util.HeadShotAABBConfigRead;
 import com.tacz.guns.entity.EntityKineticBullet;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,9 +22,7 @@ public class EntityUtil {
     @Nullable
     public static EntityKineticBullet.EntityResult findEntityOnPath(Projectile bulletEntity, Vec3 startVec, Vec3 endVec) {
 
-        Vec3 hitVec = null;
-        Entity hitEntity = null;
-        boolean headshot = false;
+        EntityKineticBullet.EntityResult closestResult = null;
         // 获取子弹 tick 路径上所有的实体
         List<Entity> entities = bulletEntity.level().getEntities(bulletEntity, bulletEntity.getBoundingBox().expandTowards(bulletEntity.getDeltaMovement()).inflate(1.0), PROJECTILE_TARGETS);
         double closestDistance = Double.MAX_VALUE;
@@ -43,15 +42,13 @@ public class EntityUtil {
                 double distanceToHit = startVec.distanceTo(hitPos);
                 if (entity.isAlive()) {
                     if (distanceToHit < closestDistance) {
-                        hitVec = hitPos;
-                        hitEntity = entity;
+                        closestResult = result;
                         closestDistance = distanceToHit;
-                        headshot = result.isHeadshot();
                     }
                 }
             }
         }
-        return hitEntity != null ? new EntityKineticBullet.EntityResult(hitEntity, hitVec, headshot) : null;
+        return closestResult;
     }
 
     @NotNull
@@ -91,7 +88,9 @@ public class EntityUtil {
         if (entityId != null) {
             AABB aabb = HeadShotAABBConfigRead.getAABB(entityId);
             if (aabb != null) {
-                return new EntityKineticBullet.EntityResult(entity, hitPos, aabb.contains(hitBoxPos));
+                boolean headshot = aabb.contains(hitBoxPos);
+                return new EntityKineticBullet.EntityResult(entity, hitPos,
+                        GunHitZone.classify(boundingBox, hitPos, headshot), getTravelDistance(bulletEntity, hitPos));
             }
         }
         // 没有配置的默认给一个
@@ -100,6 +99,14 @@ public class EntityUtil {
         if ((eyeHeight - 0.25) < hitBoxPos.y && hitBoxPos.y < (eyeHeight + 0.25)) {
             headshot = true;
         }
-        return new EntityKineticBullet.EntityResult(entity, hitPos, headshot);
+        return new EntityKineticBullet.EntityResult(entity, hitPos,
+                GunHitZone.classify(boundingBox, hitPos, headshot), getTravelDistance(bulletEntity, hitPos));
+    }
+
+    private static double getTravelDistance(Projectile bulletEntity, Vec3 hitPos) {
+        if (bulletEntity instanceof EntityKineticBullet kineticBullet) {
+            return kineticBullet.getTravelDistance(hitPos);
+        }
+        return bulletEntity.position().distanceTo(hitPos);
     }
 }

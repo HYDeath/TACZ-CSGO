@@ -6,15 +6,17 @@ import com.tacz.guns.api.item.nbt.BlockItemDataAccessor;
 import com.tacz.guns.api.item.nbt.GunItemDataAccessor;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.init.ModItems;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
 import java.util.List;
 
 public class TooltipEvent {
-    public static void onTooltip(ItemStack stack, TooltipFlag context, List<Component> lines) {
+    public static void getTooltip(ItemStack stack, Item.TooltipContext itemTooltipContext, TooltipFlag context, List<Component> lines) {
         if (context.isAdvanced() && RenderConfig.ENABLE_TACZ_ID_IN_TOOLTIP.get()) {
             if (stack.getItem() instanceof GunItemDataAccessor item) {
                 lines.add(formatTooltip(GunItemDataAccessor.GUN_ID_TAG, item.getGunId(stack)));
@@ -29,6 +31,6 @@ public class TooltipEvent {
     }
 
     public static Component formatTooltip(String key, Identifier value) {
-        return Component.literal(String.format("%s: \"%s\"", key, value)).withStyle(style -> style.withColor(0x555555));
+        return Component.literal(String.format("%s: \"%s\"", key, value)).withStyle(ChatFormatting.DARK_GRAY);
     }
 }

@@ -1,0 +1,8 @@
+{
+  "slot": "vvip:attachment/slot/ammo_mod_vvip",
+  "show_muzzle": true,
+  "sounds": {
+    "install": "tacz:attachments/bayonet_install",
+    "uninstall": "tacz:attachments/bayonet_uninstall"
+  }
+}

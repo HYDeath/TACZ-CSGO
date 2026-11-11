@@ -15,6 +15,7 @@ import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.resource.pojo.data.gun.GunFireModeAdjustData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -98,9 +99,9 @@ public class AmmoSpeedModifier implements IAttachmentModifier<Modifier, Float> {
             if (ammoSpeed != null) {
                 double eval = AttachmentPropertyManager.eval(ammoSpeed, 300);
                 if (eval > 300) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.ammo_speed.increase").withStyle(style -> style.withColor(0x55FF55)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.ammo_speed.increase").withStyle(ChatFormatting.GREEN));
                 } else if (eval < 300) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.ammo_speed.decrease").withStyle(style -> style.withColor(0xFF5555)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.ammo_speed.decrease").withStyle(ChatFormatting.RED));
                 }
             }
         }

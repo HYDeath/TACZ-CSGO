@@ -1,0 +1,8 @@
+{
+  "name": "cs2guns.gun.awp_leiji.name",
+  "display": "cs2guns:awp_leiji_display",
+  "data": "cs2guns:cs_awp_data",
+  "tooltip": "cs2guns.gun.awp_leiji.desc",
+  "type": "sniper",
+  "sort":"10"
+}

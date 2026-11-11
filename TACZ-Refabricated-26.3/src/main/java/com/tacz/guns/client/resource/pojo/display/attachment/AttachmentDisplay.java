@@ -54,6 +54,14 @@ public class AttachmentDisplay implements IDisplay {
     @SerializedName("sight")
     private boolean isSight = false;
 
+    /**
+     * Optional scope rendering contract. Accepted values are optical, fullscreen_overlay and
+     * holographic. Older packs omit it and use model-geometry fallback classification.
+     */
+    @SerializedName("scope_render_profile")
+    @Nullable
+    private String scopeRenderProfile;
+
     @SerializedName("fov")
     private float fov = 70;
 
@@ -114,6 +122,11 @@ public class AttachmentDisplay implements IDisplay {
 
     public boolean isSight() {
         return isSight;
+    }
+
+    @Nullable
+    public String getScopeRenderProfile() {
+        return scopeRenderProfile;
     }
 
     public float getFov() {

@@ -1,0 +1,9 @@
+{
+    "name": "cs2guns.gun.ak47_yehe_a.name",
+    "display": "cs2guns:ak47_yehe_a_display",
+    "data": "cs2guns:cs_ak_data",
+    "tooltip": "cs2guns.gun.ak47_yehe_a.desc",
+    "type": "rifle",
+    "item_type": "modern_kinetic",
+    "sort": 11
+}

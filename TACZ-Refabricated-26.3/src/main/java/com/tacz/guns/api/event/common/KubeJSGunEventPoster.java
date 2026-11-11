@@ -1,23 +1,29 @@
 package com.tacz.guns.api.event.common;
 
 import cn.sh1rocu.tacz.api.event.BaseEvent;
+import com.tacz.guns.compat.kubejs.events.TimelessClientEvents;
+import com.tacz.guns.compat.kubejs.events.TimelessCommonEvents;
+import com.tacz.guns.compat.kubejs.events.TimelessServerEvents;
+import net.fabricmc.loader.api.FabricLoader;
 
-/**
- * 26.2: KubeJS compat disabled - TimelessXEvents classes not available.
- * TODO: Re-implement when KubeJS supports 26.2
- */
 public interface KubeJSGunEventPoster<E extends BaseEvent> {
     default void postEventToKubeJS(E event) {
-        // 26.2: no-op
+        if (FabricLoader.getInstance().isModLoaded("kubejs")) {
+            TimelessCommonEvents.INSTANCE.postKubeJSEvent(event);
+        }
     }
 
     //客户端事件应调用此方法
     default void postClientEventToKubeJS(E event) {
-        // 26.2: no-op
+        if (FabricLoader.getInstance().isModLoaded("kubejs")) {
+            TimelessClientEvents.INSTANCE.postKubeJSEvent(event);
+        }
     }
 
     //服务端事件应调用此方法
     default void postServerEventToKubeJS(E event) {
-        // 26.2: no-op
+        if (FabricLoader.getInstance().isModLoaded("kubejs")) {
+            TimelessServerEvents.INSTANCE.postKubeJSEvent(event);
+        }
     }
 }

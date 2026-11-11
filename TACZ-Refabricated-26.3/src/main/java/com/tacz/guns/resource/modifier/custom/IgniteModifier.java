@@ -10,6 +10,7 @@ import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.resource.pojo.data.gun.Ignite;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -64,10 +65,10 @@ public class IgniteModifier implements IAttachmentModifier<Ignite, Ignite> {
                 return;
             }
             if (value.isIgniteEntity()) {
-                components.add(Component.translatable("tooltip.tacz.attachment.ignite.entity").withStyle(style -> style.withColor(0x55FF55)));
+                components.add(Component.translatable("tooltip.tacz.attachment.ignite.entity").withStyle(ChatFormatting.GREEN));
             }
             if (value.isIgniteBlock()) {
-                components.add(Component.translatable("tooltip.tacz.attachment.ignite.block").withStyle(style -> style.withColor(0x55FF55)));
+                components.add(Component.translatable("tooltip.tacz.attachment.ignite.block").withStyle(ChatFormatting.GREEN));
             }
         }
     }

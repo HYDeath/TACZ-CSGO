@@ -1,0 +1,9 @@
+{
+  "slot": "cs2guns:attachments/slot/m4a1s_silencer_jianbian",
+  "model": "cs2guns:attachments/m4a1s_silencer_jianbian_geo",
+  "texture": "cs2guns:attachments/uv/m4a1s_silencer_jianbian",
+  "sounds": {
+    "install": "cs2guns:attachments/m4a1s_on",
+    "uninstall": "cs2guns:attachments/m4a1s_off"
+  }
+}

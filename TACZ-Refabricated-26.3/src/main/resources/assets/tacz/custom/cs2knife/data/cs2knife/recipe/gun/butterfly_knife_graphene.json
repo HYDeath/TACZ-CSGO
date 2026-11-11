@@ -1,0 +1,37 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:storage_blocks/redstone"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "tag": "tacz:storage_blocks/amethyst"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "type": "tacz:partial_nbt",
+        "item": "tacz:modern_kinetic_gun",
+        "nbt": {
+          "GunId": "cs2knife:butterfly_knife"
+        }
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "cs2knife:butterfly_knife_graphene"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

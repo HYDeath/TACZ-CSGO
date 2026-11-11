@@ -25,7 +25,7 @@ public record LuaEntityAccessor(LivingEntity entity) {
 
     public boolean hurt(float amount) {
         if (entity.level() instanceof ServerLevel serverLevel) {
-            return entity.hurtServer(serverLevel, entity.level().damageSources().generic(), amount);
+            return entity.hurtServer(serverLevel, entity.damageSources().generic(), amount);
         }
         return false;
     }

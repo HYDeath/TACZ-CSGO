@@ -1,19 +1,24 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/copper",
-      "count": 12
+      "item": {
+        "tag": "tacz:ingots/copper"
+      },
+      "count": 44
     },
     {
-      "item": "#c:gunpowders",
-      "count": 2
+      "item": {
+        "tag": "tacz:gunpowder"
+      },
+      "count": 9
     }
   ],
   "result": {
     "type": "ammo",
     "group": "pd_cartridges",
     "id": "tacz:46x30",
-    "count": 48
+    "count": 9
   },
-  "type": "tacz:gun_smith_table_crafting"
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
 }

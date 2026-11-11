@@ -7,7 +7,9 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.api.item.gun.GunItemManager;
+import com.tacz.guns.compat.lrtactical.MeleeCompatItem;
 import com.tacz.guns.init.ModItems;
+import com.tacz.guns.resource.CommonAssetsManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
@@ -69,6 +71,10 @@ public final class GunItemBuilder {
         return this;
     }
 
+    private void applyDurability(ItemStack gun) {
+        GunDurability.ensureDurability(gun);
+    }
+
     /**
      * 强行以默认的枪支Item构建一个物品，不进行index检查<br/>
      * 可能会返回功能不完整的物品
@@ -85,11 +91,20 @@ public final class GunItemBuilder {
                 ItemStack attachmentStack = AttachmentItemBuilder.create().setId(id).build();
                 iGun.installAttachment(gun, attachmentStack);
             });
+            applyDurability(gun);
         }
         return gun;
     }
 
     public ItemStack build() {
+        if (CommonAssetsManager.get().getMeleeIndex(gunId) != null) {
+            ItemStack melee = new ItemStack(ModItems.LRTACTICAL_MELEE, this.count);
+            if (melee.getItem() instanceof MeleeCompatItem item) {
+                item.setGunId(melee, gunId);
+                GunDurability.ensureDurability(melee);
+            }
+            return melee;
+        }
         String itemType = TimelessAPI.getCommonGunIndex(gunId).map(index -> index.getPojo().getItemType()).orElse(null);
         if (itemType == null) {
             return ItemStack.EMPTY;
@@ -110,6 +125,7 @@ public final class GunItemBuilder {
                 ItemStack attachmentStack = AttachmentItemBuilder.create().setId(id).build();
                 iGun.installAttachment(gun, attachmentStack);
             });
+            applyDurability(gun);
         }
         return gun;
     }

@@ -2,7 +2,8 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.tacz.guns.mixin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "tacz.refmap.json",
   "mixins": [
     "common.LivingEntityMixin",
     "common.ServerGamePacketListenerImplMixin",
@@ -10,20 +11,29 @@
     "common.ServerPlayNetHandlerMixin"
   ],
   "client": [
-    "client.AbstractButtonMixin",
-    "client.CameraMixin",
-    "client.FeatureRenderDispatcherMixin",
+        "client.AbstractButtonMixin",
+        "client.EntityRendererNametagMixin",
+        "client.EntityRendererTextDisplayMixin",
+    "client.ArmedEntityRenderStateMixin",
     "client.GameRendererMixin",
+    "client.GlCommandEncoderScopeDepthCopyMixin",
+    "client.PreparedRenderTypeScopeMixin",
+    "client.RenderTypeSetupAccessor",
+    "client.HumanoidModelMixin",
     "client.ItemInHandLayerMixin",
     "client.ItemInHandRendererMixin",
+    "client.KeyboardInputWalkMixin",
     "client.LanguageMixin",
+    "client.EntityStepSoundMixin",
     "client.LocalPlayerMixin",
     "client.MouseHandlerMixin",
     "client.PlayerModelMixin",
     "client.SoundManagerPreparationsMixin",
     "client.StairBlockAccessor"
   ],
-  "_comment": "26.2: ItemInHandRendererMixin and ItemInHandLayerMixin restored against SubmitNodeCollector signatures; PlayerModelMixin applies TACZ/PAL third-person poses from AvatarRenderState.",
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  },
   "injectors": {
     "defaultRequire": 1
   }

@@ -1,6 +1,6 @@
 package com.tacz.guns.config.common;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import cn.sh1rocu.tacz.compat.forgeconfig.common.ForgeConfigSpec;
 
 public class OtherConfig {
     public static ForgeConfigSpec.BooleanValue DEFAULT_PACK_DEBUG;

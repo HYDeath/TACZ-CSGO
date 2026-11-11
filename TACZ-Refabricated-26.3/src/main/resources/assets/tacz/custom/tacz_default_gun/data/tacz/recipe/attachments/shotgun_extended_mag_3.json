@@ -1,15 +1,21 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/iron",
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
       "count": 24
     },
     {
-      "item": "#c:ingots/gold",
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
       "count": 5
     },
     {
-      "item": "#c:gems/lapis",
+      "item": {
+        "tag": "tacz:gems/lapis"
+      },
       "count": 8
     }
   ],

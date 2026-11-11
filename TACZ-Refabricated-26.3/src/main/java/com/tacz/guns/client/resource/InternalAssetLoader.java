@@ -81,7 +81,7 @@ public class InternalAssetLoader {
             BedrockModelPOJO pojo = ClientAssetsManager.GSON.fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), BedrockModelPOJO.class);
             BEDROCK_MODELS.put(location, new BedrockModel(pojo, BedrockVersion.NEW));
         } catch (IOException | JsonSyntaxException | JsonIOException e) {
-            e.fillInStackTrace();
+            GunMod.LOGGER.error("Failed to load internal bedrock model {}", location, e);
         }
     }
 

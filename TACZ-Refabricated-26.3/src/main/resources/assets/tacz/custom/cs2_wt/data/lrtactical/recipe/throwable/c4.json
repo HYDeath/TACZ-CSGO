@@ -1,0 +1,22 @@
+{
+  "materials": [
+    {
+      "item": { "item": "minecraft:iron_ingot" },
+      "count": 8
+    },
+    {
+      "item": { "item": "minecraft:redstone" },
+      "count": 6
+    },
+    {
+      "item": { "item": "minecraft:gunpowder" },
+      "count": 4
+    }
+  ],
+  "result": {
+    "type": "throwable",
+    "id": "lrtactical:c4",
+    "count": 1
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

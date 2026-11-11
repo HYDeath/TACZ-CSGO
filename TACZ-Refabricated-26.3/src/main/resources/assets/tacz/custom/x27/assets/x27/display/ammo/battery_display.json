@@ -1,0 +1,25 @@
+{
+  "model": "x27:ammo/battery_geo",
+  "texture": "x27:ammo/uv/battery",
+  "slot": "x27:ammo/slot/battery",
+  "tracer_color": "#FF8888",
+  "transform": {
+    "scale": {
+      "thirdperson": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "ground": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "fixed": [
+        1.2,
+        1.2,
+        1.2
+      ]
+    }
+  }
+}

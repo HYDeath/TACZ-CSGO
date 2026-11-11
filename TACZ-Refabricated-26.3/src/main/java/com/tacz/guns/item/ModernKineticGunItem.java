@@ -8,10 +8,12 @@ import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
+import com.tacz.guns.api.item.builder.GunDurability;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.api.item.nbt.GunItemDataAccessor;
 import com.tacz.guns.command.sub.DebugCommand;
+import com.tacz.guns.config.common.GunConfig;
 import com.tacz.guns.debug.GunMeleeDebug;
 import com.tacz.guns.entity.EntityKineticBullet;
 import com.tacz.guns.entity.shooter.ShooterDataHolder;
@@ -20,13 +22,21 @@ import com.tacz.guns.resource.pojo.data.attachment.EffectData;
 import com.tacz.guns.resource.pojo.data.attachment.MeleeData;
 import com.tacz.guns.resource.pojo.data.gun.*;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -42,6 +52,7 @@ import javax.annotation.Nullable;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
 
@@ -51,13 +62,14 @@ import java.util.function.Supplier;
 public class ModernKineticGunItem extends AbstractGunItem implements GunItemDataAccessor {
     public static final String TYPE_NAME = "modern_kinetic";
 
+    private static final Identifier TACZ_MELEE_DAMAGE_ID = Identifier.fromNamespaceAndPath("tacz", "melee_damage");
     private static final DoubleFunction<AttributeModifier> AM_FACTORY = amount -> new AttributeModifier(
-            Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "melee_damage"),
+            TACZ_MELEE_DAMAGE_ID,
             amount, AttributeModifier.Operation.ADD_VALUE
     );
 
     public ModernKineticGunItem(Properties properties) {
-        super(properties.stacksTo(1));
+        super(properties.stacksTo(1).repairable(Items.IRON_INGOT));
     }
 
     @Override
@@ -176,6 +188,9 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
 
     @Override
     public void melee(ShooterDataHolder dataHolder, LivingEntity user, ItemStack gunItem) {
+        if (GunDurability.isExhausted(gunItem)) {
+            return;
+        }
         Identifier gunId = this.getGunId(gunItem);
         TimelessAPI.getCommonGunIndex(gunId).ifPresent(gunIndex -> {
             GunMeleeData meleeData = gunIndex.getGunData().getMeleeData();
@@ -184,14 +199,14 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
             Identifier muzzleId = this.getAttachmentId(gunItem, AttachmentType.MUZZLE);
             MeleeData muzzleData = getMeleeData(muzzleId);
             if (muzzleData != null) {
-                doMelee(user, distance, muzzleData.getDistance(), muzzleData.getRangeAngle(), muzzleData.getKnockback(), muzzleData.getDamage(), muzzleData.getEffects());
+                doMelee(user, gunItem, distance, muzzleData.getDistance(), muzzleData.getRangeAngle(), muzzleData.getKnockback(), muzzleData.getDamage(), muzzleData.getEffects());
                 return;
             }
 
             Identifier stockId = this.getAttachmentId(gunItem, AttachmentType.STOCK);
             MeleeData stockData = getMeleeData(stockId);
             if (stockData != null) {
-                doMelee(user, distance, stockData.getDistance(), stockData.getRangeAngle(), stockData.getKnockback(), stockData.getDamage(), stockData.getEffects());
+                doMelee(user, gunItem, distance, stockData.getDistance(), stockData.getRangeAngle(), stockData.getKnockback(), stockData.getDamage(), stockData.getEffects());
                 return;
             }
 
@@ -199,7 +214,7 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
             if (defaultData == null) {
                 return;
             }
-            doMelee(user, distance, defaultData.getDistance(), defaultData.getRangeAngle(), defaultData.getKnockback(), defaultData.getDamage(), Collections.emptyList());
+            doMelee(user, gunItem, distance, defaultData.getDistance(), defaultData.getRangeAngle(), defaultData.getKnockback(), defaultData.getDamage(), Collections.emptyList());
         });
     }
 
@@ -331,8 +346,45 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
                 }).ifPresentOrElse(vector2d -> {
                     bullet.shootFromRotation(shooter, pitch, yaw, 0.0F, processedSpeed, vector2d);
                 }, () -> {
-                    bullet.shootFromRotation(shooter, pitch, yaw, 0.0F, processedSpeed, inaccuracy);
+                    Identifier spreadGunId = this.getGunId(gunItem);
+                    if (isCs2Gun(spreadGunId)) {
+                        double spreadScale = Math.max(inaccuracy, 0.0f) * 0.06;
+                        Vector2d spread = new Vector2d(
+                                shooter.getRandom().nextGaussian() * spreadScale,
+                                shooter.getRandom().nextGaussian() * spreadScale);
+                        bullet.shootFromRotation(shooter, pitch, yaw, 0.0F, processedSpeed,
+                                applyCs2AuthoritativeTrajectory(spreadGunId, dataHolder.currentShotIndex,
+                                        bulletCnt, inaccuracy, spread, shooter));
+                    } else {
+                        bullet.shootFromRotation(shooter, pitch, yaw, 0.0F, processedSpeed, inaccuracy);
+                    }
                 });
+    }
+
+    private static Vector2d applyCs2AuthoritativeTrajectory(Identifier gunId, int shotIndex, int pelletIndex,
+                                                              float inaccuracy, Vector2d luaSpread,
+                                                              LivingEntity shooter) {
+        if (!isCs2Gun(gunId)) {
+            return luaSpread;
+        }
+        int sustainedIndex = Math.max(shotIndex, 0);
+        // Bloom (muzzle rise + horizontal scatter) only activates after CS2_BLOOM_START_SHOT accurate shots,
+        // mirroring CS2's first-shot accuracy model: the first N shots land on crosshair;
+        // sustained-fire recoil pattern begins on shot N+1.
+        int startShot = GunConfig.CS2_BLOOM_START_SHOT.get();
+        double climbWeight = GunConfig.CS2_CLIMB_WEIGHT.get();
+        int bloomIndex = Math.max(sustainedIndex - startShot, 0);
+        double climb = Math.min(bloomIndex, 13) * climbWeight;
+        double horizontalScale = Math.min(bloomIndex, 8) * 0.08 + Math.max(inaccuracy, 0.0f) * 0.04;
+        // pelletIndex is separate from shotIndex: all pellets share climb and consume their own random sample.
+        double pelletPhase = (pelletIndex & 1) == 0 ? 1.0 : -1.0;
+        double horizontal = (shooter.getRandom().nextDouble() * 2.0 - 1.0) * horizontalScale * pelletPhase;
+        return new Vector2d(luaSpread.x + horizontal, luaSpread.y + climb);
+    }
+
+    private static boolean isCs2Gun(Identifier gunId) {
+        String namespace = gunId.getNamespace();
+        return "cs2_wt".equals(namespace) || "cs2guns".equals(namespace) || "mcs2".equals(namespace);
     }
 
     private boolean defaultTickBolt(ModernKineticGunScriptAPI api) {
@@ -396,12 +448,10 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
             stateType = ReloadState.StateType.NOT_RELOADING;
             countDown = ReloadState.NOT_RELOADING_COUNTDOWN;
         }
-        // 如果换弹状态发生 装填 -> 收尾 的变化，则需要调用补弹
-        if (oldStateType == ReloadState.StateType.EMPTY_RELOAD_FEEDING && oldStateType != stateType) {
-            this.defaultReloadFinishing(api, false);
-        }
-        if (oldStateType == ReloadState.StateType.TACTICAL_RELOAD_FEEDING && oldStateType != stateType) {
-            this.defaultReloadFinishing(api, true);
+        // 补弹对齐整段换弹动作结束（cooldown），而不是中途 feed。
+        // 否则动作还在播、弹匣已满，还能在换弹期间开枪。
+        if (oldStateType.isReloading() && stateType == ReloadState.StateType.NOT_RELOADING) {
+            this.defaultReloadFinishing(api, oldStateType.isReloadingTactical());
         }
         // 返回 tick 结果
         ReloadState reloadState = new ReloadState();
@@ -433,23 +483,8 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
                     api.putAmmoInMagazine(needAmmoCount);
                 }
             }
-            case INVENTORY -> {
-                // 背包直读：换弹时从背包消耗弹药填入弹匣（与 MAGAZINE 行为一致）
-                if (needConsumeAmmo) {
-                    int consumedAmount = api.consumeAmmoFromPlayer(needAmmoCount);
-                    api.putAmmoInMagazine(consumedAmount);
-                } else {
-                    api.putAmmoInMagazine(needAmmoCount);
-                }
-            }
             default -> {
-                // 未知类型，按 MAGAZINE 逻辑兜底
-                if (needConsumeAmmo) {
-                    int consumedAmount = api.consumeAmmoFromPlayer(needAmmoCount);
-                    api.putAmmoInMagazine(consumedAmount);
-                } else {
-                    api.putAmmoInMagazine(needAmmoCount);
-                }
+                // 未实现
             }
         }
         // 如果不是战术换弹，需要将弹匣中的一枚子弹放到枪膛中
@@ -462,7 +497,7 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
         }
     }
 
-    private void doMelee(LivingEntity user, float gunDistance, float meleeDistance, float rangeAngle, float knockback, float damage, List<EffectData> effects) {
+    private void doMelee(LivingEntity user, ItemStack gunItem, float gunDistance, float meleeDistance, float rangeAngle, float knockback, float damage, List<EffectData> effects) {
         // 枪长 + 刺刀长 = 总长
         double distance = gunDistance + meleeDistance;
         float xRot = (float) Math.toRadians(-user.getXRot());
@@ -473,13 +508,23 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
         Vec3 centrePos = user.getEyePosition().subtract(eyeVec);
         // 先获取范围内所有的实体
         List<LivingEntity> entityList = user.level().getEntitiesOfClass(LivingEntity.class, user.getBoundingBox().inflate(distance));
+        // 附加锋利附魔加成 (枪械近战仅锋利/耐久两个附魔生效)
+        float sharpnessBonus = 0f;
+        if (user.level() instanceof ServerLevel enchantLevel) {
+            Holder<Enchantment> sharpness = enchantLevel.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS);
+            int level = EnchantmentHelper.getItemEnchantmentLevel(sharpness, gunItem);
+            if (level > 0) {
+                sharpnessBonus = 0.5f * level + 0.5f;
+            }
+        }
+        float finalDamage = damage + sharpnessBonus;
         Supplier<Float> realDamage = Suppliers.memoize(() -> {
             var instance = user.getAttribute(Attributes.ATTACK_DAMAGE);
             if (instance == null) {
-                return damage;
+                return finalDamage;
             }
             var oldBase = instance.getBaseValue();
-            var modifier = AM_FACTORY.apply(damage);
+            var modifier = AM_FACTORY.apply(finalDamage);
             try {
                 instance.setBaseValue(0);
                 instance.addTransientModifier(modifier);
@@ -489,6 +534,7 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
                 instance.removeModifier(modifier);
             }
         });
+        boolean hitAnyTarget = false;
         // 而后检查是否在锥形范围内
         for (LivingEntity living : entityList) {
             // 先计算出球心->目标向量
@@ -502,12 +548,13 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
             // 计算出向量夹角
             double degree = Math.toDegrees(Math.acos(targetVec.dot(eyeVec) / (targetLength * distance)));
             // 向量夹角在范围内的，才能进行伤害
-            if (degree < (rangeAngle / 2)) {
-                // 判断实体和玩家之间是否有阻隔
-                if (user.hasLineOfSight(living)) {
-                    doPerLivingHurt(user, living, knockback, realDamage.get(), effects);
-                }
+            if (degree < (rangeAngle / 2) && user.hasLineOfSight(living)) {
+                hitAnyTarget |= doPerLivingHurt(user, living, knockback, realDamage.get(), effects);
             }
+        }
+
+        if (hitAnyTarget && user.level() instanceof ServerLevel serverLevel) {
+            GunDurability.damage(gunItem, serverLevel, 1);
         }
 
         // 玩家扣饱食度
@@ -521,35 +568,36 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
         }
     }
 
-    private static void doPerLivingHurt(LivingEntity user, LivingEntity target, float knockback, float damage, List<EffectData> effects) {
+    private static boolean doPerLivingHurt(LivingEntity user, LivingEntity target, float knockback, float damage, List<EffectData> effects) {
         if (target.equals(user)) {
-            return;
+            return false;
         }
-        target.push(-(float) Math.sin(Math.toRadians(user.getYRot())) * knockback, 0, (float) Math.cos(Math.toRadians(user.getYRot())) * knockback);
-        if (user instanceof Player player) {
-            target.hurt(user.damageSources().playerAttack(player), damage);
-        } else {
-            target.hurt(user.damageSources().mobAttack(user), damage);
+        DamageSource damageSource = user instanceof Player player ? user.damageSources().playerAttack(player) : user.damageSources().mobAttack(user);
+        if (!(target.level() instanceof ServerLevel serverLevel) || !target.hurtServer(serverLevel, damageSource, damage)) {
+            return false;
         }
-        // 修复近战枪械不触发神化词条/宝石的bug (doEnchantDamageEffects 已在新版本移除)
+        target.knockback(knockback, Math.sin(Math.toRadians(user.getYRot())), -Math.cos(Math.toRadians(user.getYRot())), damageSource, 0.0F);
+        if (user.level() instanceof ServerLevel enchantLevel) {
+            EnchantmentHelper.doPostAttackEffects(enchantLevel, target, damageSource);
+        }
 
-        if (!target.isAlive()) {
-            return;
-        }
-        for (EffectData data : effects) {
-            var effectHolder = BuiltInRegistries.MOB_EFFECT.get(data.getEffectId());
-            if (effectHolder.isEmpty()) {
-                continue;
+        if (target.isAlive()) {
+            for (EffectData data : effects) {
+                MobEffect mobEffect = BuiltInRegistries.MOB_EFFECT.getValue(data.getEffectId());
+                if (mobEffect == null) {
+                    continue;
+                }
+                int time = Math.max(0, data.getTime() * 20);
+                int amplifier = Math.max(0, data.getAmplifier());
+                MobEffectInstance effectInstance = new MobEffectInstance(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(mobEffect), time, amplifier, false, data.isHideParticles());
+                target.addEffect(effectInstance);
             }
-            int time = Math.max(0, data.getTime() * 20);
-            int amplifier = Math.max(0, data.getAmplifier());
-            MobEffectInstance effectInstance = new MobEffectInstance(effectHolder.get(), time, amplifier, false, data.isHideParticles());
-            target.addEffect(effectInstance);
         }
-        if (user.level() instanceof ServerLevel serverLevel) {
+        if (user.level() instanceof ServerLevel particleLevel) {
             int count = (int) (damage * 0.5);
-            serverLevel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, target.getX(), target.getY(0.5), target.getZ(), count, 0.1, 0, 0.1, 0.2);
+            particleLevel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, target.getX(), target.getY(0.5), target.getZ(), count, 0.1, 0, 0.1, 0.2);
         }
+        return true;
     }
 
     @Nullable

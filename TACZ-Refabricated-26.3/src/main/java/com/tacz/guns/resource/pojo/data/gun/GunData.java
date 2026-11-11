@@ -7,6 +7,7 @@ import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.gun.FireMode;
+import com.tacz.guns.combat.CombatProfile;
 import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
 import com.tacz.guns.resource.modifier.custom.RpmModifier;
 import com.tacz.guns.resource.pojo.data.attachment.AttachmentData;
@@ -30,7 +31,8 @@ public class GunData {
     private int ammoAmount = 30;
 
     @SerializedName("extended_mag_ammo_amount")
-    private int @Nullable [] extendedMagAmmoAmount = null;
+    @Nullable
+    private int[] extendedMagAmmoAmount = null;
 
     @SerializedName("can_crawl")
     private boolean canCrawl = true;
@@ -46,6 +48,10 @@ public class GunData {
 
     @SerializedName("bullet")
     private BulletData bulletData = new BulletData();
+
+    @SerializedName("combat_profile")
+    @Nullable
+    private CombatProfile combatProfile = null;
 
     @SerializedName("draw_time")
     private float drawTime = 0.4f;
@@ -138,7 +144,8 @@ public class GunData {
         return ammoAmount;
     }
 
-    public int @Nullable [] getExtendedMagAmmoAmount() {
+    @Nullable
+    public int[] getExtendedMagAmmoAmount() {
         return extendedMagAmmoAmount;
     }
 
@@ -174,6 +181,11 @@ public class GunData {
 
     public BulletData getBulletData() {
         return bulletData;
+    }
+
+    @Nullable
+    public CombatProfile getCombatProfile() {
+        return combatProfile;
     }
 
     public float getDrawTime() {

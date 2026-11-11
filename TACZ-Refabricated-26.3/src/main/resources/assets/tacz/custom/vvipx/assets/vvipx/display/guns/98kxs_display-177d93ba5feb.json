@@ -1,0 +1,42 @@
+{
+  "model": "vvipx:gun/98kxs_geo",
+  "texture": "vvipx:gun/uv/98kxs",
+  "hud": "vvipx:gun/hud/98kxs",
+  "hud_empty": "vvipx:gun/hud/98kxs_empty",
+  "slot": "vvipx:gun/slot/98kxs",
+  "animation": "vvipx:98kxs",
+  "use_default_animation": "rifle",
+  "transform": {
+    "scale": {
+      "thirdperson": [0.6, 0.6, 0.6],
+      "ground": [0.6, 0.6, 0.6],
+      "fixed": [1.2, 1.2, 1.2]
+    }
+  },
+  "sounds": {
+    "reload_empty": "vvipx:98kxs/98kxs_reload_empty",
+    "reload_tactical": "vvipx:98kxs/98kxs_reload_tactical",
+    "inspect": "vvipx:98kxs/98kxs_inspect",
+    "inspect_empty": "vvipx:98kxs/98kxs_inspect_empty",
+    "draw": "vvipx:98kxs/98kxs_draw",
+    "shoot": "vvipx:98kxs/98kxs_shoot",
+    "shoot_3p": "vvipx:98kxs/98kxs_shoot_3p",
+    "head_hit": "vvipx:head_hit",
+    "fire_select": "tacz:fire_select",
+    "dry_fire": "vvipx:dry_fire",
+    "bolt": "vvipx:98kxs/98kxs_bolt",
+    "kill":"vvipx:kill"
+  },
+  "offhand_show": {
+    "pos": [-2, 20, 4],
+    "rotate": [0, 0, 45],
+    "scale": [0.5, 0.5, 0.5]
+  },
+  "hotbar_show": {
+    "0": {
+      "pos": [-4, 26, 3],
+      "rotate": [-90, -5, -90],
+      "scale": [0.5, 0.5, 0.5]
+    }
+  }
+}

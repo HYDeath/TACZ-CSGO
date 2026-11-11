@@ -1,20 +1,34 @@
 {
   "materials": [
     {
-      "item": "#c:gems/diamond",
-      "count": 4
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
+      "count": 12
     },
     {
-      "item": "#c:ingots/gold",
-      "count": 16
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 48
     },
     {
-      "item": "#c:ingots/iron",
-      "count": 110
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 330
     },
     {
-      "item": "#c:rods/blaze",
-      "count": 2
+      "item": {
+        "tag": "tacz:rods/blaze"
+      },
+      "count": 6
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
     }
   ],
   "result": {

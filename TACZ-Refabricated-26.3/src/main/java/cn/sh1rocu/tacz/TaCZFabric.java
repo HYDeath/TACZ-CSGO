@@ -2,11 +2,9 @@ package cn.sh1rocu.tacz;
 
 import cn.sh1rocu.tacz.api.event.*;
 import cn.sh1rocu.tacz.util.forge.EnumArgument;
-import cn.sh1rocu.tacz.util.forge.PartialNBTIngredient;
-import cn.sh1rocu.tacz.util.forge.StrictNBTIngredient;
-import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredientSerializer;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.event.server.AmmoHitBlockEvent;
+import com.tacz.guns.compat.lrtactical.MeleeCombatServer;
 import com.tacz.guns.config.ClientConfig;
 import com.tacz.guns.config.CommonConfig;
 import com.tacz.guns.config.PreLoadConfig;
@@ -19,8 +17,8 @@ import com.tacz.guns.init.CommandRegistry;
 import com.tacz.guns.init.CommonRegistry;
 import com.tacz.guns.init.CompatRegistry;
 import com.tacz.guns.resource.CommonAssetsManager;
-import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
-import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
+import cn.sh1rocu.tacz.compat.forgeconfig.api.config.v2.ForgeConfigRegistry;
+import cn.sh1rocu.tacz.compat.forgeconfig.api.config.v2.ModConfigEvents;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.ArgumentTypeRegistry;
@@ -34,7 +32,7 @@ import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.fml.config.ModConfig;
+import cn.sh1rocu.tacz.compat.forgeconfig.fml.config.ModConfig;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
@@ -61,30 +59,15 @@ public class TaCZFabric implements ModInitializer {
         // 确保配置文件加载，这个阶段将比标准的forge配置文件加载早
         PreLoadConfig.init();
 
-        ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.COMMON, CommonConfig.init());
-        ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.SERVER, ServerConfig.init());
-        ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.CLIENT, ClientConfig.init());
+        ForgeConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.COMMON, CommonConfig.init());
+        ForgeConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.SERVER, ServerConfig.init());
+        ForgeConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.CLIENT, ClientConfig.init());
 
         GunMod.setup();
         CommandRegistry.onServerStaring();
         CompatRegistry.onEnqueue();
-        // 注册 Forge 遗留的自定义 Ingredient 类型。
-        //
-        // 这两个类一直躺在 util/forge 下但【从未被注册过】—— 上游 1.21.1 在本方法
-        // 对应位置有一行 CustomIngredientSerializer.register(NBTIngredient.Serializer.INSTANCE)，
-        // 移植时漏掉了。没注册的后果不是报错，而是 Fabric 的 CustomIngredientImpl.CODEC
-        // 在 REGISTERED_SERIALIZERS 里查不到该 id、返回
-        // "Unknown custom ingredient serializer" -> 整条配方解析失败。
-        //
-        // 实测症状：第三方包里用 forge:partial_nbt 写的 2 条配方
-        //（「迈卡的佩枪」= 2 把柯尔特 M1892、「m1887_hc」= m1887 + 斧头）
-        // 材料格空白且无法合成。
-        CustomIngredientSerializer.register(PartialNBTIngredient.Serializer.INSTANCE);
-        CustomIngredientSerializer.register(StrictNBTIngredient.Serializer.INSTANCE);
-
-        Class<? extends EnumArgument<?>> enumArgumentClass = (Class<? extends EnumArgument<?>>) (Class) EnumArgument.class;
-        ArgumentTypeRegistry.registerArgumentType(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "enum_argument"), enumArgumentClass,
-                EnumArgument.Info.INSTANCE);
+        ArgumentTypeRegistry.registerArgumentType(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "enum_argument"), EnumArgument.class,
+                new EnumArgument.Info());
         if (FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
             CommonLoadPack.loadGunPack();
         }
@@ -98,7 +81,10 @@ public class TaCZFabric implements ModInitializer {
 
         AddReloadListenerEvent.CALLBACK.register(CommonAssetsManager::onReload);
         CommonLifecycleEvents.TAGS_LOADED.register(CommonAssetsManager::onReload);
-        ServerLifecycleEvents.SERVER_STOPPED.register(CommonAssetsManager::onServerStopped);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            CommonAssetsManager.onServerStopped(server);
+            MeleeCombatServer.clearAll();
+        });
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register(CommonAssetsManager::OnDatapackSync);
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> CommonRegistry.onLoadComplete());
@@ -111,6 +97,11 @@ public class TaCZFabric implements ModInitializer {
 
         PlayerTickEvent.END.register(HitboxHelperEvent::onPlayerTick);
         PlayerEvent.LOGGED_OUT.register(HitboxHelperEvent::onPlayerLoggedOut);
+        PlayerEvent.LOGGED_OUT.register(event -> {
+            if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                MeleeCombatServer.clear(player);
+            }
+        });
 
         LivingKnockBackEvent.CALLBACK.register(KnockbackChange::onKnockback);
 
@@ -118,11 +109,16 @@ public class TaCZFabric implements ModInitializer {
         ModConfigEvents.reloading(GunMod.MOD_ID).register(LoadingConfigEvent::onReloadingConfig);
 
         ServerPlayerEvents.AFTER_RESPAWN.register(PlayerRespawnEvent::onPlayerRespawn);
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            MeleeCombatServer.clear(oldPlayer);
+            MeleeCombatServer.clear(newPlayer);
+        });
 
         AttackBlockCallback.EVENT.register(PreventGunClick::onLeftClickBlock);
 
         ServerTickEvents.START_SERVER_TICK.register(ServerTickEvent::onServerTick);
         ServerTickEvents.END_SERVER_TICK.register(ServerTickEvent::onServerTick);
+        ServerTickEvents.END_SERVER_TICK.register(MeleeCombatServer::tick);
 
         EntityJoinLevelEvent.CALLBACK.register(SyncBaseTimestamp::onPlayerJoinWorld);
 

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "tacz",
   "version": "${version}",
-  "name": "[UNOFFICIAL] TaCZ Refabricated (26.2 Test Build)",
-  "description": "An unofficial Fabric port of Timeless & Classics Guns: Zero, based on upstream 1.1.8-hotfix. TEST BUILD for Minecraft 26.2 - not affiliated with or endorsed by the TACZ Dev Team. The version number reports as 1.1.8 (with '+fabric.26.2.rN' build metadata) so that gun packs declaring a 'tacz' version requirement continue to load; the port/test-build status is indicated here rather than in the version string.",
+  "name": "Timeless & Classics Guns: Zero Refabricated",
+  "description": "An unofficial Fabric port of Timeless & Classics Guns: Zero",
   "authors": [
     "Sh1roCu"
   ],
@@ -17,18 +17,6 @@
     ],
     "main": [
       "cn.sh1rocu.tacz.TaCZFabric"
-    ],
-    "modmenu": [
-      "cn.sh1rocu.tacz.compat.modmenu.ModMenuApiImpl"
-    ],
-    "jei_mod_plugin": [
-      "com.tacz.guns.compat.jei.GunModPlugin"
-    ],
-    "rei_client": [
-      "cn.sh1rocu.tacz.compat.rei.REIClientPlugin"
-    ],
-    "rei_common": [
-      "cn.sh1rocu.tacz.compat.rei.REIPlugin"
     ]
   },
   "custom": {
@@ -40,14 +28,19 @@
   },
   "mixins": [
     "tacz.mixins.json",
-    "tacz.fabric.mixins.json"
+    "tacz.fabric.mixins.json",
+    "tacz.iris.mixins.json",
+    "tacz.xaero.mixins.json"
   ],
   "accessWidener": "tacz.accesswidener",
+  "jars": [
+    {
+      "file": "META-INF/jars/simplebedrockmodel-fabric-mc26.3-2.4.6-fabric26.3-port.jar"
+    }
+  ],
   "depends": {
-    "fabricloader": ">=0.19.3",
+    "fabricloader": ">=${loader_version}",
     "fabric-api": "*",
-    "minecraft": "26.2",
-    "java": ">=25",
-    "forgeconfigapiport": ">=26.2.0"
+    "minecraft": "~26.3"
   }
 }

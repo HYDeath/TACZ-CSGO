@@ -1,11 +1,15 @@
 {
   "materials": [
     {
-      "item": "minecraft:crying_obsidian",
+      "item": {
+        "item": "minecraft:crying_obsidian"
+      },
       "count": 3
     },
     {
-      "item": "minecraft:end_crystal"
+      "item": {
+        "item": "minecraft:end_crystal"
+      }
     }
   ],
   "result": {

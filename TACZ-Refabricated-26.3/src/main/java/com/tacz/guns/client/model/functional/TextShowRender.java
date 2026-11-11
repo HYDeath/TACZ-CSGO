@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.StringUtils;
@@ -37,30 +38,20 @@ public class TextShowRender implements IFunctionalSubmitter {
         if (StringUtils.isBlank(text)) {
             return;
         }
-
         Font font = Minecraft.getInstance().font;
-        boolean shadow = textShow.isShadow();
-        int color = textShow.getColorInt();
-        float scale = textShow.getScale();
-        int packedLight = LightCoordsUtil.pack(textShow.getTextLight(), textShow.getTextLight());
         int width = font.width(text);
         int xOffset = switch (textShow.getAlign()) {
             case CENTER -> width / 2;
             case RIGHT -> width;
             default -> 0;
         };
-
         PoseStack frozenPose = context.poseStack();
-        frozenPose.mulPose(Axis.ZP.rotationDegrees(180f));
-        frozenPose.scale(2 / 300f * scale, -2 / 300f * scale, -2 / 300f);
+        frozenPose.rotate(Axis.ZP.rotationDegrees(180f));
+        frozenPose.scale(2 / 300f * textShow.getScale(), -2 / 300f * textShow.getScale(), -2 / 300f);
         var sequence = Component.literal(text).getVisualOrderText();
-        context.add(collector -> {
-            PoseStack taskPose = new PoseStack();
-            taskPose.last().pose().set(frozenPose.last().pose());
-            taskPose.last().normal().set(frozenPose.last().normal());
-            collector.submitText(taskPose, -xOffset, -font.lineHeight / 2f, sequence, shadow,
-                    Font.DisplayMode.NORMAL, packedLight, color, 0, 0);
-        });
+        int packedLight = LightCoordsUtil.pack(textShow.getTextLight(), textShow.getTextLight());
+        context.add(collector -> collector.submitText(frozenPose, -xOffset, -font.lineHeight / 2f, sequence,
+                textShow.isShadow(), Font.DisplayMode.NORMAL, packedLight, textShow.getColorInt(), 0, 0));
     }
 
     @Override
@@ -72,8 +63,31 @@ public class TextShowRender implements IFunctionalSubmitter {
         if (StringUtils.isBlank(text)) {
             return;
         }
-        // 26.2: Font.drawInBatch and MultiBufferSource removed.
-        // Text rendering on gun models needs re-implementation with new rendering API.
-        // TODO: Re-implement text rendering using SubmitNodeCollector.submitCustomGeometry or Font.prepareText
+        poseStack.rotate(Axis.ZP.rotationDegrees(180f));
+        Matrix3f normal = new Matrix3f(poseStack.last().normal());
+        Matrix4f pose = new Matrix4f(poseStack.last().pose());
+
+        // 和枪械模型共用顶点缓冲的都需要代理到渲染结束后渲染
+        bedrockModel.delegateRender((poseStack1, vertexBuffer1, transformType1, light1, overlay1) -> {
+            Font font = Minecraft.getInstance().font;
+            boolean shadow = textShow.isShadow();
+            int color = textShow.getColorInt();
+            float scale = textShow.getScale();
+            int packLight = LightCoordsUtil.pack(textShow.getTextLight(), textShow.getTextLight());
+            int width = font.width(text);
+            int xOffset;
+            switch (textShow.getAlign()) {
+                case CENTER -> xOffset = width / 2;
+                case RIGHT -> xOffset = width;
+                default -> xOffset = 0;
+            }
+
+            PoseStack poseStack2 = new PoseStack();
+            poseStack2.last().normal().mul(normal);
+            poseStack2.last().pose().mul(pose);
+            poseStack2.scale(2 / 300f * scale, -2 / 300f * scale, -2 / 300f);
+
+            // 26.3 GUI text goes through SubmitNodeCollector; the extract() path already submits it.
+        });
     }
 }

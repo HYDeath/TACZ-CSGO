@@ -2,11 +2,10 @@ package com.tacz.guns.client.resource.manager;
 
 import com.google.common.collect.Maps;
 import com.google.gson.JsonParseException;
-import com.google.gson.Strictness;
-import com.google.gson.stream.JsonReader;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.resource.CommonAssetsManager;
+import com.tacz.guns.util.ResourceScanner;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -31,11 +30,7 @@ public class PackInfoManager extends SimplePreparableReloadListener<Map<String, 
         for (String namespaces : manager.getNamespaces()) {
             manager.getResource(Identifier.fromNamespaceAndPath(namespaces, PACK_INFO_NAME)).ifPresent(rl -> {
                 try (Reader reader = rl.openAsReader()) {
-                    // Gun packs are documented and shipped as JSON-with-comments. Gson 2.14 is
-                    // strict by default, unlike the older runtime this code was ported from.
-                    JsonReader jsonReader = CommonAssetsManager.GSON.newJsonReader(reader);
-                    jsonReader.setStrictness(Strictness.LENIENT);
-                    PackInfo packInfo = CommonAssetsManager.GSON.fromJson(jsonReader, PackInfo.class);
+                    PackInfo packInfo = ResourceScanner.fromJsonLenient(CommonAssetsManager.GSON, reader, PackInfo.class);
                     PackInfo packInfo1 = output.put(namespaces, packInfo);
                     if (packInfo1 != null) {
                         throw new IllegalStateException("Duplicate data file ignored with namespace " + namespaces);
