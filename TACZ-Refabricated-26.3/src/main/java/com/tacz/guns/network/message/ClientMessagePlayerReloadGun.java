@@ -2,15 +2,17 @@ package com.tacz.guns.network.message;
 
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.entity.IGunOperator;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
-public class ClientMessagePlayerReloadGun implements FabricPacket {
-    public static final PacketType<ClientMessagePlayerReloadGun> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_player_reload"), ClientMessagePlayerReloadGun::new);
+public class ClientMessagePlayerReloadGun implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_player_reload");
+    public static final CustomPacketPayload.Type<ClientMessagePlayerReloadGun> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<FriendlyByteBuf, ClientMessagePlayerReloadGun> CODEC = StreamCodec.ofMember(ClientMessagePlayerReloadGun::write, ClientMessagePlayerReloadGun::new);
 
     public ClientMessagePlayerReloadGun() {
 
@@ -20,13 +22,12 @@ public class ClientMessagePlayerReloadGun implements FabricPacket {
         this();
     }
 
-    @Override
-    public void write(FriendlyByteBuf buf) {
+        public void write(FriendlyByteBuf buf) {
 
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 

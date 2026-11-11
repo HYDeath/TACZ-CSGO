@@ -2,15 +2,17 @@ package com.tacz.guns.network.message;
 
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.client.event.SwapItemWithOffHand;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-public class ServerMessageSwapItem implements FabricPacket {
-    public static final PacketType<ServerMessageSwapItem> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_swap_item"), ServerMessageSwapItem::new);
+public class ServerMessageSwapItem implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_swap_item");
+    public static final CustomPacketPayload.Type<ServerMessageSwapItem> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<FriendlyByteBuf, ServerMessageSwapItem> CODEC = StreamCodec.ofMember(ServerMessageSwapItem::write, ServerMessageSwapItem::new);
 
     public ServerMessageSwapItem() {
 
@@ -20,13 +22,12 @@ public class ServerMessageSwapItem implements FabricPacket {
         this();
     }
 
-    @Override
-    public void write(FriendlyByteBuf buf) {
+        public void write(FriendlyByteBuf buf) {
 
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 

@@ -1,22 +1,16 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "tacz:ingots/iron"
-      },
-      "count": 21
+      "item": "#c:ingots/iron",
+      "count": 3
     },
     {
-      "item": {
-        "tag": "tacz:ingots/copper"
-      },
-      "count": 249
+      "item": "#c:ingots/copper",
+      "count": 30
     },
     {
-      "item": {
-        "tag": "tacz:gunpowder"
-      },
-      "count": 125
+      "item": "#c:gunpowders",
+      "count": 12
     }
   ],
   "result": {
@@ -25,6 +19,5 @@
     "id": "tacz:rpg_rocket",
     "count": 3
   },
-  "type": "tacz:gun_smith_table_crafting",
-  "yaoguang_ammo_cost_scaled": true
+  "type": "tacz:gun_smith_table_crafting"
 }

@@ -25,6 +25,6 @@ public final class CommonRegistry {
     }
 
     public static void onAddPackFinders(AddPackFindersEvent event) {
-        event.addRepositorySource(GunPackLoader.sourceFor(event.getPackType()));
+        event.addRepositorySource(GunPackLoader.INSTANCE);
     }
 }

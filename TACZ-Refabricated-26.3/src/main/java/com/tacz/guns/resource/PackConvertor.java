@@ -152,6 +152,10 @@ public class PackConvertor {
             if (matcher.find()) {
                 String namespace = matcher.group(1);
                 String path = matcher.group(2);
+                // 26.2 的数据包目录是【单数】recipe/，不再是 1.20 时代的 recipes/
+                // （vanilla jar 里只有 data/minecraft/recipe/，已核实）。
+                // 旧枪包转换器若仍写 recipes/，产出的配方会被原版数据包加载器整个忽略 ——
+                // 表现为「转换成功但工作台里没有该枪包的任何配方」。
                 String newPath = "data/" + namespace + "/recipe/" + path;
 
                 try (InputStream stream = oldPack.getInputStream(entry)) {

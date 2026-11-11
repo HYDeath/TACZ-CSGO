@@ -1,7 +1,0 @@
-{
-  "name": "bluearchive.attachment.scope.midori.name",
-  "tooltip": "bluearchive.attachment.scope.midori.tooltip",
-  "display": "bluearchive:scope_midori_display",
-  "data": "bluearchive:scope_midori_data",
-  "type": "scope"
-}

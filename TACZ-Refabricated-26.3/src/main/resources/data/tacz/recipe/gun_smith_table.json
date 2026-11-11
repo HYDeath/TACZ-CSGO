@@ -1,5 +1,8 @@
 {
   "type": "minecraft:crafting_shaped",
+  "result": {
+    "id": "tacz:gun_smith_table"
+  },
   "pattern": [
     "LLL",
     "IBI",
@@ -7,10 +10,7 @@
   ],
   "key": {
     "L": "#minecraft:logs",
-    "I": "#tacz:ingots/iron",
+    "I": "#c:ingots/iron",
     "B": "minecraft:iron_block"
-  },
-  "result": {
-    "id": "tacz:gun_smith_table"
   }
 }

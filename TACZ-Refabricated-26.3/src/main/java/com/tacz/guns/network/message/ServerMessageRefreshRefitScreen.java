@@ -5,16 +5,18 @@ import com.tacz.guns.client.gui.GunRefitScreen;
 import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-public class ServerMessageRefreshRefitScreen implements FabricPacket {
-    public static final PacketType<ServerMessageRefreshRefitScreen> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_refresh_refit_screen"), ServerMessageRefreshRefitScreen::new);
+public class ServerMessageRefreshRefitScreen implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_refresh_refit_screen");
+    public static final CustomPacketPayload.Type<ServerMessageRefreshRefitScreen> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<FriendlyByteBuf, ServerMessageRefreshRefitScreen> CODEC = StreamCodec.ofMember(ServerMessageRefreshRefitScreen::write, ServerMessageRefreshRefitScreen::new);
 
     public ServerMessageRefreshRefitScreen() {
 
@@ -24,13 +26,12 @@ public class ServerMessageRefreshRefitScreen implements FabricPacket {
         this();
     }
 
-    @Override
-    public void write(FriendlyByteBuf buf) {
+        public void write(FriendlyByteBuf buf) {
 
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 
@@ -42,7 +43,7 @@ public class ServerMessageRefreshRefitScreen implements FabricPacket {
     @Environment(EnvType.CLIENT)
     private static void updateScreen() {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && com.tacz.guns.client.compat.TaczClientAccess.screen(Minecraft.getInstance()) instanceof GunRefitScreen screen) {
+        if (player != null && Minecraft.getInstance().gui.screen() instanceof GunRefitScreen screen) {
             screen.init();
             // 刷新配件数据，客户端的
             AttachmentPropertyManager.postChangeEvent(player, player.getMainHandItem());

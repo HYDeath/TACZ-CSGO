@@ -1,8 +1,0 @@
-{
-  "hidden": false,
-  "name": "cs2_wt.attachment.scope_awp.name",
-  "display": "cs2_wt:scope_awp_display",
-  "data": "cs2_wt:scope_awp_data",
-  "type": "scope",
-  "sort": 100
-}

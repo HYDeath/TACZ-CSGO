@@ -34,7 +34,7 @@ public class GunDisplay implements IDisplay {
     @SerializedName("hud_empty")
     private Identifier hudEmptyTextureLocation;
     @Nullable
-    @SerializedName(value = "slot", alternate = {"slot_texture"})
+    @SerializedName("slot")
     private Identifier slotTextureLocation;
     @NotNull
     @SerializedName("ammo_count_style")
@@ -94,9 +94,6 @@ public class GunDisplay implements IDisplay {
     private Map<String, TextShow> textShows = Maps.newHashMap();
     @SerializedName("show_crosshair")
     private boolean showCrosshair = false;
-    @Nullable
-    @SerializedName("allow_aim")
-    private Boolean allowAim;
     @SerializedName("controllable")
     private EnumMap<FireMode, ControllableData> controllableData = Maps.newEnumMap(FireMode.class);
     @SerializedName("laser")
@@ -228,11 +225,6 @@ public class GunDisplay implements IDisplay {
 
     public boolean isShowCrosshair() {
         return showCrosshair;
-    }
-
-    @Nullable
-    public Boolean getAllowAim() {
-        return allowAim;
     }
 
     public EnumMap<FireMode, ControllableData> getControllableData() {

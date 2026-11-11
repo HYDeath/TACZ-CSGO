@@ -1,41 +1,53 @@
 package com.tacz.guns.entity.sync.core;
 
-import com.mojang.serialization.Codec;
-import com.tacz.guns.GunMod;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import cn.sh1rocu.tacz.util.forge.LazyOptional;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.world.entity.Entity;
 
+import java.util.Collections;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 
+/**
+ * 26.2: CCA 5.2.3 与 Mojang 映射不兼容，改用 WeakHashMap 存储实体数据
+ */
 public class DataHolderCapabilityProvider {
-    private static final Codec<DataHolderCapabilityProvider> CODEC = CompoundTag.CODEC.xmap(
-            tag -> {
-                DataHolderCapabilityProvider provider = new DataHolderCapabilityProvider();
-                provider.readFromNbt(tag);
-                return provider;
-            },
-            provider -> {
-                CompoundTag tag = new CompoundTag();
-                provider.writeToNbt(tag);
-                return tag;
-            }
-    );
-
-    public static final AttachmentType<DataHolderCapabilityProvider> CAPABILITY = AttachmentRegistry.<DataHolderCapabilityProvider>builder()
-            .initializer(DataHolderCapabilityProvider::new)
-            .persistent(CODEC)
-            .copyOnDeath()
-            .buildAndRegister(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "synced_entity_data"));
+    // Integrated client and server threads share this static map. A plain WeakHashMap can corrupt
+    // itself under concurrent access, so all lifecycle operations must be synchronized.
+    private static final Map<Entity, DataHolderCapabilityProvider> INSTANCES =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private final DataHolder holder = new DataHolder();
+    private final LazyOptional<DataHolder> optional = LazyOptional.of(() -> this.holder);
+
+    public static DataHolderCapabilityProvider get(Entity entity) {
+        synchronized (INSTANCES) {
+            return INSTANCES.computeIfAbsent(entity, e -> new DataHolderCapabilityProvider());
+        }
+    }
+
+    public static Optional<DataHolderCapabilityProvider> maybeGet(Entity entity) {
+        synchronized (INSTANCES) {
+            return Optional.ofNullable(INSTANCES.get(entity));
+        }
+    }
+
+    public static void remove(Entity entity) {
+        synchronized (INSTANCES) {
+            INSTANCES.remove(entity);
+        }
+    }
+
+    public void invalidate() {
+        this.optional.invalidate();
+    }
 
     public Optional<DataHolder> getDataHolder() {
-        return Optional.of(this.holder);
+        return optional.resolve();
     }
 
     private ListTag serializeNBT() {
@@ -73,11 +85,11 @@ public class DataHolderCapabilityProvider {
         });
     }
 
-    public void readFromNbt(@NotNull CompoundTag tag) {
+    public void readFromNbt(CompoundTag tag) {
         deserializeNBT(tag.getListOrEmpty("DataHolder"));
     }
 
-    public void writeToNbt(@NotNull CompoundTag tag) {
+    public void writeToNbt(CompoundTag tag) {
         ListTag listTag = serializeNBT();
         tag.put("DataHolder", listTag);
     }

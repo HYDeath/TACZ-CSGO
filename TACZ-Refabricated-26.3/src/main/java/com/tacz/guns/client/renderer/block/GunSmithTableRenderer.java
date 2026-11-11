@@ -10,27 +10,37 @@ import com.tacz.guns.block.entity.GunSmithTableBlockEntity;
 import com.tacz.guns.client.model.bedrock.BedrockModel;
 import com.tacz.guns.client.resource.index.ClientBlockIndex;
 import com.tacz.guns.config.client.RenderConfig;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
-public class GunSmithTableRenderer implements BlockEntityRenderer<GunSmithTableBlockEntity, GunSmithTableRenderer.State> {
+public class GunSmithTableRenderer implements BlockEntityRenderer<GunSmithTableBlockEntity, GunSmithTableRenderer.GunSmithTableRenderState> {
+
     public GunSmithTableRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    /** Custom render state that caches block entity data for render-thread use */
+    public static class GunSmithTableRenderState extends BlockEntityRenderState {
+        public ClientBlockIndex blockIndex;
+        public Direction facing;
+        public float rotation;
+        public boolean isRoot;
+    }
+
+    @Override
+    public GunSmithTableRenderState createRenderState() {
+        return new GunSmithTableRenderState();
     }
 
     public Optional<ClientBlockIndex> getIndex(GunSmithTableBlockEntity blockEntity) {
@@ -53,56 +63,48 @@ public class GunSmithTableRenderer implements BlockEntityRenderer<GunSmithTableB
     }
 
     @Override
-    public State createRenderState() {
-        return new State();
-    }
-
-    @Override
-    public void extractRenderState(GunSmithTableBlockEntity blockEntity, State state, float partialTick, Vec3 cameraPos, ModelFeatureRenderer.CrumblingOverlay crumblingOverlay) {
+    public void extractRenderState(GunSmithTableBlockEntity blockEntity, GunSmithTableRenderState state, float partialTick, net.minecraft.world.phys.Vec3 cameraPos, net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay crumblingOverlay) {
         BlockEntityRenderState.extractBase(blockEntity, state, crumblingOverlay);
-        state.blockEntity = blockEntity;
+        state.blockIndex = null;
+        state.isRoot = false;
+        getIndex(blockEntity).ifPresent(index -> {
+            state.blockIndex = index;
+            BlockState blockState = blockEntity.getBlockState();
+            if (blockState.getBlock() instanceof AbstractGunSmithTableBlock block) {
+                state.isRoot = block.isRoot(blockState);
+                state.facing = blockState.getValue(AbstractGunSmithTableBlock.FACING);
+                state.rotation = block.parseRotation(state.facing);
+            }
+        });
     }
 
     @Override
-    public void submit(State state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState) {
-        GunSmithTableBlockEntity blockEntity = state.blockEntity;
-        if (blockEntity == null) {
+    public void submit(GunSmithTableRenderState state, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState cameraState) {
+        ClientBlockIndex index = state.blockIndex;
+        if (index == null || !state.isRoot) {
+            return;
+        }
+        BedrockModel model = index.getModel();
+        Identifier texture = index.getTexture();
+        if (model == null) {
             return;
         }
         int combinedLightIn = state.lightCoords;
-        getIndex(blockEntity).ifPresent(index -> {
-            BedrockModel model = index.getModel();
-            Identifier texture = index.getTexture();
-            if (model == null) {
-                return;
-            }
-            MultiBufferSource.BufferSource bufferIn = com.tacz.guns.client.compat.TaczClientAccess.bufferSource();
-            BlockState blockState = blockEntity.getBlockState();
-            if (blockState.getBlock() instanceof AbstractGunSmithTableBlock block) {
-                if (!block.isRoot(blockState)) {
-                    return;
-                }
-                Direction facing = blockState.getValue(AbstractGunSmithTableBlock.FACING);
-                poseStack.pushPose();
-                poseStack.translate(0.5, 1.5, 0.5);
-                poseStack.rotate(Axis.ZN.rotationDegrees(180));
-                poseStack.rotate(Axis.YN.rotationDegrees(block.parseRotation(facing)));
-                RenderType renderType = RenderConfig.BLOCK_ENTITY_TRANSLUCENT.get() ?
-                        RenderTypes.entityTranslucent(texture, true) :
-                        RenderTypes.entityCutout(texture, true);
-                model.render(poseStack, ItemDisplayContext.NONE, renderType, combinedLightIn, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-                poseStack.popPose();
-            }
-            bufferIn.endBatch();
-        });
+        int combinedOverlayIn = OverlayTexture.NO_OVERLAY;
+
+        poseStack.pushPose();
+        poseStack.translate(0.5, 1.5, 0.5);
+        poseStack.mulPose(Axis.ZN.rotationDegrees(180));
+        poseStack.mulPose(Axis.YN.rotationDegrees(state.rotation));
+        RenderType renderType = RenderConfig.BLOCK_ENTITY_TRANSLUCENT.get() ?
+                RenderTypes.entityTranslucent(texture) :
+                RenderTypes.entityCutout(texture);
+        model.submit(poseStack, ItemDisplayContext.NONE, collector, renderType, combinedLightIn, combinedOverlayIn);
+        poseStack.popPose();
     }
 
     @Override
     public boolean shouldRenderOffScreen() {
         return true;
-    }
-
-    public static class State extends BlockEntityRenderState {
-        public GunSmithTableBlockEntity blockEntity;
     }
 }

@@ -1,5 +1,6 @@
 package com.tacz.guns.api.client.other;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -20,9 +21,11 @@ public interface KeepingItemRenderer {
     ItemStack getCurrentItem();
 
     /**
-     * 26.3 后第一人称物品状态在 {@code FirstPersonHandsAndItems}，不再挂在已删除的 ItemInHandRenderer 上。
+     * ItemInHandRenderer 通过 Mixin 的方式实现了此接口。
+     *
+     * @return 返回 ItemInHandRenderer 实例
      */
     static KeepingItemRenderer getRenderer() {
-        return com.tacz.guns.client.compat.ClientKeepingItemRenderer.INSTANCE;
+        return (KeepingItemRenderer) Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer();
     }
 }

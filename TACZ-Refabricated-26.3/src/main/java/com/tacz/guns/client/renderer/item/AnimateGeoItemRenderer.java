@@ -17,11 +17,9 @@ import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.sound.SoundPlayManager;
 import com.tacz.guns.util.math.MathUtil;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import cn.sh1rocu.tacz.util.forge.BlockEntityWithoutLevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -48,20 +46,34 @@ import java.util.List;
  * @param <CTX> 动画状态机上下文
  */
 public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX extends ItemAnimationStateContext>
-        extends BlockEntityWithoutLevelRenderer implements IFPGeoItemRenderer, BuiltinItemRendererRegistry.DynamicItemRenderer {
+        implements IFPGeoItemRenderer, BuiltinItemRendererRegistry.DynamicItemRenderer {
     @Nullable
     protected LuaAnimationStateMachine<CTX> stateMachine;
     protected M model;
 
     @Override
-    public void render(ItemStack stack, ItemDisplayContext mode, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
-        this.renderByItem(stack, mode, matrices, vertexConsumers, light, overlay);
+    public void render(ItemStack stack, ItemDisplayContext mode, PoseStack matrices, SubmitNodeCollector collector, int light, int overlay) {
+        // 第一人称<b>不</b>在这里处理。
+        //
+        // 该方法由 ItemModel(tacz:dynamic_item) 的 SpecialModelRenderer 调用，此时 vanilla 的
+        // ItemInHandRenderer#submitArmWithItem 已经施加了 applyItemArmTransform（±0.56/-0.52/-0.72）、
+        // 挥动动画和装备抬手动画，PoseStack 不再是上游 1.21.1 所预期的干净矩阵 ——
+        // 会导致枪相对摄像机位置/缩放错误，且移动时与 TACZ 动画叠加产生抖动。
+        //
+        // 正确入口是 ItemInHandRendererMixin#tacz$submitArmWithGun，它在 submitArmWithItem 的 HEAD
+        // 拦截并取消，语义与 SimpleBedrockModel 的 RenderHandEvent 注入点一致。详见该 mixin 注释。
+        //
+        // 这里仍需处理 firstPerson 分支的兜底：正常情况下走不到（mixin 已 cancel），
+        // 但如果 mixin 因故未生效，直接 return 也比画在错误位置好 —— 至少不会出现"双份枪"。
+        if (mode.firstPerson()) {
+            return;
+        }
+        this.renderByItem(stack, mode, matrices, collector, light, overlay);
     }
 
     public Identifier textureLocation;
 
     public AnimateGeoItemRenderer() {
-        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), null);
     }
 
     public void setModel(M model) {
@@ -208,7 +220,7 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         }
         Quaternionf quaternion = MathUtil.multiplyQuaternion(model.getCameraAnimationObject().rotationQuaternion, multiplier);
         PoseStack poseStack = event.getPoseStack();
-        poseStack.rotate(quaternion);
+        poseStack.mulPose(quaternion);
     }
 
     /**
@@ -219,9 +231,10 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     }
 
     /**
-     * 渲染第一人称，暂时只用于玩家，入口参见 {@link com.tacz.guns.client.event.FirstPersonRenderEvent}
+     * 渲染第一人称。26.2 入口：客户端 ItemModel(tacz:dynamic_item) -> TaczDynamicItemModel 的
+     * SpecialModelRenderer -> AnimateGeoItemRenderer#render 的 mode.firstPerson() 分支。
      */
-    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector submitNodeCollector,
+    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                                   int light, float partialTick) {
         M model = getModel(stack);
         if (model != null) {
@@ -230,8 +243,8 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
             float yRotOffset = Mth.lerp(partialTick, player.yBobO, player.yBob);
             float xRot = player.getViewXRot(partialTick) - xRotOffset;
             float yRot = player.getViewYRot(partialTick) - yRotOffset;
-            poseStack.rotate(Axis.XP.rotationDegrees(xRot * -0.1F));
-            poseStack.rotate(Axis.YP.rotationDegrees(yRot * -0.1F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(xRot * -0.1F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(yRot * -0.1F));
             BedrockPart rootNode = model.getRootNode();
             if (rootNode != null) {
                 xRot = (float) Math.tanh(xRot / 25) * 25;
@@ -245,7 +258,7 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
             // 从渲染原点 (0, 24, 0) 移动到模型原点 (0, 0, 0)
             poseStack.translate(0, 1.5f, 0);
             // 基岩版模型是上下颠倒的，需要翻转过来。
-            poseStack.rotate(Axis.ZP.rotationDegrees(180f));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
             doExtraTransforms(poseStack, model, stack);
 
             var stateMachine = getStateMachine(stack);
@@ -256,7 +269,7 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
                 stateMachine.update();
             }
 
-            model.render(poseStack, ctx, getRenderType(stack), light, OverlayTexture.NO_OVERLAY);
+            model.submit(poseStack, ctx, collector, getRenderType(stack), light, OverlayTexture.NO_OVERLAY);
 
             // 渲染结束后清除动画变换
             model.cleanAnimationTransform();
@@ -265,25 +278,19 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     }
 
     @ParametersAreNonnullByDefault
-    @Override
-    public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, MultiBufferSource bufferSource,
+    public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                              int light, int overlay) {
         if (ctx.firstPerson()) return;
         M model = getModel(stack);
         if (model != null) {
             poseStack.pushPose();
+            // 从渲染原点 (0, 24, 0) 移动到模型原点 (0, 0, 0)
             poseStack.translate(0.5, 1.5f, 0.5);
-            poseStack.rotate(Axis.ZP.rotationDegrees(180f));
-            var stateMachine = getStateMachine(stack);
-            if (stateMachine != null) {
-                stateMachine.processContextIfExist(context -> updateContext(context, stack,
-                        Minecraft.getInstance().player, 0));
-                stateMachine.update();
-            }
-            model.render(poseStack, ctx, RenderTypes.entityCutout(
+            // 基岩版模型是上下颠倒的，需要翻转过来。
+            poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
+            model.submit(poseStack, ctx, collector, RenderTypes.entityCutout(
                     getTextureLocation(stack)
             ), light, overlay);
-            model.cleanAnimationTransform();
             poseStack.popPose();
         }
     }

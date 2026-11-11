@@ -1,78 +1,109 @@
 package com.tacz.guns.mixin.client;
 
+import cn.sh1rocu.simplebedrockmodel.api.event.RenderTickEvent;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.api.client.event.RenderItemInHandBobEvent;
 import com.tacz.guns.api.client.event.RenderLevelBobEvent;
+import com.tacz.guns.client.render.scope.ScopeMaskRenderer;
 import com.tacz.guns.client.renderer.other.GunHurtBobTweak;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import org.joml.Matrix4fc;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/** 26.2 bob hooks using CameraRenderState signatures. */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
-    @Unique
-    private int tacz$itemInHandRenderDepth;
+    @Shadow @Final private Minecraft minecraft;
 
-    /**
-     * 26.1.2 中 getFov 已从 GameRenderer 移除（迁移到 Camera），无法再用它来区分
-     * 当前是渲染 Level 还是渲染 HandWithItem。bobHurt/bobView 现在只在
-     * renderItemInHand 与 renderLevel 这两个方法中被调用，因此改为直接在这两个方法上标记上下文。
-     */
+    @Unique
+    private boolean tacz$renderingItemInHand;
+
     @Inject(method = "renderItemInHand", at = @At("HEAD"))
-    private void tacz$markItemInHandContext(CameraRenderState cameraRenderState, PlayerRenderState playerRenderState, GpuTextureView lightmap, CallbackInfo ci) {
-        this.tacz$itemInHandRenderDepth++;
+    private void tacz$beginHandPass(CameraRenderState cameraState,
+                                    float partialTick,
+                                    Matrix4fc projection,
+                                    CallbackInfo ci) {
+        this.tacz$renderingItemInHand = true;
+        // renderAllFeatures 每帧被调用多次（世界一次、手持一次），
+        // 瞄具只存在于手持那次。掩码必须只在那次绘制，否则世界那次会先把
+        // target 清空，把手持那次的结果冲掉。
+        ScopeMaskRenderer.setInHandPass(true);
     }
 
     @Inject(method = "renderItemInHand", at = @At("RETURN"))
-    private void tacz$clearItemInHandContext(CameraRenderState cameraRenderState, PlayerRenderState playerRenderState, GpuTextureView lightmap, CallbackInfo ci) {
-        this.tacz$itemInHandRenderDepth = Math.max(0, this.tacz$itemInHandRenderDepth - 1);
+    private void tacz$endHandPass(CameraRenderState cameraState,
+                                  float partialTick,
+                                  Matrix4fc projection,
+                                  CallbackInfo ci) {
+        this.tacz$renderingItemInHand = false;
+        ScopeMaskRenderer.setInHandPass(false);
     }
 
     @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
-    public void onBobHurt(CameraRenderState cameraRenderState, PoseStack pMatrixStack, CallbackInfo ci) {
-        // 取消受伤导致的视角摇晃
-        if (cameraRenderState.entityRenderState.isPlayer && !cameraRenderState.entityRenderState.isDeadOrDying) {
-            if (GunHurtBobTweak.onHurtBobTweak(cameraRenderState.entityRenderState, pMatrixStack)) {
+    private void tacz$bobHurt(CameraRenderState cameraState, PoseStack poseStack, CallbackInfo ci) {
+        if (minecraft.getCameraEntity() instanceof LocalPlayer player && !player.isDeadOrDying()) {
+            float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            if (GunHurtBobTweak.onHurtBobTweak(player, poseStack, partialTick)) {
                 ci.cancel();
                 return;
             }
         }
-        // 触发其他事件
-        boolean cancel;
-        if (tacz$itemInHandRenderDepth > 0) {
-            var event = new RenderItemInHandBobEvent.BobHurt();
+
+        if (this.tacz$renderingItemInHand) {
+            RenderItemInHandBobEvent.BobHurt event = new RenderItemInHandBobEvent.BobHurt();
             RenderItemInHandBobEvent.HURT.invoker().post(event);
-            cancel = event.isCanceled();
+            if (event.isCanceled()) {
+                ci.cancel();
+            }
         } else {
-            var event = new RenderLevelBobEvent.BobHurt();
+            RenderLevelBobEvent.BobHurt event = new RenderLevelBobEvent.BobHurt();
             RenderLevelBobEvent.HURT.invoker().post(event);
-            cancel = event.isCanceled();
-        }
-        if (cancel) {
-            ci.cancel();
+            if (event.isCanceled()) {
+                ci.cancel();
+            }
         }
     }
 
     @Inject(method = "bobView", at = @At("HEAD"), cancellable = true)
-    public void onBobView(CameraRenderState cameraRenderState, PoseStack pMatrixStack, CallbackInfo ci) {
-        boolean cancel;
-        if (tacz$itemInHandRenderDepth > 0) {
-            var event = new RenderItemInHandBobEvent.BobView();
+    private void tacz$bobView(CameraRenderState cameraState, PoseStack poseStack, CallbackInfo ci) {
+        if (this.tacz$renderingItemInHand) {
+            RenderItemInHandBobEvent.BobView event = new RenderItemInHandBobEvent.BobView();
             RenderItemInHandBobEvent.VIEW.invoker().post(event);
-            cancel = event.isCanceled();
+            if (event.isCanceled()) {
+                ci.cancel();
+            }
         } else {
-            var event = new RenderLevelBobEvent.BobView();
+            RenderLevelBobEvent.BobView event = new RenderLevelBobEvent.BobView();
             RenderLevelBobEvent.VIEW.invoker().post(event);
-            cancel = event.isCanceled();
+            if (event.isCanceled()) {
+                ci.cancel();
+            }
         }
-        if (cancel) {
-            ci.cancel();
-        }
+    }
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void tacz$renderTickStart(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
+        RenderTickEvent.EVENT.invoker().onRenderTick(new RenderTickEvent(
+                RenderTickEvent.Phase.START,
+                deltaTracker.getGameTimeDeltaPartialTick(false)
+        ));
+    }
+
+    @Inject(method = "render", at = @At("RETURN"))
+    private void tacz$renderTickEnd(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
+        RenderTickEvent.EVENT.invoker().onRenderTick(new RenderTickEvent(
+                RenderTickEvent.Phase.END,
+                deltaTracker.getGameTimeDeltaPartialTick(false)
+        ));
     }
 }

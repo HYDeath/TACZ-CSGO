@@ -9,7 +9,6 @@ import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.GunProperties;
 import com.tacz.guns.api.GunProperty;
 import com.tacz.guns.api.entity.IGunOperator;
-import com.tacz.guns.api.entity.GunHitZone;
 import com.tacz.guns.api.entity.ITargetEntity;
 import com.tacz.guns.api.entity.KnockBackModifier;
 import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
@@ -17,9 +16,6 @@ import com.tacz.guns.api.event.common.EntityKillByGunEvent;
 import com.tacz.guns.api.event.server.AmmoHitBlockEvent;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
 import com.tacz.guns.client.particle.AmmoParticleSpawner;
-import com.tacz.guns.combat.CombatDamageModel;
-import com.tacz.guns.combat.CombatProfile;
-import com.tacz.guns.combat.GunProtectionModel;
 import com.tacz.guns.config.common.AmmoConfig;
 import com.tacz.guns.config.sync.SyncConfig;
 import com.tacz.guns.entity.shooter.ShooterDataHolder;
@@ -28,7 +24,6 @@ import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.event.ServerMessageGunHurt;
 import com.tacz.guns.network.message.event.ServerMessageGunKill;
 import com.tacz.guns.particles.BulletHoleOption;
-import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
 import com.tacz.guns.resource.modifier.custom.DamageModifier;
 import com.tacz.guns.resource.modifier.custom.ExplosionModifier;
@@ -45,12 +40,13 @@ import com.tacz.guns.util.block.BlockRayTrace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
@@ -59,9 +55,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -93,7 +86,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
             .noSummon().noSave().fireImmune()
             .sized(0.0625F, 0.0625F)
             .clientTrackingRange(5).updateInterval(5)
-            .build(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, Identifier.parse("tacz:bullet")));
+            .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("tacz", "kinetic_bullet")));
     public static final TagKey<EntityType<?>> USE_MAGIC_DAMAGE_ON = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse("tacz:use_magic_damage_on"));
     public static final TagKey<EntityType<?>> USE_VOID_DAMAGE_ON = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse("tacz:use_void_damage_on"));
     public static final TagKey<EntityType<?>> PRETEND_MELEE_DAMAGE_ON = TagKey.create(Registries.ENTITY_TYPE, Identifier.parse("tacz:pretend_melee_damage_on"));
@@ -155,8 +148,6 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
     private float armorIgnore;
     private float headShot;
     private float shotDamageMultiplier = 1f;
-    private CombatProfile combatProfile = CombatProfile.DEFAULT;
-    private float closeDamage;
 
     public EntityKineticBullet(EntityType<? extends Projectile> type, Level worldIn) {
         super(type, worldIn);
@@ -202,10 +193,6 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         this.igniteEntityTime = Math.max(modifyProperty(IGNITE_ENTITY_TIME, Integer.class, bulletData.getIgniteEntityTime()), 0);
         this.igniteBlock = modifyProperty(IGNITE_BLOCK, Boolean.class, bulletData.getIgnite().isIgniteBlock() || ignite.isIgniteBlock());
         this.damageAmount = cacheProperty.getCache(DamageModifier.ID);
-        this.closeDamage = this.damageAmount.isEmpty() ? 0.0F : Math.max(this.damageAmount.getFirst().getDamage(), 0.0F);
-        var gunIndex = CommonAssetsManager.get().getGunIndex(gunId);
-        String indexType = gunIndex == null ? null : gunIndex.getType();
-        this.combatProfile = CombatProfile.resolve(gunId, gunData.getCombatProfile(), indexType, bulletData.getBulletAmount());
         this.distanceAmount = modifyProperty(GunProperties.EFFECTIVE_RANGE, Float.class, cacheProperty.getCache(GunProperties.EFFECTIVE_RANGE));
         int pierce = modifyProperty(GunProperties.PIERCE, Integer.class, cacheProperty.getCache(GunProperties.PIERCE));
         this.pierce = Mth.clamp(pierce, 1, Integer.MAX_VALUE);
@@ -250,16 +237,19 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
     }
 
     @Override
-    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override
     public void tick() {
         super.tick();
+        // 调用 TaC 子弹服务器事件
         this.onBulletTick();
+        // 粒子效果
         if (this.level().isClientSide()) {
             AmmoParticleSpawner.addParticle(this);
         }
+        // 子弹模型的旋转与抛物线
         Vec3 movement = this.getDeltaMovement();
         double x = movement.x;
         double y = movement.y;
@@ -267,27 +257,34 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         double distance = movement.horizontalDistance();
         this.setYRot((float) Math.toDegrees(Mth.atan2(x, z)));
         this.setXRot((float) Math.toDegrees(Mth.atan2(y, distance)));
+        // 子弹初始的朝向设置
         if (this.xRotO == 0.0F && this.yRotO == 0.0F) {
             this.yRotO = this.getYRot();
             this.xRotO = this.getXRot();
         }
+        // 子弹运动时的旋转（不包含自转）
         this.setXRot(lerpRotation(this.xRotO, this.getXRot()));
         this.setYRot(lerpRotation(this.yRotO, this.getYRot()));
+        // 子弹位置更新
         double nextPosX = this.getX() + x;
         double nextPosY = this.getY() + y;
         double nextPosZ = this.getZ() + z;
         this.setPos(nextPosX, nextPosY, nextPosZ);
         float friction = this.friction;
         float gravity = this.gravity;
+        // 子弹入水后的调整
         if (this.isInWater()) {
             for (int i = 0; i < 4; i++) {
                 this.level().addParticle(ParticleTypes.BUBBLE, nextPosX - x * 0.25F, nextPosY - y * 0.25F, nextPosZ - z * 0.25F, x, y, z);
             }
+            // 在水中的阻力
             friction = 0.4F;
             gravity *= 0.6F;
         }
+        // 重力与阻力更新速度状态
         this.setDeltaMovement(this.getDeltaMovement().scale(1 - friction));
         this.setDeltaMovement(this.getDeltaMovement().add(0, -gravity, 0));
+        // 子弹生命结束
         if (this.tickCount >= this.life - 1) {
             this.discard();
         }
@@ -409,14 +406,11 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         // 攻击者
         LivingEntity attacker = owner instanceof LivingEntity ? (LivingEntity) owner : null;
         var sources = createDamageSources(MaybeMultipartEntity.of(entity));
-        GunHitZone hitZone = result.getHitZone();
-        boolean headshot = hitZone == GunHitZone.HEAD;
-        float damage = this.getDamage(result.getLocation(), hitZone);
+        boolean headshot = result.isHeadshot();
+        float damage = this.getDamage(result.getLocation());
         float headShotMultiplier = Math.max(this.headShot, 0);
         // 发布Pre事件
-        var preEvent = new EntityHurtByGunEvent.Pre(this, entity, attacker, this.gunId, this.gunDisplayId,
-                damage, sources, headshot, headShotMultiplier, hitZone, result.getLocation(),
-                result.getTravelDistance(), LogicalSide.SERVER);
+        var preEvent = new EntityHurtByGunEvent.Pre(this, entity, attacker, this.gunId, this.gunDisplayId, damage, sources, headshot, headShotMultiplier, LogicalSide.SERVER);
         EntityHurtByGunEvent.PRE.invoker().post(preEvent);
         if (preEvent.isCanceled()) {
             return;
@@ -430,12 +424,6 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         damage = preEvent.getBaseAmount();
         sources = Pair.of(preEvent.getDamageSource(NON_ARMOR_PIERCING), preEvent.getDamageSource(ARMOR_PIERCING));
         headshot = preEvent.isHeadShot();
-        hitZone = preEvent.getHitZone();
-        if (headshot && hitZone != GunHitZone.HEAD) {
-            hitZone = GunHitZone.HEAD;
-        } else if (!headshot && hitZone == GunHitZone.HEAD) {
-            hitZone = GunHitZone.CHEST_ARMS;
-        }
         headShotMultiplier = preEvent.getHeadshotMultiplier();
         if (entity == null) {
             return;
@@ -448,8 +436,11 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
                 serverLevel.sendParticles(ParticleTypes.LAVA, entity.getX(), entity.getY() + entity.getEyeHeight(), entity.getZ(), 1, 0, 0, 0, 0);
             }
         }
-        // 20-HP profile damage already includes the authoritative hit-zone result.
-        damage = applyGunProtection(parts.core(), hitZone, damage);
+        // TODO 暴击判定（不是爆头）暴击判定内部逻辑，需要输出一个是否暴击的 flag
+        if (headshot) {
+            // 默认爆头伤害是 1x
+            damage *= headShotMultiplier;
+        }
         // 对 LivingEntity 进行击退强度的自定义
         if (parts.core() instanceof LivingEntity livingCore) {
             // 取消击退效果，设定自己的击退强度
@@ -466,7 +457,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         // 爆炸逻辑
         if (this.explosion) {
             // 取消无敌时间
-            parts.core().setInvulnerableTime(0);
+            parts.core().invulnerableTime = 0;
             ExplodeUtil.createExplosion(this.getOwner(), this, this.explosionDamage, this.explosionRadius, this.explosionKnockback, this.explosionDestroyBlock, result.getLocation());
         }
         // 只对 LivingEntity 执行击杀判定
@@ -480,9 +471,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
                     EntityKillByGunEvent.CALLBACK.invoker().post(killByGunEvent);
                     NetworkHandler.sendToDimension(new ServerMessageGunKill(getId(), livingCore.getId(), attackerId, newGunId, gunDisplayId, damage, headshot, headShotMultiplier), livingCore);
                 } else {
-                    EntityHurtByGunEvent.Post hurtByGunEvent = new EntityHurtByGunEvent.Post(this, livingCore, attacker,
-                            newGunId, gunDisplayId, damage, sources, headshot, headShotMultiplier, hitZone,
-                            result.getLocation(), result.getTravelDistance(), LogicalSide.SERVER);
+                    EntityHurtByGunEvent.Post hurtByGunEvent = new EntityHurtByGunEvent.Post(this, livingCore, attacker, newGunId, gunDisplayId, damage, sources, headshot, headShotMultiplier, LogicalSide.SERVER);
                     EntityHurtByGunEvent.POST.invoker().post(hurtByGunEvent);
                     NetworkHandler.sendToDimension(new ServerMessageGunHurt(getId(), livingCore.getId(), attackerId, newGunId, gunDisplayId, damage, headshot, headShotMultiplier), livingCore);
                 }
@@ -524,7 +513,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
             if (BaseFireBlock.canBePlacedAt(this.level(), offsetPos, result.getDirection())) {
                 BlockState fireState = BaseFireBlock.getState(this.level(), offsetPos);
                 this.level().setBlock(offsetPos, fireState, Block.UPDATE_ALL_IMMEDIATE);
-                ((ServerLevel) this.level()).sendParticles(ParticleTypes.LAVA, hitVec.x - 1.0 + this.random.nextDouble() * 2.0, hitVec.y, hitVec.z - 1.0 + this.random.nextDouble() * 2.0, 4, 0, 0, 0, 0);
+                ((ServerLevel) this.level()).sendParticles(ParticleTypes.LAVA, hitVec.x - 1.0 + this.getRandom().nextDouble() * 2.0, hitVec.y, hitVec.z - 1.0 + this.getRandom().nextDouble() * 2.0, 4, 0, 0, 0, 0);
             }
         }
         this.discard();
@@ -532,10 +521,6 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
 
     // 根据距离进行伤害衰减设计
     public float getDamage(Vec3 hitVec) {
-        return getDamage(hitVec, GunHitZone.CHEST_ARMS);
-    }
-
-    public float getDamage(Vec3 hitVec, GunHitZone hitZone) {
         // 如果忘记写最大值，那我就直接认为你伤害为 0
         float base = 0;
         // 遍历进行判断
@@ -550,34 +535,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         }
         // 让脚本修改枪械伤害
         float modifiedDamage = modifyProperty(GunProperties.DAMAGE, Float.class, base);
-        float runtimeDamage = Math.max(modifiedDamage * this.shotDamageMultiplier, 0F);
-        float closeRuntimeDamage = modifyProperty(GunProperties.DAMAGE, Float.class,
-                this.closeDamage * this.damageModifier);
-        return CombatDamageModel.apply(this.gunId, this.combatProfile, hitZone, runtimeDamage,
-                Math.max(closeRuntimeDamage * this.shotDamageMultiplier, 0F), playerDistance);
-    }
-
-    public double getTravelDistance(Vec3 hitVec) {
-        return this.startPos == null ? this.position().distanceTo(hitVec) : this.startPos.distanceTo(hitVec);
-    }
-
-    private float applyGunProtection(Entity target, GunHitZone hitZone, float damage) {
-        if (!(target instanceof LivingEntity living)) {
-            return damage;
-        }
-        net.minecraft.core.Holder<Enchantment> protection = level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-                .getOrThrow(Enchantments.PROTECTION);
-        int total = 0;
-        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            total += EnchantmentHelper.getItemEnchantmentLevel(protection, living.getItemBySlot(slot));
-        }
-        EquipmentSlot matchingSlot = switch (hitZone) {
-            case HEAD -> EquipmentSlot.HEAD;
-            case CHEST_ARMS, STOMACH -> EquipmentSlot.CHEST;
-            case LEGS -> EquipmentSlot.LEGS;
-        };
-        int matching = EnchantmentHelper.getItemEnchantmentLevel(protection, living.getItemBySlot(matchingSlot));
-        return GunProtectionModel.apply(damage, total, matching);
+        return Math.max(modifiedDamage * this.shotDamageMultiplier, 0F);
     }
 
     /**
@@ -628,18 +586,18 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
         float armorDamagePercent = Mth.clamp(this.armorIgnore, 0.0F, 1.0F);
         float normalDamagePercent = 1 - armorDamagePercent;
         // 取消无敌时间
-        parts.core().setInvulnerableTime(0);
+        parts.core().invulnerableTime = 0;
         // 普通伤害
         parts.hitPart().hurt(source1, damage * normalDamagePercent);
         // 取消无敌时间
-        parts.core().setInvulnerableTime(0);
+        parts.core().invulnerableTime = 0;
         // 穿甲伤害
         parts.hitPart().hurt(source2, damage * armorDamagePercent);
     }
 
     @Override
-    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket(net.minecraft.server.level.ServerEntity serverEntity) {
-        return IEntityAdditionalSpawnData.getEntitySpawningPacket(this, new ClientboundAddEntityPacket(this, serverEntity));
+    public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity entity) {
+        return IEntityAdditionalSpawnData.getEntitySpawningPacket(this);
     }
 
     @Override
@@ -669,12 +627,8 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
 
     @Override
     public void readSpawnData(FriendlyByteBuf additionalData) {
-        float xRot = additionalData.readFloat();
-        float yRot = additionalData.readFloat();
-        setXRot(xRot);
-        setYRot(yRot);
-        this.xRotO = xRot;
-        this.yRotO = yRot;
+        setXRot(additionalData.readFloat());
+        setYRot(additionalData.readFloat());
         setDeltaMovement(additionalData.readDouble(), additionalData.readDouble(), additionalData.readDouble());
         Entity entity = this.level().getEntity(additionalData.readInt());
         if (entity != null) {
@@ -742,11 +696,11 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
 
     public Optional<float[]> getTracerColorOverride() {
         var pd = ((IEntityPersistentData) this).tacz$getPersistentData();
-        var intsOpt = pd.getIntArray(TRACER_COLOR_OVERRIDER_KEY);
-        if (intsOpt.isEmpty()) {
+        var optInts = pd.getIntArray(TRACER_COLOR_OVERRIDER_KEY);
+        if (optInts.isEmpty()) {
             return Optional.empty();
-        } else {
-            var ints = intsOpt.get();
+        }
+        var ints = optInts.get();
             // 请避免使用 1 或者 2 个值的数组。
             // 此处 1~2 个值的分支仅为优雅地处理异常情况来代替崩溃所作的措施 :(
             switch (ints.length) {
@@ -775,12 +729,11 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
                     return Optional.of(new float[]{r, g, b, a});
                 }
             }
-        }
     }
 
     public float getTracerSizeOverride() {
         var pd = ((IEntityPersistentData) this).tacz$getPersistentData();
-        return pd.getFloatOr(TRACER_SIZE_OVERRIDER_KEY, 1);
+        return pd.contains(TRACER_SIZE_OVERRIDER_KEY) ? pd.getFloatOr(TRACER_SIZE_OVERRIDER_KEY, 1f) : 1;
     }
 
     @Override
@@ -794,18 +747,12 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
     public static class EntityResult {
         private final Entity entity;
         private final Vec3 hitVec;
-        private final GunHitZone hitZone;
-        private final double travelDistance;
+        private final boolean headshot;
 
         public EntityResult(Entity entity, Vec3 hitVec, boolean headshot) {
-            this(entity, hitVec, headshot ? GunHitZone.HEAD : GunHitZone.CHEST_ARMS, Double.NaN);
-        }
-
-        public EntityResult(Entity entity, Vec3 hitVec, GunHitZone hitZone, double travelDistance) {
             this.entity = entity;
             this.hitVec = hitVec;
-            this.hitZone = Objects.requireNonNull(hitZone);
-            this.travelDistance = travelDistance;
+            this.headshot = headshot;
         }
 
         // 子弹命中的实体
@@ -820,15 +767,7 @@ public class EntityKineticBullet extends Projectile implements IEntityAdditional
 
         // 是否为爆头
         public boolean isHeadshot() {
-            return this.hitZone == GunHitZone.HEAD;
-        }
-
-        public GunHitZone getHitZone() {
-            return hitZone;
-        }
-
-        public double getTravelDistance() {
-            return travelDistance;
+            return this.headshot;
         }
     }
 }

@@ -2,49 +2,41 @@ package com.tacz.guns.client.event;
 
 import cn.sh1rocu.simplebedrockmodel.api.event.RenderTickEvent;
 import com.tacz.guns.api.TimelessAPI;
-import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
-import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
 public class TickAnimationEvent {
-
     public static void tickAnimation(Minecraft client) {
         LocalPlayer player = client.player;
         if (player == null) {
             return;
         }
         ItemStack mainHandItem = player.getMainHandItem();
-        IGun gun = IGun.getIGunOrNull(mainHandItem);
-        if (gun == null) {
-            return;
-        }
         TimelessAPI.getGunDisplay(mainHandItem).ifPresent(gunIndex -> {
             var animationStateMachine = gunIndex.getAnimationStateMachine();
             if (animationStateMachine == null) {
                 return;
             }
-            String movementInput;
-            boolean reloadBlocking = IClientPlayerGunOperator.fromLocalPlayer(player)
-                    .getDataHolder().isReloadBlockingActions();
-            if (reloadBlocking || player.input == null) {
-                movementInput = GunAnimationConstant.INPUT_IDLE;
-            } else if (!player.isMovingSlowly() && player.isSprinting()
-                    && player.input.getMoveVector().length() > 0.01) {
-                movementInput = GunAnimationConstant.INPUT_RUN;
-            } else if (!player.isMovingSlowly() && player.input.getMoveVector().length() > 0.01) {
-                movementInput = GunAnimationConstant.INPUT_WALK;
-            } else {
-                movementInput = GunAnimationConstant.INPUT_IDLE;
+            // 群组服切世界导致的特殊 BUG 处理，正常情况不会遇到此问题
+            if (player.input == null) {
+                animationStateMachine.trigger(GunAnimationConstant.INPUT_IDLE);
+                return;
             }
-            animationStateMachine.trigger(movementInput);
+            if (!player.isMovingSlowly() && player.isSprinting()) {
+                // 如果玩家正在移动，播放移动动画，否则播放 idle 动画
+                animationStateMachine.trigger(GunAnimationConstant.INPUT_RUN);
+            } else if (!player.isMovingSlowly() && player.input.getMoveVector().length() > 0.01) {
+                animationStateMachine.trigger(GunAnimationConstant.INPUT_WALK);
+            } else {
+                animationStateMachine.trigger(GunAnimationConstant.INPUT_IDLE);
+            }
         });
     }
 

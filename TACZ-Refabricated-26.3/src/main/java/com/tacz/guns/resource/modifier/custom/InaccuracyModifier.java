@@ -18,7 +18,6 @@ import com.tacz.guns.resource.pojo.data.gun.GunFireModeAdjustData;
 import com.tacz.guns.resource.pojo.data.gun.InaccuracyType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -191,9 +190,7 @@ public class InaccuracyModifier implements IAttachmentModifier<Map<InaccuracyTyp
     @Override
     @Environment(EnvType.CLIENT)
     public int getDiagramsDataSize() {
-        // getPropertyDiagramsData 实际返回 4 项（腰射/蹲伏/趴下/瞄准扩散），此前写成 3
-        // 导致隐藏按钮 Y 坐标预估行数比实际少一行，与最后一行数值文本重叠
-        return 4;
+        return 3;
     }
 
     public static class InaccuracyJsonProperty extends JsonProperty<Map<InaccuracyType, Modifier>> {
@@ -219,9 +216,9 @@ public class InaccuracyModifier implements IAttachmentModifier<Map<InaccuracyTyp
             }
             // 添加文本提示
             if (inaccuracyAddend > 0) {
-                components.add(Component.translatable(decreaseKey).withStyle(ChatFormatting.RED));
+                components.add(Component.translatable(decreaseKey).withStyle(style -> style.withColor(0xFF5555)));
             } else if (inaccuracyAddend < 0) {
-                components.add(Component.translatable(increaseKey).withStyle(ChatFormatting.GREEN));
+                components.add(Component.translatable(increaseKey).withStyle(style -> style.withColor(0x55FF55)));
             }
         }
     }

@@ -1,13 +1,9 @@
 package com.tacz.guns.client.gui.components;
 
-import cn.sh1rocu.tacz.util.ScrollingTextUtil;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 
 import java.util.Collections;
@@ -36,9 +32,9 @@ public class FlatColorButton extends Button {
         return this;
     }
 
-    public void renderToolTip(GuiGraphicsExtractor graphics, Screen screen, int pMouseX, int pMouseY) {
-        if (this.isHovered && tooltips != null) {
-            graphics.setComponentTooltipForNextFrame(Screens.getMinecraft(screen).font, tooltips, pMouseX, pMouseY);
+    public void renderToolTip(GuiGraphicsExtractor graphics, int pMouseX, int pMouseY) {
+        if (this.isHovered && this.tooltips != null && !this.tooltips.isEmpty()) {
+            graphics.setTooltipForNextFrame(Minecraft.getInstance().font, this.tooltips, java.util.Optional.empty(), pMouseX, pMouseY);
         }
     }
 
@@ -57,13 +53,8 @@ public class FlatColorButton extends Button {
             graphics.fillGradient(this.getX() + this.width - 1, this.getY() + 1, this.getX() + this.width, this.getY() + this.height - 1, 0xff_F3EFE0, 0xff_F3EFE0);
             graphics.fillGradient(this.getX(), this.getY() + this.height - 1, this.getX() + this.width, this.getY() + this.height, 0xff_F3EFE0, 0xff_F3EFE0);
         }
-        ScrollingTextUtil.renderScrollingString(graphics, font, this.getMessage(), this.getX() + 2, this.getY(), this.getX() + this.width - 2, this.getY() + this.height, 0xFF_F3EFE0);
-        this.renderToolTip(graphics, com.tacz.guns.client.compat.TaczClientAccess.screen(minecraft), mouseX, mouseY);
-    }
-
-    @Override
-    public void onPress(InputWithModifiers input) {
-        this.onPress.onPress(this);
+        graphics.centeredText(font, this.getMessage(), this.getX() + this.width / 2, this.getY() + (this.height - 8) / 2, 0xFFF3EFE0);
+        this.renderToolTip(graphics, mouseX, mouseY);
     }
 
     public void setSelect(boolean select) {

@@ -1,7 +1,0 @@
-{
-  "name": "vvip.attachment.ammo_mod_vvip.name",
-  "display": "vvip:ammo_mod_vvip_display",
-  "data": "vvip:ammo_mod_vvip_data",
-  "tooltip": "vvip.attachment.ammo_mod_vvip.desc",
-  "type": "extended_mag"
-}

@@ -1,6 +1,5 @@
 package com.tacz.guns.client.resource;
 
-import com.github.mcmodderanchor.simplebedrockmodel.v1.client.handler.FirstPersonRenderHandler;
 import com.google.common.collect.Maps;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
@@ -60,7 +59,8 @@ public class ClientIndexManager {
 
             // 自动切一次枪，以便刷新状态机
             IClientPlayerGunOperator.fromLocalPlayer(player).draw(ItemStack.EMPTY);
-            FirstPersonRenderHandler.reset();
+            // 26.2 已解决: FirstPersonRenderHandler.reset() 的功能已由
+            // AnimateGeoItemRenderer.needReInit()/tryInit() 自动重初始化机制取代。
         }
     }
 
@@ -85,14 +85,6 @@ public class ClientIndexManager {
                 GunMod.LOGGER.warn("{} display file read fail!", displayId, exception);
             }
         });
-        ClientAssetsManager.INSTANCE.getMeleeDisplays().forEach(entry -> {
-            Identifier displayId = entry.getKey();
-            try {
-                GUN_DISPLAY.put(displayId, GunDisplayInstance.create(displayId, entry.getValue()));
-            } catch (IllegalArgumentException exception) {
-                GunMod.LOGGER.warn("{} melee display file read fail!", displayId, exception);
-            }
-        });
     }
 
     public static GunDisplayInstance getOrCreateGunDisplay(Identifier displayId) {
@@ -102,26 +94,6 @@ public class ClientIndexManager {
         }
         GunMod.LOGGER.warn("{} display instance is missing from cache", displayId);
         return null;
-    }
-
-    public static GunDisplayInstance getOrCreateMeleeDisplay(Identifier meleeId) {
-        GunDisplayInstance instance = GUN_DISPLAY.get(meleeId);
-        if (instance != null) {
-            return instance;
-        }
-        var display = ClientAssetsManager.INSTANCE.getMeleeDisplay(meleeId);
-        if (display == null) {
-            GunMod.LOGGER.warn("{} melee display is missing", meleeId);
-            return null;
-        }
-        try {
-            instance = GunDisplayInstance.create(meleeId, display);
-            GUN_DISPLAY.put(meleeId, instance);
-            return instance;
-        } catch (IllegalArgumentException exception) {
-            GunMod.LOGGER.warn("{} melee display file read fail!", meleeId, exception);
-            return null;
-        }
     }
 
     public static void loadAmmoIndex() {

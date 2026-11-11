@@ -1,7 +1,7 @@
 package com.tacz.guns.compat.iris.newly;
 
 /**
- * Iris 新版本的可选反射桥；26.1.2 使用 ShadowRenderingState 查询 shadow pass。
+ * 26.2 迁移: Iris 新版兼容层改为 no-op
  */
 public final class IrisCompatNewly {
     public static boolean isRenderShadow() {

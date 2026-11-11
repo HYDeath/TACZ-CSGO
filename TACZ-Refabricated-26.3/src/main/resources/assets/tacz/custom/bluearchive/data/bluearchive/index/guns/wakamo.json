@@ -1,9 +1,0 @@
-{
-  "name": "bluearchive.gun.wakamo.name",
-  "tooltip": "bluearchive.gun.wakamo.tooltip",
-  "display": "bluearchive:wakamo_display",
-  "data": "bluearchive:wakamo_data",
-  "type": "sniper",
-  "item_type": "modern_kinetic",
-  "sort": 994
-}

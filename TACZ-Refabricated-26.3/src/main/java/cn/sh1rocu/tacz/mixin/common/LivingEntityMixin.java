@@ -7,20 +7,19 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.tacz.guns.init.ModAttributes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.SwingAnimation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
@@ -29,15 +28,15 @@ public abstract class LivingEntityMixin {
 
     @ModifyReturnValue(method = "createLivingAttributes", at = @At("RETURN"))
     private static AttributeSupplier.Builder tacz$createLivingAttributes(AttributeSupplier.Builder original) {
-        return original.add(ModAttributes.BULLET_RESISTANCE);
+        return original.add(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(ModAttributes.BULLET_RESISTANCE));
     }
 
-    @Inject(method = "swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z", at = @At("HEAD"), cancellable = true)
-    private void tacz$swingHand(InteractionHand hand, SwingAnimation animation, boolean fromServer, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "swing(Lnet/minecraft/world/InteractionHand;Z)V", at = @At("HEAD"), cancellable = true)
+    private void tacz$swingHand(InteractionHand hand, boolean bl, CallbackInfo ci) {
         ItemStack stack = this.getItemInHand(hand);
         if (!stack.isEmpty() && stack.getItem() instanceof IItem swing) {
             if (swing.tacz$onEntitySwing(stack, (LivingEntity) (Object) this))
-                cir.setReturnValue(false);
+                ci.cancel();
         }
     }
 
@@ -85,7 +84,7 @@ public abstract class LivingEntityMixin {
     }
 
     @Inject(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getAttributeValue(Lnet/minecraft/core/Holder;)D"), cancellable = true)
-    private void tacz$shouldCancelKnockback(double strength, double xRatio, double zRatio, DamageSource source, float amount, boolean fromServer, CallbackInfo ci, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
+    private void tacz$shouldCancelKnockback(double strength, double xRatio, double zRatio, DamageSource source, float damage, boolean comesFromEffect, CallbackInfo ci, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
         if (eventRef.get().isCanceled())
             ci.cancel();
     }

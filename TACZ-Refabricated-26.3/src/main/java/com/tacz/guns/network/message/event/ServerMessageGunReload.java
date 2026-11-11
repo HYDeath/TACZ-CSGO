@@ -1,32 +1,31 @@
 package com.tacz.guns.network.message.event;
 
-import cn.sh1rocu.tacz.compat.YsmActionBridge;
-import cn.sh1rocu.tacz.util.BufUtil;
 import cn.sh1rocu.tacz.api.LogicalSide;
 import com.tacz.guns.GunMod;
-import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.event.common.GunReloadEvent;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
-public class ServerMessageGunReload implements FabricPacket {
-    public static final PacketType<ServerMessageGunReload> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_gun_reload"), ServerMessageGunReload::new);
+public class ServerMessageGunReload implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_gun_reload");
+    public static final CustomPacketPayload.Type<ServerMessageGunReload> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ServerMessageGunReload> CODEC = StreamCodec.ofMember(ServerMessageGunReload::write, ServerMessageGunReload::new);
 
     private final int shooterId;
     private final ItemStack gunItemStack;
 
-    public ServerMessageGunReload(FriendlyByteBuf buf) {
-        this(buf.readVarInt(), BufUtil.readItem(buf));
+    public ServerMessageGunReload(RegistryFriendlyByteBuf buf) {
+        this(buf.readVarInt(), ItemStack.STREAM_CODEC.decode(buf));
     }
 
     public ServerMessageGunReload(int shooterId, ItemStack gunItemStack) {
@@ -34,14 +33,13 @@ public class ServerMessageGunReload implements FabricPacket {
         this.gunItemStack = gunItemStack;
     }
 
-    @Override
-    public void write(FriendlyByteBuf buf) {
+        public void write(RegistryFriendlyByteBuf buf) {
         buf.writeVarInt(shooterId);
-        BufUtil.writeItem(buf, gunItemStack);
+        ItemStack.STREAM_CODEC.encode(buf, gunItemStack);
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 
@@ -57,17 +55,7 @@ public class ServerMessageGunReload implements FabricPacket {
             return;
         }
         if (level.getEntity(message.shooterId) instanceof LivingEntity shooter) {
-            // 本地玩家已在发送 C2S 前乐观投递同一事件；S2C 仅作权威确认，避免重播动画。
-            if (shooter instanceof LocalPlayer localPlayer
-                    && IClientPlayerGunOperator.fromLocalPlayer(localPlayer)
-                    .getDataHolder().isReloadRequestLatched()) {
-                return;
-            }
-            YsmActionBridge.mark(shooter, "reload", 3000L);
-            ItemStack gunItem = message.gunItemStack.isEmpty()
-                    ? shooter.getMainHandItem()
-                    : message.gunItemStack;
-            GunReloadEvent gunReloadEvent = new GunReloadEvent(shooter, gunItem, LogicalSide.CLIENT);
+            GunReloadEvent gunReloadEvent = new GunReloadEvent(shooter, message.gunItemStack, LogicalSide.CLIENT);
             GunReloadEvent.CALLBACK.invoker().post(gunReloadEvent);
         }
     }

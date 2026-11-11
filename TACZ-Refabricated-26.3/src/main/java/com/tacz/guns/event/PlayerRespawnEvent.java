@@ -18,16 +18,20 @@ public class PlayerRespawnEvent {
             api.setItemStack(itemStack);
             api.setShooter(newPlayer);
 
+            // getGunIndex() 可能为 null（枪包未加载/ID 不匹配），必须防御
+            var gunIndex = api.getGunIndex();
+            if (gunIndex == null) return;
 
             // 针对背包直读特殊处理
-            var useInventoryAmmo = api.getGunIndex().getGunData().getReloadData().getType() == FeedType.INVENTORY;
+            var reloadType = gunIndex.getGunData().getReloadData().getType();
+            var useInventoryAmmo = reloadType == FeedType.INVENTORY;
             // 如果为背包直读则不进行换弹
             if (useInventoryAmmo) {
                 return;
             }
 
             // 针对燃料类型特殊处理
-            var isFuel = api.getGunIndex().getGunData().getReloadData().getType() == FeedType.FUEL;
+            var isFuel = reloadType == FeedType.FUEL;
             int needAmmoCount = api.getNeededAmmoAmount();
 
             if (newPlayer.isCreative()) {

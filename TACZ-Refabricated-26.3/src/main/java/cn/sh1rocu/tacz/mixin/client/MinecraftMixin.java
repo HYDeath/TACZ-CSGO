@@ -4,13 +4,6 @@ import cn.sh1rocu.tacz.api.event.AddPackFindersEvent;
 import cn.sh1rocu.tacz.api.event.InputEvent;
 import cn.sh1rocu.tacz.api.mixin.PackRepositoryExtension;
 import cn.sh1rocu.tacz.util.forge.ClientHooks;
-import cn.sh1rocu.tacz.util.ItemNbt;
-import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.client.input.BombDefuseClient;
-import com.tacz.guns.client.util.ProxyGunRebuilder;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -22,13 +15,14 @@ import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.main.GameConfig;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -49,8 +43,8 @@ public abstract class MinecraftMixin {
     public Options options;
 
     @Shadow
-    @Nullable
-    public net.minecraft.client.multiplayer.ClientLevel level;
+    @Final
+    public ParticleEngine particleEngine;
 
     @Shadow
     @Nullable
@@ -61,46 +55,8 @@ public abstract class MinecraftMixin {
     public LocalPlayer player;
 
     @Shadow
-    private int rightClickDelay;
-
-    @Inject(method = "handleKeybinds", at = @At("HEAD"))
-    private void tacz$stealInventoryForC4Defuse(CallbackInfo ci) {
-        if (BombDefuseClient.shouldStealInventoryKey((Minecraft) (Object) this)) {
-            while (this.options.keyInventory.consumeClick()) {
-                // inventory key is hold-to-defuse while standing on a planted C4
-            }
-        }
-        if (this.player != null
-                && com.tacz.guns.csgo.client.CsgoNametagHider.blockThirdPerson(this.player.isSpectator())) {
-            while (this.options.keyTogglePerspective.consumeClick()) {
-                // F5 is consumed before vanilla cycles the camera
-            }
-            if (!this.options.getCameraType().isFirstPerson()) {
-                this.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-            }
-        }
-    }
-
-    @Inject(method = "tick", at = @At("TAIL"))
-    private void tacz$rebuildProxyGunsEachTick(CallbackInfo ci) {
-        com.tacz.guns.client.util.TaczHangWatchdog.beat();
-        if (this.player == null) return;
-        ProxyGunRebuilder.rebuildPrioritySlots(this.player.getInventory());
-        AbstractContainerMenu menu = this.player.containerMenu;
-        if (menu != this.tacz$lastMenu) {
-            this.tacz$lastMenu = menu;
-            this.tacz$fullScanDelay = 0;
-        }
-        if (this.tacz$fullScanDelay-- > 0) return;
-        this.tacz$fullScanDelay = 20;
-        ProxyGunRebuilder.rebuildInventory(this.player.getInventory());
-        if (menu == null) return;
-        for (Slot slot : menu.slots) {
-            ItemStack current = slot.getItem();
-            ItemStack rebuilt = ProxyGunRebuilder.tryRebuild(current);
-            if (rebuilt != current) slot.set(rebuilt);
-        }
-    }
+    @Nullable
+    public HitResult hitResult;
 
     @Inject(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/repository/PackRepository;reload()V"))
     private void tacz$addPacks(GameConfig gameConfig, CallbackInfo ci) {
@@ -114,44 +70,10 @@ public abstract class MinecraftMixin {
     }
 
     @Unique
-    private int tacz$fullScanDelay;
-
-    @Unique
-    private AbstractContainerMenu tacz$lastMenu;
-
-    @Unique
     private InputEvent.InteractionKeyMappingTriggered tacz$onClickInput(int button, KeyMapping keyMapping, InteractionHand hand) {
         InputEvent.InteractionKeyMappingTriggered event = new InputEvent.InteractionKeyMappingTriggered(button, keyMapping, hand);
         InputEvent.InteractionKeyMappingTriggered.EVENT.invoker().onInteractionKeyMappingTriggered(event);
         return event;
-    }
-
-    @Unique
-    private boolean tacz$holdingWeapon() {
-        return this.player != null && IGun.getIGunOrNull(this.player.getMainHandItem()) != null;
-    }
-
-    /**
-     * Cancel vanilla left-click before it can emit swing / destroy-block
-     * packets. The mid-method injects still miss air-look and some 26.1 paths,
-     * which is what pushed TACZ players into Paper's packet-rate kick.
-     */
-    @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
-    private void tacz$cancelVanillaAttackWhileHoldingGun(CallbackInfoReturnable<Boolean> cir) {
-        if (!tacz$holdingWeapon()) {
-            return;
-        }
-        tacz$onClickInput(0, this.options.keyAttack, InteractionHand.MAIN_HAND);
-        cir.setReturnValue(false);
-    }
-
-    @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
-    private void tacz$cancelVanillaContinueAttackWhileHoldingGun(boolean leftClick, CallbackInfo ci) {
-        if (!leftClick || !tacz$holdingWeapon()) {
-            return;
-        }
-        tacz$onClickInput(0, this.options.keyAttack, InteractionHand.MAIN_HAND);
-        ci.cancel();
     }
 
     @Inject(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/BlockHitResult;getDirection()Lnet/minecraft/core/Direction;"), cancellable = true)
@@ -160,8 +82,7 @@ public abstract class MinecraftMixin {
         eventRef.set(inputEvent);
         if (inputEvent.isCanceled()) {
             if (inputEvent.shouldSwingHand()) {
-                // addBreakingBlockEffect removed in 26.3
-                com.tacz.guns.client.compat.TaczClientAccess.swing(this.player, InteractionHand.MAIN_HAND);
+                this.player.swing(InteractionHand.MAIN_HAND);
             }
             ci.cancel();
         }
@@ -178,14 +99,14 @@ public abstract class MinecraftMixin {
 
         if (inputEvent.get().isCanceled()) {
             if (inputEvent.get().shouldSwingHand())
-                com.tacz.guns.client.compat.TaczClientAccess.swing(this.player, InteractionHand.MAIN_HAND);
+                this.player.swing(InteractionHand.MAIN_HAND);
 
             cir.setReturnValue(flag);
         }
     }
 
-    @WrapWithCondition(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
-    private boolean tacz$swingHandIfEventPermits(LocalPlayer instance, InteractionHand interactionHand, SwingAnimation animation, boolean fromServer, @Share("inputEvent") LocalRef<InputEvent.InteractionKeyMappingTriggered> inputEvent) {
+    @WrapWithCondition(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"))
+    private boolean tacz$swingHandIfEventPermits(LocalPlayer instance, InteractionHand interactionHand, @Share("inputEvent") LocalRef<InputEvent.InteractionKeyMappingTriggered> inputEvent) {
         return inputEvent.get() == null || inputEvent.get().shouldSwingHand();
     }
 
@@ -195,23 +116,19 @@ public abstract class MinecraftMixin {
 
         if (inputEvent.get().isCanceled()) {
             if (inputEvent.get().shouldSwingHand())
-                com.tacz.guns.client.compat.TaczClientAccess.swing(this.player, hand);
-            this.rightClickDelay = this.player != null
-                    && com.tacz.guns.compat.lrtactical.MeleeCompatItem.isCompatItem(this.player.getMainHandItem())
-                    ? 20 : 4;
+                this.player.swing(hand);
+
             ci.cancel();
         }
     }
 
-    @WrapWithCondition(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
-    private boolean tacz$onlySwingHandIfNeeded(LocalPlayer instance, InteractionHand interactionHand, SwingAnimation animation, boolean fromServer, @Share("inputEvent") LocalRef<InputEvent.InteractionKeyMappingTriggered> inputEvent) {
-        return inputEvent.get() == null || inputEvent.get().shouldSwingHand();
-    }
-
     @Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true)
     private void tacz$callInteractionPickInput(CallbackInfo ci) {
-        if (tacz$onClickInput(2, this.options.keyPickItem, InteractionHand.MAIN_HAND).isCanceled())
+        if (this.hitResult == null || this.hitResult.getType() == HitResult.Type.MISS) {
+            return;
+        }
+        if (tacz$onClickInput(2, this.options.keyPickItem, InteractionHand.MAIN_HAND).isCanceled()) {
             ci.cancel();
+        }
     }
-
 }

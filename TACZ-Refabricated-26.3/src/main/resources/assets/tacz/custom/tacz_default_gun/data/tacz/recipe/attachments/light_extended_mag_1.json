@@ -1,9 +1,7 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "tacz:ingots/iron"
-      },
+      "item": "#c:ingots/iron",
       "count": 8
     }
   ],

@@ -3,7 +3,6 @@ package com.tacz.guns.client.gameplay;
 import cn.sh1rocu.tacz.api.mixin.ForcePoseInjection;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.csgo.client.CsgoNametagHider;
 import com.tacz.guns.network.message.ClientMessagePlayerCrawl;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
@@ -25,16 +24,6 @@ public class LocalPlayerCrawl {
     }
 
     public void crawl(boolean isCrawl) {
-        if (CsgoNametagHider.matchActive() && isCrawl) {
-            return;
-        }
-        // Exiting must never be blocked by the entry requirements or cooldown.
-        if (!isCrawl) {
-            this.isCrawling = false;
-            this.setCrawlPose();
-            ClientPlayNetworking.send(new ClientMessagePlayerCrawl(false));
-            return;
-        }
         // 持枪才能按键趴下
         ItemStack mainHandItem = player.getMainHandItem();
         if (!(mainHandItem.getItem() instanceof IGun iGun)) {
@@ -53,21 +42,15 @@ public class LocalPlayerCrawl {
         }
         Identifier gunId = iGun.getGunId(mainHandItem);
         TimelessAPI.getClientGunIndex(gunId).ifPresent(gunIndex -> {
-            this.isCrawling = true;
+            this.isCrawling = isCrawl;
             this.crawCooldownTicks = COOLDOWN_TICKS;
-            this.setCrawlPose();
-            ClientPlayNetworking.send(new ClientMessagePlayerCrawl(true));
+            ClientPlayNetworking.send(new ClientMessagePlayerCrawl(isCrawl));
         });
     }
 
     public void tickCrawl() {
         if (crawCooldownTicks > 0) {
             crawCooldownTicks--;
-        }
-        if (CsgoNametagHider.matchActive() && isCrawling) {
-            isCrawling = false;
-            setCrawlPose();
-            return;
         }
         // 持枪才能按键趴下
         ItemStack mainHandItem = player.getMainHandItem();

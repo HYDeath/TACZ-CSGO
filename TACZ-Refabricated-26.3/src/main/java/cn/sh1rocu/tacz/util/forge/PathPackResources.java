@@ -2,14 +2,13 @@ package cn.sh1rocu.tacz.util.forge;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FileUtil;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.AbstractPackMetadataResources;
-import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.AbstractPackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.resources.IoSupplier;
-import net.minecraft.util.FileUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -27,21 +26,44 @@ import java.util.stream.Stream;
 
 /**
  * Defines a resource pack from an arbitrary Path.
- * 26.1.2: AbstractPackResources 构造改为 PackLocationInfo。
+ * <p>
+ * This is primarily intended to support including optional resource packs inside a mod,
+ * such as to have alternative textures to use along with Programmer Art, or optional
+ * alternative recipes for compatibility ot to replace vanilla recipes.
  */
-public class PathPackResources extends AbstractPackMetadataResources implements net.minecraft.server.packs.PackResources {
+public class PathPackResources extends AbstractPackResources {
     private static final Logger LOGGER = LogUtils.getLogger();
     private final Path source;
 
+    /**
+     * Constructs a java.nio.Path-based resource pack.
+     *
+     * @param packId    the identifier of the pack.
+     *                  This identifier should be unique within the pack finder, preferably the name of the file or folder containing the resources.
+     * @param isBuiltin whether this pack resources should be considered builtin
+     * @param source    the root path of the pack. This needs to point to the folder that contains "assets" and/or "data", not the asset folder itself!
+     */
     public PathPackResources(String packId, boolean isBuiltin, final Path source) {
-        super(new PackLocationInfo(packId, Component.literal(packId), isBuiltin ? PackSource.BUILT_IN : PackSource.DEFAULT, Optional.empty()));
+        super(new PackLocationInfo(packId, Component.literal(packId), PackSource.DEFAULT, Optional.empty()));
         this.source = source;
     }
 
+    /**
+     * Returns the source path containing the resource pack.
+     * This is used for error display.
+     *
+     * @return the root path of the resources.
+     */
     public Path getSource() {
         return this.source;
     }
 
+    /**
+     * Implement to return a file or folder path for the given set of path components.
+     *
+     * @param paths One or more path strings to resolve. Can include slash-separated paths.
+     * @return the resulting path, which may not exist.
+     */
     protected Path resolve(String... paths) {
         Path path = getSource();
         for (String name : paths)
@@ -50,6 +72,7 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
     }
 
     @Nullable
+    @Override
     public IoSupplier<InputStream> getRootResource(String... paths) {
         final Path path = resolve(paths);
         if (!Files.exists(path))
@@ -59,30 +82,14 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
     }
 
     @Override
-    public void listResources(PackType type, String namespace, String path, PackResources.ResourceOutput resourceOutput) {
-        FileUtil.decomposePath(path)
-                .ifSuccess(parts -> net.minecraft.server.packs.PathPackResources.listPath(namespace, resolve(type.getDirectory(), namespace).toAbsolutePath(), parts, resourceOutput))
-                .ifError(error -> LOGGER.error("Invalid path {}: {}", path, error.message()));
+    public void listResources(PackType type, String namespace, String path, ResourceOutput resourceOutput) {
+        FileUtil.decomposePath(path).result().ifPresent(parts ->
+                net.minecraft.server.packs.PathPackResources.listPath(namespace, resolve(type.getDirectory(), namespace).toAbsolutePath(), parts, resourceOutput));
     }
-
-    private static final java.util.concurrent.ConcurrentHashMap<String, Set<String>> NAMESPACE_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Override
     public Set<String> getNamespaces(PackType type) {
-        long stamp;
-        try {
-            stamp = Files.getLastModifiedTime(source).toMillis();
-        } catch (IOException exception) {
-            stamp = 0L;
-        }
-        String key = source.toAbsolutePath().normalize() + "|" + type + "|" + stamp;
-        Set<String> cached = NAMESPACE_CACHE.get(key);
-        if (cached != null) {
-            return cached;
-        }
-        Set<String> found = getNamespacesFromDisk(type);
-        NAMESPACE_CACHE.put(key, found);
-        return found;
+        return getNamespacesFromDisk(type);
     }
 
     @NotNull
@@ -93,13 +100,14 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
                 return walker
                         .filter(Files::isDirectory)
                         .map(root::relativize)
-                        .filter(p -> p.getNameCount() > 0)
-                        .map(p -> p.toString().replaceAll("/$", ""))
-                        .filter(s -> !s.isEmpty())
+                        .filter(p -> p.getNameCount() > 0) // Skip the root entry
+                        .map(p -> p.toString().replaceAll("/$", "")) // Remove the trailing slash, if present
+                        .filter(s -> !s.isEmpty()) // Filter empty strings, otherwise empty strings default to minecraft namespace in ResourceLocations
                         .collect(Collectors.toSet());
             }
         } catch (IOException e) {
-            if (type == PackType.SERVER_DATA) {
+            if (type == PackType.SERVER_DATA) // We still have to add the resource namespace if client resources exist, as we load langs (which are in assets) on server
+            {
                 return this.getNamespaces(PackType.CLIENT_RESOURCES);
             } else {
                 return Collections.emptySet();
@@ -127,6 +135,6 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
 
     @Override
     public String toString() {
-        return String.format(Locale.ROOT, "%s: %s (%s)", getClass().getName(), this.location().id(), getSource());
+        return String.format(Locale.ROOT, "%s: %s (%s)", getClass().getName(), this.packId(), getSource());
     }
 }

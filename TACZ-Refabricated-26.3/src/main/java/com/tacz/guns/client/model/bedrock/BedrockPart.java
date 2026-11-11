@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Quaternionf;
 
@@ -62,7 +61,7 @@ public class BedrockPart {
         int cubePackedLight = light;
         if (illuminated) {
             // 最大亮度
-            cubePackedLight = LightCoordsUtil.pack(15, 15);
+            cubePackedLight = 15728880;
         }
         if (this.visible) {
             if (!this.cubes.isEmpty() || !this.children.isEmpty()) {
@@ -83,15 +82,15 @@ public class BedrockPart {
         poseStack.translate(this.offsetX, this.offsetY, this.offsetZ);
         poseStack.translate((this.x / 16.0F), (this.y / 16.0F), (this.z / 16.0F));
         if (this.zRot != 0.0F) {
-            poseStack.rotate(Axis.ZP.rotation(this.zRot));
+            poseStack.mulPose(Axis.ZP.rotation(this.zRot));
         }
         if (this.yRot != 0.0F) {
-            poseStack.rotate(Axis.YP.rotation(this.yRot));
+            poseStack.mulPose(Axis.YP.rotation(this.yRot));
         }
         if (this.xRot != 0.0F) {
-            poseStack.rotate(Axis.XP.rotation(this.xRot));
+            poseStack.mulPose(Axis.XP.rotation(this.xRot));
         }
-        poseStack.rotate(additionalQuaternion);
+        poseStack.mulPose(additionalQuaternion);
         poseStack.scale(xScale, yScale, zScale);
     }
 

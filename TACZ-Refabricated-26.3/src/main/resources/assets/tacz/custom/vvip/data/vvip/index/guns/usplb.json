@@ -1,9 +1,0 @@
-{
-    "name": "vvip.gun.usplb.name",
-    "display": "vvip:usplb_display",
-    "data": "vvip:usplb_data",
-    "tooltip": "vvip.gun.usplb.desc",
-    "type": "pistol",
-    "item_type": "modern_kinetic",
-    "sort": 7
-}

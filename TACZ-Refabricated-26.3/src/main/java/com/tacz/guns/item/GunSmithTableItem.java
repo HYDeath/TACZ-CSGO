@@ -9,8 +9,7 @@ import com.tacz.guns.client.resource.index.ClientBlockIndex;
 import com.tacz.guns.inventory.tooltip.BlockItemTooltip;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
-import cn.sh1rocu.tacz.util.forge.BlockEntityWithoutLevelRenderer;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -63,13 +62,13 @@ public class GunSmithTableItem extends BlockItem implements BlockItemDataAccesso
 //        TimelessAPI.getClientBlockIndex(blockId).ifPresent(index -> {
 //            String tooltipKey = index.getTooltipKey();
 //            if (tooltipKey != null) {
-//                components.add(Component.translatable(tooltipKey).withStyle(ChatFormatting.GRAY));
+//                components.add(Component.translatable(tooltipKey).withStyle(style -> style.withColor(0xAAAAAA)));
 //            }
 //        });
 //
 //        PackInfo packInfoObject = ClientAssetsManager.INSTANCE.getPackInfo(blockId);
 //        if (packInfoObject != null) {
-//            MutableComponent component = Component.translatable(packInfoObject.getName()).withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.ITALIC);
+//            MutableComponent component = Component.translatable(packInfoObject.getName()).withStyle(style -> style.withColor(0x5555FF)).withStyle(style -> style.withItalic(true));
 //            components.add(component);
 //        }
 //    }

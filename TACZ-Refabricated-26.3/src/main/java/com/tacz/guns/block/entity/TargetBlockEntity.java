@@ -4,31 +4,33 @@ import com.mojang.authlib.GameProfile;
 import com.tacz.guns.block.TargetBlock;
 import com.tacz.guns.config.common.OtherConfig;
 import com.tacz.guns.init.ModBlocks;
-import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import com.tacz.guns.init.ModSounds;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.util.ExtraCodecs;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Nameable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.SkullBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
+import java.util.Set;
 
 import static com.tacz.guns.block.TargetBlock.OUTPUT_POWER;
 import static com.tacz.guns.block.TargetBlock.STAND;
 
 public class TargetBlockEntity extends BlockEntity implements Nameable {
-    public static final BlockEntityType<TargetBlockEntity> TYPE = FabricBlockEntityTypeBuilder.create(TargetBlockEntity::new, ModBlocks.TARGET).build();
+    public static final BlockEntityType<TargetBlockEntity> TYPE = new BlockEntityType<>(TargetBlockEntity::new, Set.of(ModBlocks.TARGET));
     /**
      * 标靶复位时间，暂定为 5 秒
      */
@@ -60,24 +62,32 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
 
     public void setOwner(@Nullable GameProfile owner) {
         this.owner = owner;
+        // 26.2: SkullBlockEntity.updateGameprofile removed. Just refresh directly.
         this.refresh();
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        this.owner = input.read(OWNER_TAG, ExtraCodecs.AUTHLIB_GAME_PROFILE).orElse(null);
-        this.name = input.read(CUSTOM_NAME_TAG, ComponentSerialization.CODEC).orElse(null);
+    public void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
+        if (!input.getStringOr(OWNER_TAG, "").isEmpty()) {
+            this.owner = new com.mojang.authlib.GameProfile(java.util.UUID.fromString(input.getStringOr("owner_uuid","")), input.getStringOr("owner_name",""));
+        }
+        if (!input.getStringOr(CUSTOM_NAME_TAG, "").isEmpty()) {
+            this.name = net.minecraft.network.chat.ComponentSerialization.CODEC
+                    .parse(com.mojang.serialization.JsonOps.INSTANCE, com.google.gson.JsonParser.parseString(input.getStringOr(CUSTOM_NAME_TAG, "")))
+                    .result().orElse(Component.empty());
+        }
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        if (owner != null) {
-            output.store(OWNER_TAG, ExtraCodecs.AUTHLIB_GAME_PROFILE, owner);
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput output) {
+                if (owner != null) {
+            output.putString("owner_uuid", owner.id()!=null?owner.id().toString():"");
+            output.putString("owner_name", owner.name()!=null?owner.name():"");
         }
         if (this.name != null) {
-            output.store(CUSTOM_NAME_TAG, ComponentSerialization.CODEC, this.name);
+            output.putString(CUSTOM_NAME_TAG, net.minecraft.network.chat.ComponentSerialization.CODEC
+                    .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, this.name)
+                    .result().map(Object::toString).orElse(""));
         }
     }
 
@@ -102,8 +112,8 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     }
 
     @Override
-    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider provider) {
+        return saveWithoutMetadata(provider);
     }
 
     public void refresh() {
@@ -114,11 +124,8 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
         }
     }
 
-    // TODO
-//    @Override
-//    public AABB getRenderBoundingBox() {
-//        return new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 2, 2));
-//    }
+    // In Minecraft 26.2+, getRenderBoundingBox() is handled differently
+    // Rendering bounds are now typically managed through BlockEntityRenderers
 
     public void hit(Level level, BlockState state, BlockHitResult hit, boolean isUpperBlock) {
         if (this.level != null && state.getValue(STAND)) {
@@ -135,7 +142,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
             // 当声音大于 1 时，距离为 = 16 * volume
             float volume = OtherConfig.TARGET_SOUND_DISTANCE.get() / 16.0f;
             volume = Math.max(volume, 0);
-            level.playSound(null, blockPos, com.tacz.guns.init.ModSounds.TARGET_HIT, net.minecraft.sounds.SoundSource.BLOCKS, volume, this.level.getRandom().nextFloat() * 0.1F + 0.9F);
+            level.playSound(null, blockPos, ModSounds.TARGET_HIT, SoundSource.BLOCKS, volume, this.level.getRandom().nextFloat() * 0.1F + 0.9F);
         }
     }
 }

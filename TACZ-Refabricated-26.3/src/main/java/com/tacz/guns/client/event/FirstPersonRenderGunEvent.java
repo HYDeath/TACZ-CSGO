@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.event.RenderItemInHandBobEvent;
-import com.tacz.guns.api.client.event.RenderLevelBobEvent;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.client.other.KeepingItemRenderer;
 import com.tacz.guns.api.event.common.GunFireEvent;
@@ -65,15 +64,11 @@ public class FirstPersonRenderGunEvent {
 
     private static float jumpingSwayProgress = 0;
     private static boolean lastOnGround = false;
-    private static boolean lastFlying = false;
-    private static LocalPlayer lastMovementPlayer;
     private static long jumpingTimeStamp = -1;
     private static long shootTimeStamp = -1;
     private static Matrix4f oldAimingViewMatrix;
     private static float oldViewIndex;
     private static int currentViewIndex = -1;
-    private static Identifier currentScopeId = DefaultAssets.EMPTY_ATTACHMENT_ID;
-    private static Identifier currentGunId;
 
     /**
      * 当主手拿着枪械物品的时候，取消应用在它上面的 viewBobbing，以便应用自定义的跑步/走路动画。
@@ -83,51 +78,8 @@ public class FirstPersonRenderGunEvent {
         if (mc.player == null) {
             return;
         }
-        if (holdingGun(mc)) {
-            event.setCanceled(true);
-        }
-    }
-
-    /**
-     * 判断玩家当前是否手持枪械。除了渲染器缓存的 {@link KeepingItemRenderer#getCurrentItem()}，
-     * 还直接检查主手/副手的实时物品。
-     *
-     * <p>服务端 Bridge 场景下，枪以 paper 代理下发、由 ProxyGunRebuilder 每 tick 还原为真枪。
-     * 若 ItemInHandRenderer.tick 在某帧先于还原扫描捕获了 paper 代理，缓存物品会短暂不是枪，
-     * 导致 viewBobbing 未被取消、行走时 walk-bob 把枪身高频抖动（仅服务端、仅移动期间可复现）。
-     * 直接读实时主手物品可覆盖这一时序窗口。
-     */
-    private static boolean holdingGun(Minecraft mc) {
-        if (mc.player == null) {
-            return false;
-        }
-        if (IGun.getIGunOrNull(KeepingItemRenderer.getRenderer().getCurrentItem()) != null) {
-            return true;
-        }
-        return IGun.getIGunOrNull(mc.player.getMainHandItem()) != null;
-    }
-
-    /**
-     * 当主手拿着枪械物品的时候，同时取消世界相机的 viewBobbing。
-     * 若只取消 itemInHand 的 bob 而保留 level bob，行走/疾跑时世界会晃动但枪不动，产生抖动感。
-     * FPS 游戏通常不对世界相机施加头部晃动，因此持枪时一并取消。
-     */
-    public static void cancelLevelViewBobbing(RenderLevelBobEvent.BobView event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return;
-        }
-        if (holdingGun(mc)) {
-            event.setCanceled(true);
-        }
-    }
-
-    public static void cancelLevelHurtBobbing(RenderLevelBobEvent.BobHurt event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return;
-        }
-        if (holdingGun(mc)) {
+        ItemStack itemStack = KeepingItemRenderer.getRenderer().getCurrentItem();
+        if (IGun.getIGunOrNull(itemStack) != null) {
             event.setCanceled(true);
         }
     }
@@ -144,14 +96,11 @@ public class FirstPersonRenderGunEvent {
             if (iGun == null) {
                 return;
             }
-            Identifier gunId = iGun.getGunId(mainHandItem);
-            // 枪口火焰只依赖当前枪械模型的 muzzle_flash 节点和 display 配置；
-            // 不因客户端 gun index 短暂尚未完成加载而吞掉本地开火反馈。
-            shootTimeStamp = System.currentTimeMillis();
-            MuzzleFlashRender.onShoot();
-            TimelessAPI.getClientGunIndex(gunId).ifPresent(gunIndex -> {
-                // 保留索引查询作为预热触发，避免首发 lazy load 竞态
-                gunIndex.getGunData();
+            TimelessAPI.getClientGunIndex(iGun.getGunId(mainHandItem)).ifPresent(gunIndex -> {
+                // 记录开火时间戳，用于后坐力程序动画
+                shootTimeStamp = System.currentTimeMillis();
+                // 记录枪口火焰数据
+                MuzzleFlashRender.onShoot();
             });
         }
     }
@@ -169,16 +118,16 @@ public class FirstPersonRenderGunEvent {
         // 配合运动曲线，计算瞄准进度
         float aimingProgress = AIMING_DYNAMICS.update(IClientPlayerGunOperator.fromLocalPlayer(player).getClientAimingProgress(partialTicks));
         // 应用枪械动态，如后坐力、持枪跳跃等
-        applyGunMovements(model, aimingProgress);
+        applyGunMovements(model, aimingProgress, partialTicks);
         // 应用各种摄像机定位组的变换（默认持枪、瞄准、改装界面等）
         applyFirstPersonPositioningTransform(poseStack, model, gunItemStack, aimingProgress, refitScreenOpeningProgress);
         // 应用动画约束变换
         applyAnimationConstraintTransform(poseStack, model, aimingProgress * (1 - refitScreenOpeningProgress));
     }
 
-    private static void applyGunMovements(BedrockGunModel model, float aimingProgress) {
+    private static void applyGunMovements(BedrockGunModel model, float aimingProgress, float partialTicks) {
         applyShootSwayAndRotation(model, aimingProgress);
-        applyJumpingSway(model, aimingProgress);
+        applyJumpingSway(model, partialTicks);
     }
 
     /**
@@ -198,17 +147,14 @@ public class FirstPersonRenderGunEvent {
         if (scopeId.equals(DefaultAssets.EMPTY_ATTACHMENT_ID)) {
             scopeId = iGun.getBuiltInAttachmentId(stack, AttachmentType.SCOPE);
         }
-        int zoomNumber = iGun.getScopeZoomNumber(stack);
-        Identifier gunId = iGun.getGunId(stack);
-        if (!scopeId.equals(currentScopeId) || !gunId.equals(currentGunId)) {
-            resetScopeViewState(scopeId, gunId);
-        }
-        int viewIndex = 0;
+        CompoundTag scopeTag = iGun.getAttachmentTag(stack, AttachmentType.SCOPE);
+        int zoomNumber = AttachmentItemDataAccessor.getZoomNumberFromTag(scopeTag);
+        int viewIndex = 1;
         if (DefaultAssets.isEmptyAttachmentId(scopeId)) {
             // 未安装瞄具，使用机瞄定位组
             aimingNodePath = model.getIronSightPath();
         } else {
-            // Installed and built-in sights both use their display-provided scope_view positioning.
+            // 安装瞄具，组合瞄具定位组和瞄具视野定位组
             List<BedrockPart> scopeNodePath = model.getScopePosPath();
             if (scopeNodePath != null) {
                 aimingNodePath = new ArrayList<>(scopeNodePath);
@@ -216,16 +162,14 @@ public class FirstPersonRenderGunEvent {
                 if (indexOptional.isPresent()) {
                     BedrockAttachmentModel attachmentModel = indexOptional.get().getAttachmentModel();
                     int[] views = indexOptional.get().getViews();
-                    if (views != null && views.length > 0) {
-                        viewIndex = Math.max(0, views[Math.floorMod(zoomNumber, views.length)] - 1);
-                    }
+                    viewIndex = views[zoomNumber % views.length] - 1;
                     if (attachmentModel != null) {
-                        // 组合镜（both）当前激活镜组：views[] 里 1=红点分系统、2=筒镜分系统。
-                        // 这是全流程唯一同时知道 zoomNumber 与 views[] 的地方，写给 submit 阶段按组过滤准星。
-                        if (views != null && views.length > 0) {
-                            attachmentModel.setActiveViewGroup(views[Math.floorMod(zoomNumber, views.length)]);
-                        }
-                        List<BedrockPart> scopeViewPath = attachmentModel.getScopeViewPath(viewIndex);
+                        // 【第 35 轮】把"当前用的是哪一组镜"告诉模型，供组合镜过滤准星。
+                        // views[] 里 1 = 红点分系统、2 = 筒镜分系统
+                        // （scope_hamr_display.json: zoom[3.25, 1.25] / views[2, 1]）。
+                        // 这里是全流程唯一同时知道 zoomNumber 与 views[] 的地方。
+                        attachmentModel.setActiveViewGroup(views[zoomNumber % views.length]);
+                        List<BedrockPart> scopeViewPath = attachmentModel.getScopeViewPath(currentViewIndex == -1 ? viewIndex : currentViewIndex);
                         if (scopeViewPath != null) {
                             aimingNodePath.addAll(scopeViewPath);
                         }
@@ -234,24 +178,21 @@ public class FirstPersonRenderGunEvent {
             }
         }
         Matrix4f aimingViewMatrix = getPositioningNodeInverse(aimingNodePath);
-        if (currentViewIndex == -1 || SWITCH_VIEW_DYNAMICS == null || oldAimingViewMatrix == null) {
+        // 执行两个 scope view 之间的插值
+        if (currentViewIndex == -1) {
             currentViewIndex = viewIndex;
             oldViewIndex = viewIndex;
-            oldAimingViewMatrix = new Matrix4f(aimingViewMatrix);
+            oldAimingViewMatrix = aimingViewMatrix;
             SWITCH_VIEW_DYNAMICS = new SecondOrderDynamics(0.35f, 1.2f, 0.3f, viewIndex);
         }
-        if (currentViewIndex != viewIndex) {
-            oldAimingViewMatrix = oldAimingViewMatrix == null ? new Matrix4f(aimingViewMatrix) : new Matrix4f(oldAimingViewMatrix);
-            oldViewIndex = currentViewIndex;
-            currentViewIndex = viewIndex;
-        }
-        float viewInterpret = SWITCH_VIEW_DYNAMICS.update(viewIndex);
+        float view_interpret = SWITCH_VIEW_DYNAMICS.update(viewIndex);
         float span = currentViewIndex - oldViewIndex;
-        float switchingProgress = Math.abs(span) < 0.05f ? 1.0f : Mth.clamp((viewInterpret - oldViewIndex) / span, 0.0f, 1.0f);
+        float switchingProgress = Math.abs(span) < 0.05 ? 1 : (view_interpret - oldViewIndex) / span;
         MathUtil.applyMatrixLerp(aimingViewMatrix, oldAimingViewMatrix, aimingViewMatrix, 1 - switchingProgress);
-        if (switchingProgress >= 0.999f) {
-            oldAimingViewMatrix = new Matrix4f(aimingViewMatrix);
-            oldViewIndex = currentViewIndex;
+        if (currentViewIndex != viewIndex) {
+            oldAimingViewMatrix = aimingViewMatrix;
+            oldViewIndex = view_interpret;
+            currentViewIndex = viewIndex;
         }
         // 应用瞄准变换
         MathUtil.applyMatrixLerp(transformMatrix, getPositioningNodeInverse(idleNodePath), transformMatrix, (1 - refitScreenOpeningProgress));
@@ -268,18 +209,6 @@ public class FirstPersonRenderGunEvent {
         poseStack.translate(0, 1.5f, 0);
         poseStack.mulPose(transformMatrix);
         poseStack.translate(0, -1.5f, 0);
-    }
-
-    private static void resetScopeViewState(Identifier scopeId, Identifier gunId) {
-        if (SWITCH_VIEW_DYNAMICS != null) {
-            SWITCH_VIEW_DYNAMICS.stop();
-        }
-        currentScopeId = scopeId;
-        currentGunId = gunId;
-        currentViewIndex = -1;
-        oldViewIndex = 0;
-        oldAimingViewMatrix = null;
-        SWITCH_VIEW_DYNAMICS = null;
     }
 
     /**
@@ -318,65 +247,56 @@ public class FirstPersonRenderGunEvent {
             rootNode.offsetX += SHOOT_X_SWAY_NOISE.getValue() / 16 * progress * (1 - aimingProgress);
             // 基岩版模型 y 轴上下颠倒，sway 值取相反数
             rootNode.offsetY += -SHOOT_Y_SWAY / 16 * progress * (1 - aimingProgress);
-            rootNode.additionalQuaternion.mul(Axis.YP.rotation(SHOOT_Y_ROTATION_NOISE.getValue() * progress * (1 - aimingProgress)));
+            rootNode.additionalQuaternion.mul(Axis.YP.rotation(SHOOT_Y_ROTATION_NOISE.getValue() * progress));
         }
     }
 
-    private static void applyJumpingSway(BedrockGunModel model, float aimingProgress) {
-        long now = System.currentTimeMillis();
+    private static void applyJumpingSway(BedrockGunModel model, float partialTicks) {
         if (jumpingTimeStamp == -1) {
-            jumpingTimeStamp = now;
+            jumpingTimeStamp = System.currentTimeMillis();
         }
-        float elapsedSeconds = Math.min((now - jumpingTimeStamp) / 1000.0f, 0.1f);
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
-            boolean onGround = player.onGround();
-            boolean flying = player.getAbilities().flying || player.isFallFlying();
-            if (player != lastMovementPlayer) {
-                lastMovementPlayer = player;
-                lastOnGround = onGround;
-                lastFlying = flying;
-                jumpingSwayProgress = 0;
-            }
-
-            // 用「本 tick 的真实竖直位移」而非 getDeltaMovement().y 作为速度判据。
-            // getDeltaMovement().y 在地面上恒为重力值(≈-0.0784)，并非真实运动；平地行走时
-            // player.onGround() 会因踏步/客户端-服务器同步在 true↔false 间抖动，每次抖动都会
-            // 用这个非零重力值算出 sway，导致直走不动鼠标也鬼畜抖枪(问题4根因)。
-            // 竖直位移(getY()-yOld)在平地上恒为 0，只有真实起跳/落地/坠落时才非零，与 1.20.1 一致。
-            double velocityY = player.getY() - player.yOld;
-            if (!Double.isFinite(velocityY)) {
-                velocityY = 0;
-            }
-            if (flying) {
-                jumpingSwayProgress = Math.max(0, jumpingSwayProgress - elapsedSeconds / LANDING_SWAY_TIME);
-            } else if (lastFlying) {
-                jumpingSwayProgress = 0;
-            } else if (onGround != lastOnGround) {
-                // 去掉原先 0.25 的下限：平地 onGround 抖动时 velocityY≈0 应当得到 0，
-                // 真实起跳/落地时才按竖直速度比例给出 sway 强度。
-                double referenceVelocity = onGround ? 0.1 : 0.42;
-                jumpingSwayProgress = (float) Mth.clamp(Math.abs(velocityY) / referenceVelocity, 0.0, 1.0);
+            double posY = Mth.lerp(partialTicks, Minecraft.getInstance().player.yOld, Minecraft.getInstance().player.getY());
+            // 防御：partialTicks 为 0 时避免除零产生 NaN
+            float velocityY = partialTicks > 0.0f
+                    ? (float) (posY - Minecraft.getInstance().player.yOld) / partialTicks
+                    : 0.0f;
+            if (player.onGround()) {
+                if (!lastOnGround) {
+                    jumpingSwayProgress = velocityY / -0.1f;
+                    if (jumpingSwayProgress > 1) {
+                        jumpingSwayProgress = 1;
+                    }
+                    lastOnGround = true;
+                } else {
+                    jumpingSwayProgress -= (System.currentTimeMillis() - jumpingTimeStamp) / (LANDING_SWAY_TIME * 1000);
+                    if (jumpingSwayProgress < 0) {
+                        jumpingSwayProgress = 0;
+                    }
+                }
             } else {
-                float duration = onGround ? LANDING_SWAY_TIME : JUMPING_SWAY_TIME;
-                jumpingSwayProgress = Math.max(0, jumpingSwayProgress - elapsedSeconds / duration);
+                if (lastOnGround) {
+                    // 0.42 是玩家自然起跳的速度
+                    jumpingSwayProgress = velocityY / 0.42f;
+                    if (jumpingSwayProgress > 1) {
+                        jumpingSwayProgress = 1;
+                    }
+                    lastOnGround = false;
+                } else {
+                    jumpingSwayProgress -= (System.currentTimeMillis() - jumpingTimeStamp) / (JUMPING_SWAY_TIME * 1000);
+                    if (jumpingSwayProgress < 0) {
+                        jumpingSwayProgress = 0;
+                    }
+                }
             }
-            lastOnGround = onGround;
-            lastFlying = flying;
         }
-        jumpingTimeStamp = now;
-        if (!Float.isFinite(jumpingSwayProgress)) {
-            jumpingSwayProgress = 0;
-        }
-        jumpingSwayProgress = Mth.clamp(jumpingSwayProgress, 0, 1);
+        jumpingTimeStamp = System.currentTimeMillis();
         float ySway = JUMPING_DYNAMICS.update(JUMPING_Y_SWAY * jumpingSwayProgress);
-        if (!Float.isFinite(ySway)) {
-            ySway = 0;
-        }
         BedrockPart rootNode = model.getRootNode();
         if (rootNode != null) {
             // 基岩版模型 y 轴上下颠倒，sway 值取相反数
-            rootNode.offsetY += -ySway / 16 * (1 - aimingProgress);
+            rootNode.offsetY += -ySway / 16;
         }
     }
 
@@ -469,9 +389,9 @@ public class FirstPersonRenderGunEvent {
         inverseRotation.mul(rotationICA.x() - 1, rotationICA.y() - 1, rotationICA.z() - 1);
         // 约束旋转
         poseStack.translate(animatedTranslation.x(), animatedTranslation.y() + 1.5f, animatedTranslation.z());
-        poseStack.rotate(Axis.XP.rotation(inverseRotation.x() * weight));
-        poseStack.rotate(Axis.YP.rotation(inverseRotation.y() * weight));
-        poseStack.rotate(Axis.ZP.rotation(inverseRotation.z() * weight));
+        poseStack.mulPose(Axis.XP.rotation(inverseRotation.x() * weight));
+        poseStack.mulPose(Axis.YP.rotation(inverseRotation.y() * weight));
+        poseStack.mulPose(Axis.ZP.rotation(inverseRotation.z() * weight));
         poseStack.translate(-animatedTranslation.x(), -animatedTranslation.y() - 1.5f, -animatedTranslation.z());
         // 约束位移
         Matrix4f poseMatrix = poseStack.last().pose();

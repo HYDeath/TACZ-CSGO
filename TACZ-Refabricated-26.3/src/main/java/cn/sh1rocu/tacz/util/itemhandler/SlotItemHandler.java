@@ -70,10 +70,9 @@ public class SlotItemHandler extends Slot {
     public IItemHandler getItemHandler() {
         return itemHandler;
     }
-/* TODO Slot patches
-@Override
-public boolean isSameInventory(Slot other)
-{
-return other instanceof SlotItemHandler && ((SlotItemHandler) other).getItemHandler() == this.itemHandler;
-}*/
+    
+    public boolean isSameInventory(Slot other) {
+        // 修复Minecraft 26.2兼容性问题
+        return other instanceof SlotItemHandler && ((SlotItemHandler) other).getItemHandler() == this.itemHandler;
+    }
 }

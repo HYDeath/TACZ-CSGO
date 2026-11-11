@@ -1,9 +1,0 @@
-{
-"name": "cs2guns.gun.m4a1s_taix.name",
-"display": "cs2guns:m4a1s_taix_display",
-"data": "cs2guns:cs_m4a1s_data",
-"tooltip": "cs2guns.gun.m4a1s_taix.desc",
-"type": "rifle",
-"item_type": "modern_kinetic",
-"sort": 13
-}

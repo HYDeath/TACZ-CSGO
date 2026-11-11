@@ -1,6 +1,5 @@
 package com.tacz.guns.item;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
 import cn.sh1rocu.tacz.api.LogicalSide;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.GunProperties;
@@ -8,7 +7,6 @@ import com.tacz.guns.api.GunProperty;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.event.common.GunFireEvent;
-import com.tacz.guns.api.item.GunTabType;
 import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.IAmmoBox;
 import com.tacz.guns.api.item.attachment.AttachmentType;
@@ -18,10 +16,6 @@ import com.tacz.guns.api.util.LuaEntityAccessor;
 import com.tacz.guns.api.util.LuaNbtAccessor;
 import com.tacz.guns.client.animation.statemachine.GunAnimationStateContext;
 import com.tacz.guns.config.common.AmmoConfig;
-import com.tacz.guns.config.common.GunConfig;
-import com.tacz.guns.cs2data.Cs2Accuracy;
-import com.tacz.guns.cs2data.Cs2WeaponDefinition;
-import com.tacz.guns.cs2data.Cs2WeaponRegistry;
 import com.tacz.guns.entity.EntityKineticBullet;
 import com.tacz.guns.entity.shooter.ShooterDataHolder;
 import com.tacz.guns.network.NetworkHandler;
@@ -33,23 +27,20 @@ import com.tacz.guns.resource.pojo.data.gun.*;
 import com.tacz.guns.sound.SoundManager;
 import com.tacz.guns.util.AttachmentDataUtils;
 import com.tacz.guns.util.CycleTaskHelper;
-import com.tacz.guns.util.HitboxHelper;
 import it.unimi.dsi.fastutil.Pair;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaFunction;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -136,21 +127,13 @@ public class ModernKineticGunScriptAPI {
         // 散射影响
         InaccuracyType inaccuracyType = InaccuracyType.getInaccuracyType(shooter);
         final float unmodifiedInaccuracy = cacheProperty.getCache(GunProperties.INACCURACY).get(inaccuracyType) * heatInaccuracy;
-        float resolvedInaccuracy = Math.max(0, modifyProperty(GunProperties.INACCURACY, Float.class, unmodifiedInaccuracy));
+        final float inaccuracy = Math.max(0, modifyProperty(GunProperties.INACCURACY, Float.class, unmodifiedInaccuracy));
 
         // 消音器影响
         // 使用消音这个选项对于射手来说是在客户端处理的，脚本改了没用，所以干脆不让改了
         Pair<Integer, Boolean> silence = cacheProperty.getCache(SilenceModifier.ID);
         final int soundDistance = modifyProperty(GunProperties.RuntimeOnly.SOUND_DISTANCE, Integer.class, silence.left());
         final boolean useSilenceSound = silence.right();
-
-        Cs2WeaponDefinition cs2 = Cs2WeaponRegistry.get().resolveGun(gunId.toString());
-        if (cs2 != null) {
-            resolvedInaccuracy = applyCs2ContinuousInaccuracy(cs2, inaccuracyType, useSilenceSound);
-        } else {
-            resolvedInaccuracy = applySniperHipFireInaccuracy(resolvedInaccuracy, inaccuracyType);
-        }
-        final float baseInaccuracy = resolvedInaccuracy;
 
         // 子弹飞行速度
         float speed = modifyProperty(GunProperties.AMMO_SPEED, Float.class, cacheProperty.getCache(GunProperties.AMMO_SPEED));
@@ -179,16 +162,13 @@ public class ModernKineticGunScriptAPI {
             GunFireEvent.CALLBACK.invoker().post(gunFireEvent);
             boolean fire = !gunFireEvent.isCanceled();
             if (fire) {
-                // 先扣弹，再广播开火。避免“弹药不足仍发包”导致假开火/无限开火感
+                NetworkHandler.sendToTrackingEntity(new ServerMessageGunFire(shooter.getId(), itemStack), shooter);
+                // 削减弹药
                 if (consumeAmmo) {
                     if (!this.reduceAmmoOnce()) {
                         return false;
                     }
                 }
-                NetworkHandler.sendToTrackingEntity(new ServerMessageGunFire(shooter.getId(), itemStack), shooter);
-                long resetWindow = Math.max(getShootInterval() * 3L, 350L);
-                int shotIndex = dataHolder.beginBallisticShot(gunId, resetWindow);
-                float inaccuracy = applyCs2SustainedFireInaccuracy(baseInaccuracy, inaccuracyType, shotIndex);
                 //Handle Heat Data
                 if (gunIndex.getGunData().hasHeatData()) {
                     Optional.ofNullable(gunIndex.getScript())
@@ -204,9 +184,6 @@ public class ModernKineticGunScriptAPI {
                 // 生成子弹
                 Level world = shooter.level();
                 Identifier ammoId = gunData.getAmmoId();
-                if (world.isClientSide() && com.tacz.guns.client.bridge.BridgeAuthorityClient.active()) {
-                    return false;
-                }
                 for (int i = 0; i < bulletAmount; i++) {
                     boolean isTracer = bulletData.hasTracerAmmo() && gunOperator.nextBulletIsTracer(bulletData.getTracerCountInterval());
                     EntityKineticBullet bullet = new EntityKineticBullet(world, shooter, itemStack, ammoId, gunId,
@@ -225,72 +202,6 @@ public class ModernKineticGunScriptAPI {
             }
             return true;
         }, period, cycles);
-    }
-
-    private float applySniperHipFireInaccuracy(float baseInaccuracy, InaccuracyType inaccuracyType) {
-        if (inaccuracyType == InaccuracyType.AIM) {
-            return baseInaccuracy;
-        }
-        if (!isSniperGun()) {
-            return baseInaccuracy;
-        }
-        return (float) (baseInaccuracy * GunConfig.SNIPER_HIP_FIRE_INACCURACY_MULTIPLIER.get());
-    }
-
-    private boolean isSniperGun() {
-        String typeName = gunIndex.getType();
-        if (typeName == null) {
-            return false;
-        }
-        try {
-            return GunTabType.valueOf(typeName.toUpperCase(Locale.US)) == GunTabType.SNIPER;
-        } catch (IllegalArgumentException ignored) {
-            return false;
-        }
-    }
-
-    private float applyCs2ContinuousInaccuracy(Cs2WeaponDefinition definition, InaccuracyType inaccuracyType,
-                                              boolean silenced) {
-        boolean secondary = false;
-        if (definition.usesSecondaryWhenScoped()) {
-            secondary = inaccuracyType == InaccuracyType.AIM;
-        } else if (definition.usesSecondaryWhenUnsilenced()) {
-            secondary = !silenced;
-        }
-        if (inaccuracyType == InaccuracyType.AIM) {
-            return (float) Cs2Accuracy.toTaczRaw(definition.stand(secondary));
-        }
-        Vec3 velocity = shooter instanceof Player player
-                ? HitboxHelper.getPlayerVelocity(player)
-                : shooter.getDeltaMovement();
-        double speed = Math.hypot(velocity.x, velocity.z);
-        boolean crouch = shooter.getPose() == Pose.CROUCHING;
-        return (float) Cs2Accuracy.hipFireRaw(definition, crouch, secondary, speed);
-    }
-
-    private float applyCs2SustainedFireInaccuracy(float baseInaccuracy, InaccuracyType inaccuracyType, int shotIndex) {
-        if (!isCs2SustainedFireGun(gunId)) {
-            return baseInaccuracy;
-        }
-        float growth = Math.min(shotIndex, 12) * 0.16f;
-        Cs2WeaponDefinition mapped = Cs2WeaponRegistry.get().resolveGun(gunId.toString());
-        if (mapped != null) {
-            if (inaccuracyType == InaccuracyType.AIM) {
-                growth *= 0.55f;
-            }
-            return Math.max(baseInaccuracy, 0.2f) + growth;
-        }
-        if (inaccuracyType == InaccuracyType.MOVE) {
-            growth += 1.15f + Math.min(shotIndex, 8) * 0.12f;
-        } else if (inaccuracyType == InaccuracyType.AIM) {
-            growth *= 0.55f;
-        }
-        return Math.max(baseInaccuracy, 0.2f) + growth;
-    }
-
-    private static boolean isCs2SustainedFireGun(Identifier gunId) {
-        String namespace = gunId.getNamespace();
-        return "cs2_wt".equals(namespace) || "cs2guns".equals(namespace) || "mcs2".equals(namespace);
     }
 
     private <T> T modifyProperty(GunProperty<?> property, Class<T> type, T value) {
@@ -638,7 +549,7 @@ public class ModernKineticGunScriptAPI {
         if (abstractGunItem.useDummyAmmo(itemStack)) {
             return abstractGunItem.findAndExtractDummyAmmo(itemStack, neededAmount);
         } else {
-            return ((cn.sh1rocu.tacz.api.mixin.ItemHandlerCapability) shooter).tacz$getItemHandler(null)
+            return shooter.tacz$getItemHandler(null)
                     .map(cap -> abstractGunItem.findAndExtractInventoryAmmo(cap, itemStack, neededAmount))
                     .orElse(0);
         }
@@ -657,7 +568,7 @@ public class ModernKineticGunScriptAPI {
         if (abstractGunItem.useDummyAmmo(itemStack)) {
             return abstractGunItem.getDummyAmmoAmount(itemStack) > 0;
         }
-        return ((cn.sh1rocu.tacz.api.mixin.ItemHandlerCapability) shooter).tacz$getItemHandler(null).map(cap -> {
+        return shooter.tacz$getItemHandler(null).map(cap -> {
             // 背包检查
             for (int i = 0; i < cap.getSlots(); i++) {
                 ItemStack checkAmmoStack = cap.getStackInSlot(i);
@@ -976,8 +887,9 @@ public class ModernKineticGunScriptAPI {
         Optional<CommonGunIndex> gunIndexOptional = TimelessAPI.getCommonGunIndex(gunId);
         gunIndex = gunIndexOptional.orElse(null);
         abstractGunItem = gunItem;
-        if (ItemNbt.hasTag(itemStack)) {
-            nbtUtil = LuaNbtAccessor.from(itemStack);
+        CustomData customData = itemStack.get(DataComponents.CUSTOM_DATA);
+        if (customData != null && !customData.isEmpty()) {
+            nbtUtil = new LuaNbtAccessor(customData.copyTag());
         }
     }
 

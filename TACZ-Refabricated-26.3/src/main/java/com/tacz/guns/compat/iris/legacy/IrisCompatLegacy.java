@@ -1,7 +1,7 @@
 package com.tacz.guns.compat.iris.legacy;
 
 /**
- * Iris 旧版本的可选反射桥；不建立编译期依赖。
+ * 26.2 迁移: Iris 已不兼容 Vulkan，legacy 兼容层改为 no-op
  */
 public final class IrisCompatLegacy {
     public static boolean isRenderShadow() {

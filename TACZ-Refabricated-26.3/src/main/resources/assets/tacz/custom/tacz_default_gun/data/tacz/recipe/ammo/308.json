@@ -1,29 +1,22 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "tacz:ingots/copper"
-      },
-      "count": 108
+      "item": "#c:ingots/copper",
+      "count": 30
     },
     {
-      "item": {
-        "tag": "tacz:gunpowder"
-      },
-      "count": 45
+      "item": "#c:gunpowders",
+      "count": 10
     },
     {
-      "item": {
-        "tag": "tacz:gems/lapis"
-      }
+      "item": "#c:gems/lapis"
     }
   ],
   "result": {
     "type": "ammo",
     "group": "ifp_rifle_cartridges",
     "id": "tacz:308",
-    "count": 12
+    "count": 60
   },
-  "type": "tacz:gun_smith_table_crafting",
-  "yaoguang_ammo_cost_scaled": true
+  "type": "tacz:gun_smith_table_crafting"
 }

@@ -1,9 +1,0 @@
-{
-  "name": "cs2knife.knife.karambit.name",
-  "display": "cs2knife:karambit_display",
-  "data": "cs2knife:knife_data",
-  "tooltip": "cs2knife.tooltip.karambit.desc",
-  "type": "rpg",
-  "item_type": "modern_kinetic",
-  "sort": 100
-}

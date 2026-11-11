@@ -5,12 +5,12 @@ import com.tacz.guns.entity.sync.core.DataEntry;
 import com.tacz.guns.entity.sync.core.SyncedEntityData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -18,8 +18,10 @@ import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ServerMessageUpdateEntityData implements FabricPacket {
-    public static final PacketType<ServerMessageUpdateEntityData> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_update_entity_data"), ServerMessageUpdateEntityData::new);
+public class ServerMessageUpdateEntityData implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_update_entity_data");
+    public static final CustomPacketPayload.Type<ServerMessageUpdateEntityData> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<FriendlyByteBuf, ServerMessageUpdateEntityData> CODEC = StreamCodec.ofMember(ServerMessageUpdateEntityData::write, ServerMessageUpdateEntityData::new);
 
     private final int entityId;
     private final List<DataEntry<?, ?>> entries;
@@ -42,15 +44,14 @@ public class ServerMessageUpdateEntityData implements FabricPacket {
         this.entries = entries;
     }
 
-    @Override
-    public void write(FriendlyByteBuf buffer) {
+        public void write(FriendlyByteBuf buffer) {
         buffer.writeVarInt(entityId);
         buffer.writeVarInt(entries.size());
         entries.forEach(entry -> entry.write(buffer));
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 

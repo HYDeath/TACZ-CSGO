@@ -1,17 +1,23 @@
 package com.tacz.guns.compat.shouldersurfing;
 
-/**
- * Shoulder Surfing 在 MC 26.1.2 无对应版本，isInstalled 恒 false。
- */
-public class ShoulderSurfingCompat {
-    public static void init() {
-    }
+import net.fabricmc.loader.api.FabricLoader;
 
-    public static boolean isInstalled() {
-        return false;
+public final class ShoulderSurfingCompat {
+    private static final String MOD_ID = "shouldersurfing";
+    private static boolean INSTALLED = false;
+
+    public static void init() {
+        INSTALLED = FabricLoader.getInstance().isModLoaded(MOD_ID);
     }
 
     public static boolean showCrosshair() {
+        if (INSTALLED) {
+            return ShoulderSurfingCompatInner.showCrosshair();
+        }
         return false;
+    }
+
+    public static boolean isInstalled() {
+        return INSTALLED;
     }
 }

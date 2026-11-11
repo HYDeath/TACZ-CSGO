@@ -12,7 +12,6 @@ import com.tacz.guns.resource.pojo.data.attachment.Modifier;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -84,9 +83,9 @@ public class PierceModifier implements IAttachmentModifier<Modifier, Integer> {
                 long eval = Math.round(AttachmentPropertyManager.eval(pierce, 5));
                 eval = Math.max(eval, 1);
                 if (eval > 5) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.pierce.increase").withStyle(ChatFormatting.GREEN));
+                    components.add(Component.translatable("tooltip.tacz.attachment.pierce.increase").withStyle(style -> style.withColor(0x55FF55)));
                 } else if (eval < 5) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.pierce.decrease").withStyle(ChatFormatting.RED));
+                    components.add(Component.translatable("tooltip.tacz.attachment.pierce.decrease").withStyle(style -> style.withColor(0xFF5555)));
                 }
             }
         }

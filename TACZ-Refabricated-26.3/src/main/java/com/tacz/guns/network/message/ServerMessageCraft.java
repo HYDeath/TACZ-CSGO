@@ -4,16 +4,18 @@ import com.tacz.guns.GunMod;
 import com.tacz.guns.client.gui.GunSmithTableScreen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-public class ServerMessageCraft implements FabricPacket {
-    public static final PacketType<ServerMessageCraft> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_craft"), ServerMessageCraft::new);
+public class ServerMessageCraft implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_craft");
+    public static final CustomPacketPayload.Type<ServerMessageCraft> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<FriendlyByteBuf, ServerMessageCraft> CODEC = StreamCodec.ofMember(ServerMessageCraft::write, ServerMessageCraft::new);
 
     private final int menuId;
 
@@ -26,13 +28,12 @@ public class ServerMessageCraft implements FabricPacket {
         this(buf.readVarInt());
     }
 
-    @Override
-    public void write(FriendlyByteBuf buf) {
+        public void write(FriendlyByteBuf buf) {
         buf.writeVarInt(menuId);
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 
@@ -44,7 +45,7 @@ public class ServerMessageCraft implements FabricPacket {
     @Environment(EnvType.CLIENT)
     private static void updateScreen(int containerId) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && player.containerMenu.containerId == containerId && com.tacz.guns.client.compat.TaczClientAccess.screen(Minecraft.getInstance()) instanceof GunSmithTableScreen screen) {
+        if (player != null && player.containerMenu.containerId == containerId && Minecraft.getInstance().gui.screen() instanceof GunSmithTableScreen screen) {
             screen.updateIngredientCount();
         }
     }

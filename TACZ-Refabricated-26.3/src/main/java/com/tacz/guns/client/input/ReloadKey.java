@@ -2,6 +2,7 @@ package com.tacz.guns.client.input;
 
 import cn.sh1rocu.tacz.api.event.InputEvent;
 import cn.sh1rocu.tacz.api.event.PlayerTickEvent;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
@@ -11,19 +12,21 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
+import org.lwjgl.glfw.GLFW;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
 @Environment(EnvType.CLIENT)
 public class ReloadKey {
-    public static final KeyMapping RELOAD_KEY = TaczKeys.create("key.tacz.reload.desc", "key.keyboard.r");
-    private static boolean controllerReloadPressed;
+    public static final KeyMapping RELOAD_KEY = new KeyMapping("key.tacz.reload.desc",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_R,
+            TaCZKeyCategory.TACZ);
 
     public static void onReloadPress(InputEvent.Key event) {
-        if (isInGame() && event.isPress() && RELOAD_KEY.matches(new KeyEvent(event.getKey(), event.getScanCode(), event.getModifiers()))) {
+        if (isInGame() && event.getAction() == GLFW.GLFW_PRESS && RELOAD_KEY.matches(InputConstants.Type.KEYSYM.getOrCreate(event.getKey()))) {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player == null || player.isSpectator()) {
                 return;
@@ -33,33 +36,19 @@ public class ReloadKey {
                 if (iGun.useInventoryAmmo(player.getMainHandItem())) {
                     return;
                 }
-                var operator = IClientPlayerGunOperator.fromLocalPlayer(player);
-                if (operator.getDataHolder().isReloadRequestLatched()) {
-                    return;
-                }
-                operator.reload();
+                IClientPlayerGunOperator.fromLocalPlayer(player).reload();
             }
         }
     }
 
     public static boolean onReloadControllerPress(boolean isPress) {
-        if (!isPress) {
-            controllerReloadPressed = false;
-            return false;
-        }
-        if (controllerReloadPressed) return false;
-        controllerReloadPressed = true;
-        if (isInGame()) {
+        if (isInGame() && isPress) {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player == null || player.isSpectator()) {
                 return false;
             }
             if (IGun.mainHandHoldGun(player)) {
-                var operator = IClientPlayerGunOperator.fromLocalPlayer(player);
-                if (operator.getDataHolder().isReloadRequestLatched()) {
-                    return true;
-                }
-                operator.reload();
+                IClientPlayerGunOperator.fromLocalPlayer(player).reload();
                 return true;
             }
         }
@@ -93,11 +82,7 @@ public class ReloadKey {
             if (ammoCount > 0) {
                 return;
             }
-            var operator = IClientPlayerGunOperator.fromLocalPlayer(player);
-            if (operator.getDataHolder().isReloadRequestLatched()) {
-                return;
-            }
-            operator.reload();
+            IClientPlayerGunOperator.fromLocalPlayer(player).reload();
         }
     }
 }

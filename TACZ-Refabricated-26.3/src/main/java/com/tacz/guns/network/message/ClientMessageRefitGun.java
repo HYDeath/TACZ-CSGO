@@ -6,17 +6,19 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
-public class ClientMessageRefitGun implements FabricPacket {
-    public static final PacketType<ClientMessageRefitGun> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_player_refit"), ClientMessageRefitGun::new);
+public class ClientMessageRefitGun implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_player_refit");
+    public static final CustomPacketPayload.Type<ClientMessageRefitGun> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<FriendlyByteBuf, ClientMessageRefitGun> CODEC = StreamCodec.ofMember(ClientMessageRefitGun::write, ClientMessageRefitGun::new);
 
     private final int attachmentSlotIndex;
     private final int gunSlotIndex;
@@ -32,26 +34,19 @@ public class ClientMessageRefitGun implements FabricPacket {
         this.attachmentType = attachmentType;
     }
 
-    @Override
-    public void write(FriendlyByteBuf buf) {
+        public void write(FriendlyByteBuf buf) {
         buf.writeInt(attachmentSlotIndex);
         buf.writeInt(gunSlotIndex);
         buf.writeEnum(attachmentType);
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 
     public void handle(ServerPlayer player, PacketSender responseSender) {
         Inventory inventory = player.getInventory();
-        int size = inventory.getContainerSize();
-        if (attachmentSlotIndex < 0 || gunSlotIndex < 0
-                || attachmentSlotIndex >= size || gunSlotIndex >= size
-                || attachmentSlotIndex == gunSlotIndex) {
-            return;
-        }
         ItemStack attachmentItem = inventory.getItem(attachmentSlotIndex);
         ItemStack gunItem = inventory.getItem(gunSlotIndex);
         IGun iGun = IGun.getIGunOrNull(gunItem);

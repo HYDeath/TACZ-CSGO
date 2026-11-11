@@ -1,6 +1,5 @@
 package com.tacz.guns.util.block;
 
-import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import com.tacz.guns.config.common.AmmoConfig;
 import com.tacz.guns.util.HitboxHelper;
@@ -12,25 +11,25 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
-
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-public class ProjectileExplosion {
+public class ProjectileExplosion extends ServerExplosion {
     private static final ExplosionDamageCalculator DEFAULT_CONTEXT = new ExplosionDamageCalculator();
     private final ServerLevel level;
     private final double x;
@@ -39,18 +38,12 @@ public class ProjectileExplosion {
     private final float power;
     private final float radius;
     private final boolean knockback;
-    private final boolean fire;
     private final Entity owner;
     private final Entity exploder;
-    @Nullable
-    private final DamageSource damageSource;
     private final ExplosionDamageCalculator damageCalculator;
-    private final Explosion.BlockInteraction mode;
-    private final Set<BlockPos> toBlow = Sets.newHashSet();
-    private final Map<Player, Vec3> hitPlayers = Maps.newHashMap();
-    private final Explosion explosionView;
 
     public ProjectileExplosion(ServerLevel level, Entity owner, Entity exploder, @Nullable DamageSource source, @Nullable ExplosionDamageCalculator damageCalculator, double x, double y, double z, float power, float radius, boolean knockback, Explosion.BlockInteraction mode) {
+        super(level, exploder, source, damageCalculator == null ? DEFAULT_CONTEXT : damageCalculator, new Vec3(x, y, z), radius, AmmoConfig.EXPLOSIVE_AMMO_FIRE.get(), mode);
         this.level = level;
         this.x = x;
         this.y = y;
@@ -59,104 +52,12 @@ public class ProjectileExplosion {
         this.radius = radius;
         this.owner = owner;
         this.exploder = exploder;
-        this.damageSource = source == null ? Explosion.getDefaultDamageSource(level, exploder) : source;
         this.damageCalculator = damageCalculator == null ? DEFAULT_CONTEXT : damageCalculator;
         this.knockback = knockback;
-        this.fire = AmmoConfig.EXPLOSIVE_AMMO_FIRE.get();
-        this.mode = mode;
-        this.explosionView = new Explosion() {
-            @Override
-            public ServerLevel level() {
-                return ProjectileExplosion.this.level;
-            }
-
-            @Override
-            public Explosion.BlockInteraction getBlockInteraction() {
-                return ProjectileExplosion.this.mode;
-            }
-
-            @Override
-            public LivingEntity getIndirectSourceEntity() {
-                return Explosion.getIndirectSourceEntity(ProjectileExplosion.this.exploder);
-            }
-
-            @Override
-            public Entity getDirectSourceEntity() {
-                return ProjectileExplosion.this.exploder;
-            }
-
-            @Override
-            public float radius() {
-                return ProjectileExplosion.this.radius;
-            }
-
-            @Override
-            public Vec3 center() {
-                return new Vec3(ProjectileExplosion.this.x, ProjectileExplosion.this.y, ProjectileExplosion.this.z);
-            }
-
-            @Override
-            public boolean canTriggerBlocks() {
-                return ProjectileExplosion.this.mode != Explosion.BlockInteraction.KEEP;
-            }
-
-            @Override
-            public boolean shouldAffectBlocklikeEntities() {
-                return ProjectileExplosion.this.mode.shouldAffectBlocklikeEntities();
-            }
-        };
     }
 
-    public ServerLevel level() {
-        return this.level;
-    }
-
-    public Explosion.BlockInteraction getBlockInteraction() {
-        return this.mode;
-    }
-
-    @Nullable
-    public LivingEntity getIndirectSourceEntity() {
-        return Explosion.getIndirectSourceEntity(this.exploder);
-    }
-
-    public Entity getDirectSourceEntity() {
-        return this.exploder;
-    }
-
-    public float radius() {
-        return this.radius;
-    }
-
-    public Vec3 center() {
-        return new Vec3(this.x, this.y, this.z);
-    }
-
-    public boolean canTriggerBlocks() {
-        return this.mode != Explosion.BlockInteraction.KEEP;
-    }
-
-    public boolean shouldAffectBlocklikeEntities() {
-        return this.mode.shouldAffectBlocklikeEntities();
-    }
-
-    public DamageSource getDamageSource() {
-        return this.damageSource;
-    }
-
-    public Set<BlockPos> getToBlow() {
-        return this.toBlow;
-    }
-
-    public Map<Player, Vec3> getHitPlayers() {
-        return this.hitPlayers;
-    }
-
-    public void clearToBlow() {
-        this.toBlow.clear();
-    }
-
-    public void explode() {
+    @Override
+    public int explode() {
         this.level.gameEvent(this.exploder, GameEvent.EXPLODE, BlockPos.containing(this.x, this.y, this.z));
         Set<BlockPos> set = Sets.newHashSet();
         int i = 16;
@@ -185,12 +86,12 @@ public class ProjectileExplosion {
                                 break;
                             }
 
-                            Optional<Float> optional = this.damageCalculator.getBlockExplosionResistance(this.explosionView, this.level, pos, blockState, fluidState);
+                            Optional<Float> optional = this.damageCalculator.getBlockExplosionResistance(this, this.level, pos, blockState, fluidState);
                             if (optional.isPresent()) {
                                 f -= (optional.get() + f1) * f1;
                             }
 
-                            if (f > 0.0F && this.damageCalculator.shouldBlockExplode(this.explosionView, this.level, pos, blockState, f)) {
+                            if (f > 0.0F && this.damageCalculator.shouldBlockExplode(this, this.level, pos, blockState, f)) {
                                 set.add(pos);
                             }
 
@@ -203,7 +104,8 @@ public class ProjectileExplosion {
             }
         }
 
-        this.toBlow.addAll(set);
+        // 26.2: getToBlow() 已移除，方块破坏列表由 ServerExplosion 内部管理
+        // this.getToBlow().addAll(set);
         float radius = this.radius;
         int minX = Mth.floor(this.x - (double) radius - 1.0D);
         int maxX = Mth.floor(this.x + (double) radius + 1.0D);
@@ -213,10 +115,11 @@ public class ProjectileExplosion {
         int maxZ = Mth.floor(this.z + (double) radius + 1.0D);
         radius *= 2;
         List<Entity> entities = this.level.getEntities(this.exploder, new AABB(minX, minY, minZ, maxX, maxY, maxZ));
+        // net.minecraftforge.event.ForgeEventFactory.onExplosionDetonate(this.level, this, entities, radius);
         Vec3 explosionPos = new Vec3(this.x, this.y, this.z);
 
         for (Entity entity : entities) {
-            if (entity.ignoreExplosion(this.explosionView)) {
+            if (entity.ignoreExplosion(this)) {
                 continue;
             }
 
@@ -255,7 +158,7 @@ public class ProjectileExplosion {
                 d[13] = new Vec3(deltaX, deltaY, boundingBox.maxZ);
                 d[14] = new Vec3(deltaX, deltaY, deltaZ);
                 for (int s = 0; s < 15; s++) {
-                    result = BlockRayTrace.rayTraceBlocks(this.level, new ClipContext(explosionPos, d[s], ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this.exploder));
+                    result = BlockRayTrace.rayTraceBlocks(this.level, new ClipContext(explosionPos, d[s], ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
                     minDistance = (result.getType() != BlockHitResult.Type.BLOCK) ? Math.min(minDistance, explosionPos.distanceTo(d[s])) : minDistance;
                 }
                 strength = minDistance * 2 / radius;
@@ -279,8 +182,10 @@ public class ProjectileExplosion {
             double damage = 1.0D - strength;
             entity.hurt(this.getDamageSource(), (float) damage * this.power);
 
-            if (entity instanceof LivingEntity) {
-                // 26.1.2: ProtectionEnchantment 已并入数据驱动附魔系统, 爆炸击退保护暂不衰减
+            if (entity instanceof LivingEntity livingEntity) {
+                // 26.2: ProtectionEnchantment 已移除，使用 EnchantmentHelper.getDamageProtection 减免伤害
+                float protection = EnchantmentHelper.getDamageProtection(this.level, livingEntity, this.getDamageSource());
+                damage = damage * (1.0D - Math.min(protection, 20.0D) / 25.0D);
             }
 
             float multiplier = this.power * radius / 500;
@@ -289,35 +194,11 @@ public class ProjectileExplosion {
                 entity.setDeltaMovement(entity.getDeltaMovement().add(deltaX * damage * multiplier, deltaY * damage * multiplier, deltaZ * damage * multiplier));
                 if (entity instanceof Player player) {
                     if (!player.isSpectator() && (!player.isCreative() || !player.getAbilities().flying)) {
-                        this.hitPlayers.put(player, new Vec3(deltaX * damage * multiplier, deltaY * damage * multiplier, deltaZ * damage * multiplier));
+                        this.getHitPlayers().put(player, new Vec3(deltaX * damage * multiplier, deltaY * damage * multiplier, deltaZ * damage * multiplier));
                     }
                 }
             }
         }
-    }
-
-    public void finalizeExplosion(boolean spawnParticles) {
-        if (this.mode == Explosion.BlockInteraction.KEEP) {
-            return;
-        }
-        for (BlockPos pos : this.toBlow) {
-            BlockState blockState = this.level.getBlockState(pos);
-            Block block = blockState.getBlock();
-            if (blockState.isAir()) {
-                continue;
-            }
-            BlockPos immutablePos = pos.immutable();
-            blockState.onExplosionHit(this.level, immutablePos, this.explosionView, (item, dropPos) -> Block.popResource(this.level, dropPos, item));
-            this.level.setBlock(immutablePos, blockState.getFluidState().createLegacyBlock(), 3);
-            block.wasExploded(this.level, immutablePos, this.explosionView);
-        }
-        if (this.fire) {
-            for (BlockPos pos : this.toBlow) {
-                BlockState blockState = this.level.getBlockState(pos);
-                if (blockState.isAir() && this.level.getBlockState(pos.below()).isSolidRender()) {
-                    this.level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState());
-                }
-            }
-        }
+        return set.size();
     }
 }

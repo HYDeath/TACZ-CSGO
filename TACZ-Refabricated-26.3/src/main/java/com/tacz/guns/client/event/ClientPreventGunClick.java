@@ -1,19 +1,17 @@
 package com.tacz.guns.client.event;
 
 import cn.sh1rocu.tacz.api.event.InputEvent;
-import com.tacz.guns.api.DefaultAssets;
-import com.tacz.guns.compat.lrtactical.MeleeCompatItem;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
-import com.tacz.guns.api.item.builder.GunDurability;
 import com.tacz.guns.client.input.InteractKey;
-import net.minecraft.resources.Identifier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 
 @Environment(EnvType.CLIENT)
 public class ClientPreventGunClick {
@@ -23,46 +21,20 @@ public class ClientPreventGunClick {
             return;
         }
         // 当交互键按下时，允许交互
-        if (InteractKey.INTERACT_KEY.isDown() && !event.isAttack()) {
+        if (InteractKey.INTERACT_KEY.isDown()) {
             return;
         }
         // 只要主手有枪，那么禁止交互
         ItemStack itemInHand = player.getItemInHand(InteractionHand.MAIN_HAND);
-        if (itemInHand.getItem() instanceof MeleeCompatItem) {
-            return;
-        }
-        IGun mainHandGun = IGun.getIGunOrNull(itemInHand);
-        if (mainHandGun != null) {
-            if (event.isUseItem() && event.getHand() == InteractionHand.OFF_HAND) {
-                event.setSwingHand(false);
-                event.setCanceled(true);
+        if (itemInHand.getItem() instanceof IGun) {
+            // 展示框可以交互
+            HitResult hitResult = Minecraft.getInstance().hitResult;
+            if (hitResult instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof ItemFrame) {
                 return;
             }
-            if (event.isAttack()) {
-                event.setSwingHand(false);
-                event.setCanceled(true);
-                if (GunDurability.isMeleeGun(itemInHand) && canMelee(player)) {
-                    IClientPlayerGunOperator.fromLocalPlayer(player).melee();
-                }
-                return;
-            }
-            // 右键是开镜，不是交互。工作台、箱子、门只走交互键。
-            if (event.isUseItem() && holdsGun(mainHandGun, itemInHand)) {
-                event.setSwingHand(false);
-                event.setCanceled(true);
-                if (GunDurability.isMeleeGun(itemInHand) && canMelee(player)) {
-                    IClientPlayerGunOperator.fromLocalPlayer(player).melee();
-                }
-            }
+            // 这个设置为 false 就能阻止客户端粒子的生成
+            event.setSwingHand(false);
+            event.setCanceled(true);
         }
-    }
-
-    private static boolean holdsGun(IGun gun, ItemStack stack) {
-        Identifier gunId = gun.getGunId(stack);
-        return gunId != null && !DefaultAssets.EMPTY_GUN_ID.equals(gunId);
-    }
-
-    private static boolean canMelee(LocalPlayer player) {
-        return !player.isSpectator() && !player.isDeadOrDying() && player.getHealth() > 0.0f;
     }
 }

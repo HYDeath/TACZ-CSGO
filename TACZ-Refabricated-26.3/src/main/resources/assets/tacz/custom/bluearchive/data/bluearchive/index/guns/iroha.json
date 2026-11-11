@@ -1,9 +1,0 @@
-{
-  "name": "bluearchive.gun.iroha.name",
-  "tooltip": "bluearchive.gun.iroha.tooltip",
-  "display": "bluearchive:iroha_display",
-  "data": "bluearchive:iroha_data",
-  "type": "pistol",
-  "item_type": "modern_kinetic",
-  "sort": 992
-}

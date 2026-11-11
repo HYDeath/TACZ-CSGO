@@ -1,95 +1,45 @@
 package com.tacz.guns.client.gui.overlay;
 
-import com.tacz.guns.api.item.IAmmo;
-import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.block.AbstractGunSmithTableBlock;
 import com.tacz.guns.client.input.InteractKey;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.config.util.InteractKeyConfigRead;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import org.apache.commons.lang3.StringUtils;
 
+/**
+ * 26.2 interact hint overlay using HudElementRegistry + GuiGraphicsExtractor.
+ */
 public class InteractKeyTextOverlay {
     public static void render(GuiGraphicsExtractor graphics, float partialTick) {
-        int width = graphics.guiWidth();
-        int height = graphics.guiHeight();
-
-        if (RenderConfig.DISABLE_INTERACT_HUD_TEXT.get()) {
-            return;
-        }
+        if (RenderConfig.DISABLE_INTERACT_HUD_TEXT.get()) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || player.isSpectator()) {
-            return;
-        }
+        if (player == null || player.isSpectator() || !IGun.mainHandHoldGun(player)) return;
         HitResult hitResult = mc.hitResult;
-        if (hitResult == null) {
-            return;
-        }
+        if (hitResult == null || hitResult.getType() == HitResult.Type.MISS) return;
+
+        boolean canInteract = false;
         if (hitResult instanceof BlockHitResult blockHitResult) {
-            renderBlockText(graphics, width, height, blockHitResult, player, mc);
-            return;
+            BlockState block = player.level().getBlockState(blockHitResult.getBlockPos());
+            canInteract = InteractKeyConfigRead.canInteractBlock(block);
+        } else if (hitResult instanceof EntityHitResult entityHitResult) {
+            Entity entity = entityHitResult.getEntity();
+            canInteract = InteractKeyConfigRead.canInteractEntity(entity);
         }
-        if (hitResult instanceof EntityHitResult entityHitResult) {
-            renderEntityText(graphics, width, height, entityHitResult, mc);
-        }
-    }
+        if (!canInteract) return;
 
-    private static void renderBlockText(GuiGraphicsExtractor graphics, int width, int height, BlockHitResult blockHitResult, LocalPlayer player, Minecraft mc) {
-        BlockPos blockPos = blockHitResult.getBlockPos();
-        BlockState block = player.level().getBlockState(blockPos);
-        boolean proxyWorkbench = InteractKey.isProxyWorkbench(player, blockPos);
-        if (InteractKeyConfigRead.canInteractBlock(block) || proxyWorkbench) {
-            boolean mainHandHoldGun = IGun.mainHandHoldGun(player);
-            boolean hasGunSmithTableFilterItem = hasGunSmithTableFilterItem(block, player);
-            boolean willFilterByHand = RenderConfig.AUTO_SELECT_GUN_SMITH_TABLE_FILTER.get() && hasGunSmithTableFilterItem;
-            if (mainHandHoldGun) {
-                renderText(graphics, width, height, mc.font, InteractKey.INTERACT_KEY.getTranslatedKeyMessage().getString(), willFilterByHand);
-            } else if (hasGunSmithTableFilterItem || proxyWorkbench) {
-                renderText(graphics, width, height, mc.font, mc.options.keyUse.getTranslatedKeyMessage().getString(), willFilterByHand);
-            }
-        }
-    }
-
-    private static void renderEntityText(GuiGraphicsExtractor graphics, int width, int height, EntityHitResult entityHitResult, Minecraft mc) {
-        if (mc.player == null || !IGun.mainHandHoldGun(mc.player)) {
-            return;
-        }
-        Entity entity = entityHitResult.getEntity();
-        if (InteractKeyConfigRead.canInteractEntity(entity)) {
-            renderText(graphics, width, height, mc.font, InteractKey.INTERACT_KEY.getTranslatedKeyMessage().getString(), false);
-        }
-    }
-
-    private static boolean hasGunSmithTableFilterItem(BlockState block, LocalPlayer player) {
-        if (!(block.getBlock() instanceof AbstractGunSmithTableBlock)) {
-            return false;
-        }
-        ItemStack stack = player.getMainHandItem();
-        Item item = stack.getItem();
-        return item instanceof IGun || item instanceof IAttachment || item instanceof IAmmo;
-    }
-
-    private static void renderText(GuiGraphicsExtractor graphics, int width, int height, Font font, String keyName, boolean willFilterByHand) {
-        Component title = Component.translatable("gui.tacz.interact_key.text.desc", StringUtils.capitalize(keyName));
-        graphics.text(font, title, (int) ((width - font.width(title)) / 2.0f), (int) (height / 2.0f - 25), 0xFF000000 | com.tacz.guns.client.compat.TaczClientAccess.legacyColor(ChatFormatting.YELLOW), false);
-        if (willFilterByHand) {
-            Component filter = Component.translatable("gui.tacz.interact_key.text.gun_smith_table_filter");
-            graphics.text(font, filter, (int) ((width - font.width(filter)) / 2.0f), (int) (height / 2.0f - 14), 0xFF000000 | com.tacz.guns.client.compat.TaczClientAccess.legacyColor(ChatFormatting.GRAY), false);
-        }
+        Component key = InteractKey.INTERACT_KEY.getTranslatedKeyMessage();
+        Component text = Component.translatable("gui.tacz.interact_key.text.desc", key);
+        int x = graphics.guiWidth() / 2;
+        int y = graphics.guiHeight() / 2 + 44;
+        graphics.centeredText(mc.font, text, x, y, 0xFFFFFFFF);
     }
 }

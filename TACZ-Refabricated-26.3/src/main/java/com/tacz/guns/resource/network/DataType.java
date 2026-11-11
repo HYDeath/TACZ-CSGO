@@ -15,6 +15,4 @@ public enum DataType {
     ALLOW_ATTACHMENT_TAGS,
     BLOCK_DATA,
     BLOCK_INDEX,
-    MELEE_INDEX,
-    THROWABLE_INDEX,
 }

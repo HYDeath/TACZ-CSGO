@@ -7,10 +7,10 @@ import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
 import com.tacz.guns.client.model.functional.BeamRenderer;
 import com.tacz.guns.client.render.scope.IReticleRenderer;
 import com.tacz.guns.client.render.scope.ReticleRendererRegistry;
+import com.tacz.guns.client.render.scope.ScopeBodyRenderTypes;
+import com.tacz.guns.client.render.scope.ScopeMaskGeometry;
+import com.tacz.guns.client.render.scope.ScopeMaskTextureHandle;
 import com.tacz.guns.client.render.scope.ScopeNodeSet;
-import com.tacz.guns.client.render.scope.ScopeRenderProfile;
-import com.tacz.guns.client.render.scope.ScopeRenderTypes;
-import com.tacz.guns.client.renderer.snapshot.BedrockRenderSnapshot;
 import com.tacz.guns.client.model.functional.TextShowRender;
 import com.tacz.guns.client.resource.pojo.display.gun.TextShow;
 import com.tacz.guns.client.resource.pojo.model.BedrockModelPOJO;
@@ -18,7 +18,6 @@ import com.tacz.guns.client.resource.pojo.model.BedrockVersion;
 import com.tacz.guns.config.client.RenderConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
@@ -34,9 +33,7 @@ import java.util.regex.Pattern;
 public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private static final String SCOPE_VIEW_NODE = "scope_view";
     private static final String DIVISION_NODE = "division";
-    private static final String OCULAR_RING_NODE = "ocular_ring";
     private static final String OCULAR_NODE = "ocular";
-    private static final String FAKE_OCULAR_NODE = "fake_ocular";
     private static final String OCULAR_SIGHT_NODE = "ocular_sight";
     private static final String OCULAR_SCOPE_NODE = "ocular_scope";
     private static final Pattern LASER_BEAM_PATTERN = Pattern.compile("^laser_beam(_(\\d+))?$");
@@ -48,23 +45,13 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
      * 收枪结束时可能停在 0.001 这类残值上，用 {@code > 0} 判据会让镜身
      * 一直挂着一个几乎不可见但确实存在的洞。
      */
-    private static final float AIM_CLIP_START = 0.35f;
+    private static final float AIM_CLIP_START = 0.02f;
 
     /**
      * 瞄具文字开始显示的开镜进度。与 {@code IlluminatedReticleRenderer.FADE_IN_START}
      * 取同一值，让文字与准星同时出现，观感统一。详见 {@link #setTextShowList}。
      */
     private static final float TEXT_SHOW_AIM_START = 0.35f;
-
-    // SubmitNodeStorage renders order keys in ascending order (Int2ObjectAVLTreeMap). Custom geometry inside
-    // one order is grouped by HashMap<RenderType, ...>, so distinct RenderTypes alone do NOT guarantee
-    // aperture -> body -> exact depth restore -> gun(default 0) -> filtered reticle.
-    private static final int SCOPE_APERTURE_ORDER = -3;
-    private static final int SCOPE_BODY_ORDER = -2;
-    private static final int SCOPE_DEPTH_CLEANUP_ORDER = -1;
-    /** Physical ocular rim: draw after depth cleanup so the aperture cannot punch holes in it. */
-    private static final int SCOPE_OCULAR_RING_ORDER = 1;
-    private static final int SCOPE_RETICLE_ORDER = 2;
 
     /**
      * 发光准星节点。凡是名字以 {@code _illuminated} 结尾的，
@@ -79,9 +66,9 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
      * 因此这里用白名单式匹配，只认「分划/点/十字」这几类词根。</p>
      */
     private static final Pattern RETICLE_ILLUMINATED_PATTERN = Pattern.compile(
-            "^(.*_)?(division|divisions|dot|cross|crosshair|reticle|red|sight|cube)(_\\d+)?_illuminated\\d*$");
+            "^(.*_)?(division|divisions|dot|cross|crosshair|reticle|red)(_\\d+)?_illuminated\\d*$");
 
-    /** 蚀刻分划节点（不发光）；没有安全 inside mask 时由 EtchedReticleRenderer 主动跳过。 */
+    /** 蚀刻分划节点（不发光）。P1 暂不绘制，留给 P2 的蚀刻策略。 */
     private static final Pattern RETICLE_ETCHED_PATTERN = Pattern.compile(
             "^(division|divisions)(_(\\d+))?$");
 
@@ -128,21 +115,10 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     /** 分划序号 → 该分划子树的根节点。序号语义与 {@link #ocularByIndex} 一致。 */
     protected final java.util.NavigableMap<Integer, BedrockPart> divisionByIndex = new java.util.TreeMap<>();
     /**
-     * 目镜节点。未开镜时可作为镜片绘制；开镜后活动节点从 body 快照移出，
-     * 单独作为 invisible depth-aperture 几何。它的屏幕投影决定镜身被深度挡掉的区域。
+     * 目镜节点。主画面<b>不画</b>它们（构造时已 visible=false），
+     * 但要用它们的屏幕投影生成镜内掩码 —— 这正是上游 stencil 裁剪区域的来源。
      */
     protected final List<BedrockPart> ocularParts = new ArrayList<>();
-    /**
-     * AWP packs use this opaque helper as a closed-scope lens. It is body geometry, not an ocular
-     * aperture, so keep it out of {@link #ocularParts} and only suppress it while capturing an
-     * active first-person aperture body snapshot.
-     */
-    protected final @Nullable BedrockPart fakeOcularPart;
-    /**
-     * Physical inner rim around the lens. Upstream 1.21.1 renders this before any stencil clipping;
-     * it is not aperture/blackout geometry and must never be removed by the ocular mask.
-     */
-    protected final @Nullable BedrockPart ocularRingPart;
     protected @Nullable List<List<BedrockPart>> laserBeamPaths;
 
     private @Nullable ItemStack currentGunItem;
@@ -150,16 +126,11 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
 
     private boolean isScope = false;
     private boolean isSight = false;
-    private ScopeRenderProfile scopeRenderProfile = ScopeRenderProfile.OPTICAL;
 
     public BedrockAttachmentModel(BedrockModelPOJO pojo, BedrockVersion version) {
         super(pojo, version);
         scopeViewPaths = new ArrayList<>();
         laserBeamPaths = new ArrayList<>();
-        ModelRendererWrapper ocularRingWrapper = modelMap.get(OCULAR_RING_NODE);
-        ocularRingPart = ocularRingWrapper == null ? null : ocularRingWrapper.getModelRenderer();
-        ModelRendererWrapper fakeOcularWrapper = modelMap.get(FAKE_OCULAR_NODE);
-        fakeOcularPart = fakeOcularWrapper == null ? null : fakeOcularWrapper.getModelRenderer();
         // 初始化 view 的 node path
         List<BedrockPart> path = getPath(modelMap.get(SCOPE_VIEW_NODE));
         int i = 2;
@@ -167,9 +138,31 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             scopeViewPaths.add(path);
             path = getPath(modelMap.get(SCOPE_VIEW_NODE + '_' + i++));
         }
-        // 收集目镜几何和激光束。目镜在未开镜时仍可作为黑色镜片显示；开镜后，
-        // 活动目镜会从 body 快照中移除并单独进入 invisible depth-aperture 批次。不能在这里永久
-        // visible=false，因为 BedrockPart 是跨帧、跨显示上下文共享的。
+        // 隐藏目镜（镜片）节点，并收集激光束节点。
+        //
+        // 【为什么目镜必须一个像素都不画】
+        // 上游 renderOcularStencil 的第一行就是：
+        //     RenderSystem.colorMask(false, false, false, false);
+        //     RenderSystem.depthMask(false);
+        // 目镜几何的<b>唯一</b>用途是往模板缓冲写值，好让镜身知道哪块区域属于镜内；
+        // 它自身既不写颜色也不写深度。我们移植时把 colorMask 那行注释掉了
+        // （26.2 无该 API），于是这块本该隐形的几何被实打实画成了不透明镜片 ——
+        // 这就是用户实测反馈的「开镜后有镜片在遮挡」。
+        //
+        // 【为什么是 visible=false 而不是「隐形 RenderType」】
+        // r52 曾建过一条 ColorTargetState.WRITE_NONE 的专用管线去提交目镜，
+        // 想「保留几何、只是不可见」。那次实测崩在
+        //     IllegalStateException: Missing sampler Sampler0
+        //         at VulkanRenderPass.pushDescriptors
+        // —— 26.2 的 RenderSetup 必须为管线声明的每个 sampler 绑定贴图，
+        // 而那条管线基于 ENTITY_SNIPPET（需要 Sampler0），RenderSetup 里却一张都没绑。
+        //
+        // 但更根本的问题是：<b>那次提交本身就是多余的</b>。
+        // 既然 26.2 没有模板缓冲，目镜写模板这个唯一用途已经不存在；
+        // 一份「不写颜色、不写深度」的几何对画面的贡献严格为零，
+        // 提交它只是在为一个不存在的下游消费者付出顶点与管线成本。
+        // 因此正确做法不是修那条管线，而是让这条路径整个消失。
+        //
         // 三种命名都要收：ocular / ocular_sight / ocular_scope（组合镜两组各一个）。
         Pattern ocularPattern = Pattern.compile(
                 "^(" + OCULAR_NODE + "|" + OCULAR_SIGHT_NODE + "|" + OCULAR_SCOPE_NODE + ")(_(\\d+))?$");
@@ -379,10 +372,15 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     }
 
     /**
-     * 当前开镜进度（0 = 未开镜，1 = 完全开镜）。
+     * 第 16 轮：当前的开镜进度（0 = 完全没开镜，1 = 完全开镜）。
      *
-     * <p>高于 {@link #AIM_CLIP_START} 后，活动 ocular 从可见 body 中移到 invisible depth writer；
-     * 其深度负责阻止后方镜身像素写入，而世界颜色保持不变。</p>
+     * <p>用于决定是否绘制目镜的<b>不透明黑色遮罩</b>。上游 1.21.1 靠 stencil 把这块遮罩
+     * 裁掉，26.2 已移除 stencil（第 9/10 轮已逐项确认），遮罩就原样画了出来 ——
+     * 表现为「镜片永远是一块黑色贴图」。
+     *
+     * <p>观察 TACZ 官方宣传图可以确认：<b>不开镜时官方也不渲染镜片</b>，
+     * 镜框里是直接透出背景的。所以在没有 stencil 的情况下，
+     * 「不开镜就不画遮罩」既贴近官方观感，也是当前最合理的降级策略。
      */
     private static float currentAimingProgress() {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -406,31 +404,6 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         return scopeViewPaths.get(viewSwitchCount);
     }
 
-    /** 该瞄具是否有 {@code scope_view} 定位节点（供 ClientAttachmentIndex 判定放大镜）。 */
-    public boolean hasScopeView() {
-        return !scopeViewPaths.isEmpty();
-    }
-
-    /**
-     * 兼容渲染入口（第三人称 / 物品栏 / GUI / 非瞄具配件使用）。
-     *
-     * <p>第一人称瞄具的深度光圈裁剪走 {@link #submit} 快照路径；本方法只负责把整块配件几何
-     * 画出来，不做镜内裁剪 —— 远处/物品栏本就不需要。沿用本 fork 既有的
-     * {@code BedrockModel.render}（内部按是否有 collector 走 submitModern 或 legacy），
-     * 从而与 YSM 手部 / Folia 渲染链路保持一致。</p>
-     */
-    public void render(@Nullable ItemStack attachmentItem, ItemStack currentGunItem, PoseStack matrixStack,
-                       ItemDisplayContext transformType, RenderType renderType, int light, int overlay) {
-        this.currentGunItem = currentGunItem;
-        this.attachmentItem = attachmentItem;
-        super.render(matrixStack, transformType, renderType, light, overlay);
-        if (laserBeamPaths != null) {
-            for (var entry : laserBeamPaths) {
-                BeamRenderer.renderLaserBeam(attachmentItem, matrixStack, transformType, entry);
-            }
-        }
-    }
-
     public void setIsScope(boolean isScope) {
         this.isScope = isScope;
     }
@@ -447,34 +420,15 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         return isSight;
     }
 
-    public void setScopeRenderProfile(ScopeRenderProfile scopeRenderProfile) {
-        this.scopeRenderProfile = scopeRenderProfile == null ? ScopeRenderProfile.OPTICAL : scopeRenderProfile;
-    }
-
-    public ScopeRenderProfile getScopeRenderProfile() {
-        return scopeRenderProfile;
-    }
-
-    /** Model-geometry facts used only by the legacy metadata fallback classifier. */
-    public boolean hasOcularGeometry() {
-        return !ocularParts.isEmpty();
-    }
-
-    /**
-     * A named fake_ocular is the established pack marker for a full-screen blackout mesh. It is a
-     * structural marker, not an attachment-id allowlist, so third-party packs can use the same shape.
-     */
-    public boolean hasFullscreenBlackoutMarker() {
-        return fakeOcularPart != null;
-    }
-
     /**
      * 添加枪械自定义的文本显示。
      *
      * <h2>为什么这里要判断开镜进度</h2>
      * 瞄具上的文字（如 MK5HD 的弹药计数与 "AMMO" 标签）走
-     * {@code SubmitNodeCollector#submitText} 的 <b>vanilla 字体管线</b>，不是本类可包装的
-     * custom-geometry RenderType，因此不会进入瞄具的专用几何阶段。
+     * {@code SubmitNodeCollector#submitText} 的 <b>vanilla 字体管线</b>，
+     * 用不了我们给镜身/准星写的 {@code scope_body.fsh}
+     * （那是 {@code entityCutout} 的变体，靠 {@code SCOPE_MASK_INVERT}
+     * 采样掩码做 discard）。也就是说<b>无法把它裁进镜内</b>。
      *
      * <p>实测 MK5HD 的两个文字节点位于世界坐标 {@code y=22.375}，
      * 而其筒镜目镜 {@code ocular_scope_2} 在 {@code y=21.875} ——
@@ -489,7 +443,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
      * super.render(...);                  // 文字在这里才画
      * </pre>
      * 即<b>上游同样不裁剪这些文字</b>。所以严格说这不是移植缺陷，
-     * 但上游圆孔与镜身严丝合缝，溢出不明显；迁移后的字体批次仍不参与镜内裁剪。
+     * 但上游靠 stencil 时圆孔与镜身严丝合缝，溢出不明显；
+     * 我们的掩码是屏幕空间的，边界更"硬"，一露出来就很扎眼。
      *
      * <h2>做法</h2>
      * 与准星保持一致：<b>只在开镜时显示</b>。
@@ -515,38 +470,6 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
                 }));
     }
 
-    /**
-     * Captures one named part with its complete parent transform while preserving its shared
-     * visibility flag. This mirrors upstream renderTempPart(), but produces immutable geometry for
-     * the 26.1.2 delayed collector instead of drawing immediately.
-     */
-    private static BedrockRenderSnapshot captureStandalonePart(BedrockPart part,
-                                                                PoseStack rootPose,
-                                                                ItemDisplayContext transformType,
-                                                                int light,
-                                                                int overlay) {
-        PoseStack partPose = new PoseStack();
-        partPose.last().pose().set(rootPose.last().pose());
-        partPose.last().normal().set(rootPose.last().normal());
-        List<BedrockPart> parents = new ArrayList<>();
-        for (BedrockPart parent = part.getParent(); parent != null; parent = parent.getParent()) {
-            parents.add(0, parent);
-        }
-        for (BedrockPart parent : parents) {
-            parent.translateAndRotateAndScale(partPose);
-        }
-        part.translateAndRotateAndScale(partPose);
-
-        boolean originallyVisible = part.visible;
-        part.visible = true;
-        try {
-            return BedrockRenderSnapshot.captureSubtree(
-                    part, partPose, transformType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
-        } finally {
-            part.visible = originallyVisible;
-        }
-    }
-
 
     /**
      * 兼容重载：不带贴图。此时<b>不做镜内裁剪</b>，行为与 Step 2 之前完全一致。
@@ -567,9 +490,10 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     }
 
     /**
-     * Collector path with an invisible depth aperture for first-person scopes.
+     * Backend-neutral collector path. Advanced scope stencil behavior intentionally degrades to
+     * normal model geometry until the dedicated scope/PIP milestone.
      *
-     * @param texture 该瞄具的贴图。
+     * @param texture 该瞄具的贴图。传入后镜身才可能启用「目镜掩码裁剪」；
      *                传 {@code null} 表示调用方不关心裁剪，一律走原始 RenderType。
      */
     public void submit(@Nullable ItemStack attachmentItem,
@@ -584,166 +508,109 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         this.currentGunItem = currentGunItem;
         this.attachmentItem = attachmentItem;
 
-        // Freeze the interpolated value for this whole submission. Reading it again while building
-        // the delayed reticle batch can cross a threshold and queue a reticle without its aperture.
-        float aimingProgress = currentAimingProgress();
-        boolean scopeMaskEnabled = RenderConfig.SCOPE_MASK_ENABLE == null || RenderConfig.SCOPE_MASK_ENABLE.get();
-        ScopeNodeSet activeReticleNodes = filterReticleByActiveView(reticleNodes);
-        boolean hasRenderableReticle = !activeReticleNodes.isEmpty();
-        boolean opticalProfile = scopeRenderProfile != ScopeRenderProfile.HOLOGRAPHIC;
-        boolean apertureActive = scopeMaskEnabled
-                && opticalProfile
-                && transformType != null && transformType.firstPerson()
+        // 【第 45 轮重构】此前这里有两段「靠切 visible 模拟 stencil」的逻辑，已整体移除：
+        //   ① 目镜遮罩（shouldDrawOcularMask）—— 按开镜进度决定 ocular 画不画
+        //   ② 镜身剔除（cullScopeBody）—— 开镜时把整根 scope_body 隐藏
+        //
+        // 移除依据（逐行核对上游 1.21.1 后确认，见 SCOPE_UPSTREAM_TRUTH_2026-07-27.md）：
+        //
+        // <b>上游从来没有「画一块黑色目镜」这回事。</b>
+        // renderOcularStencil 的第一行就是 colorMask(false,false,false,false) ——
+        // 目镜<b>只写模板值、完全不写颜色</b>。我们当年把 colorMask 注释掉之后，
+        // 那块本该隐形的几何被实打实画成了黑片，于是又反过来加一个「遮罩开关」去补救；
+        // 补救本身建立在对上游的误读上。
+        //
+        // <b>「镜身剔除」同理，是被 stencil 语义误导出来的概念。</b>
+        // 上游 renderScope 第 4 步 stencilFunc(EQUAL,0) 的含义是
+        // 「镜身只在目镜圆【之外】绘制」—— 这是一次<b>屏幕空间的区域二分</b>，
+        // 不是「把镜身整根删掉」。我们没有 stencil，就退化成了全局布尔开关，
+        // 结果连累红点/组合镜（r34、r35 两轮都在给这个错误概念打补丁）。
+        //
+        // 既然这两段的共同前提（stencil 区域裁剪）在 26.2 不存在，
+        // 正确做法就不是继续调参，而是<b>让它们消失</b>：
+        // 所有几何都按模型原样提交，交给 super.submit 统一处理。
+        //
+        // 代价与收益：
+        //   - 代价：镜内会看到镜筒内壁（无区域裁剪能力，这是 26.2 的硬约束）；
+        //   - 收益：不再有任何「按形态分类的可见性开关」，红点/筒镜/组合镜
+        //           走<b>完全相同</b>的一条路径，自带瞄具出问题时无旁路可藏。
+        //
+        // 真正的解法是屏幕空间圆形裁剪（shader discard），参数已在
+        // SCOPE_UPSTREAM_TRUTH §6.3 列出，但需先单独验证圆心坐标算法 —— 未做。
+
+        // 【Step 2】登记目镜几何，供阶段边界的掩码 pass 使用。
+        //
+        // 只在第一人称登记：镜内裁剪只对开镜的本人有意义，
+        // 第三人称看别人的枪不需要（也没有「镜内」可言）。
+        //
+        // 【顺序要求】必须在 super.submit 之【前】——
+        // 下面选 RenderType 时要看「本帧有没有登记到目镜」来决定用不用裁剪版。
+        //
+        // 【开镜门禁】只在真正开镜时裁剪。不开镜时镜身必须完整 ——
+        // 否则腰射状态下瞄具中间就是个洞，这不是上游的行为。
+        // 上游同样把裁剪半径乘上 aimingProgress（renderOcularAndDivision:
+        // `rad *= getClientAimingProgress(...)`），进度为 0 时半径归零 = 不裁剪。
+        boolean maskable = transformType != null && transformType.firstPerson()
                 && !ocularParts.isEmpty()
-                && aimingProgress > AIM_CLIP_START;
-
-        // ocular_ring is the physical black rim, not the aperture. Upstream draws it with stencil
-        // disabled. Freeze it separately so the depth writer cannot clip it out of the body batch.
-        BedrockRenderSnapshot ocularRingSnapshot = apertureActive && texture != null && ocularRingPart != null
-                ? captureStandalonePart(ocularRingPart, poseStack, transformType, light, overlay)
-                : null;
-
-        // Capture ocular snapshots for invisible depth writing
-        List<BedrockRenderSnapshot> ocularSnapshots = new ArrayList<>();
-        if (apertureActive) {
-            for (BedrockPart ocular : ocularParts) {
-                if (ocular.visible && isOcularInActiveGroup(ocular)) {
-                    PoseStack ocularPose = new PoseStack();
-                    ocularPose.last().pose().set(poseStack.last().pose());
-                    ocularPose.last().normal().set(poseStack.last().normal());
-                    List<BedrockPart> path = new ArrayList<>();
-                    for (BedrockPart p = ocular.getParent(); p != null; p = p.getParent()) {
-                        path.add(0, p);
-                    }
-                    for (BedrockPart p : path) {
-                        p.translateAndRotateAndScale(ocularPose);
-                    }
-                    // captureSubtree assumes rootPose already contains the root part's own transform.
-                    // Applying only the parents writes the aperture at the parent origin: the visible ocular is
-                    // then removed from bodySnapshot, but the scope body is not blocked and the correctly
-                    // positioned reticle no longer aligns with the lens. This exactly produces a transparent red-dot
-                    // window with no dot and a fully black magnified scope.
-                    ocular.translateAndRotateAndScale(ocularPose);
-                    ocularSnapshots.add(BedrockRenderSnapshot.captureSubtree(
-                            ocular, ocularPose, transformType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F
-                    ));
-                }
-            }
+                && currentAimingProgress() > AIM_CLIP_START;
+        if (maskable) {
+            registerOcularMaskGeometry(poseStack);
         }
 
-        // The active ocular is depth-aperture geometry, not visible body geometry. Keeping it in bodySnapshot
-        // would draw the opaque lens after the invisible writer and cover the opening again.
-        List<BedrockPart> hiddenParts = new ArrayList<>();
-        if (ocularRingSnapshot != null && ocularRingPart != null && ocularRingPart.visible) {
-            ocularRingPart.visible = false;
-            hiddenParts.add(ocularRingPart);
-        }
-        if (apertureActive && fakeOcularPart != null && fakeOcularPart.visible) {
-            fakeOcularPart.visible = false;
-            hiddenParts.add(fakeOcularPart);
-        }
-        boolean canScheduleAperture = apertureActive && texture != null && !ocularSnapshots.isEmpty();
+        // 目镜（ocular*）参与 super.submit 时，要按上游规则决定<b>画不画黑片</b>。
+        //
+        // 上游只在 renderOcularAndDivision 里画目镜，而纯红点镜（renderSight）
+        // 压根不调用它、组合镜（selective=true）也只给筒镜组画。
+        // 详见 shouldDrawOcularBlackout 的注释。
+        //
+        // 实现方式是临时把不该画的目镜 visible=false，submit 完在 finally 里还原 ——
+        // BedrockPart 是跨帧共享对象，不还原会污染第三人称与物品栏预览。
+        //
+        // 【Step 3】镜身改用「会被目镜掩码裁剪」的 RenderType，
+        // 复刻上游 scope_body 的 stencilFunc(GL_EQUAL, 0)：只在目镜没盖到处画镜身。
+        //
+        // 任何一环不满足就原样退回 renderType（= RenderTypes.entityCutout），
+        // 也就是当前已 PASS 的行为。最坏情况只是「镜内仍见镜筒内壁」，不会更糟。
+        List<BedrockPart> hiddenOculars = new ArrayList<>();
         if (transformType != null && transformType.firstPerson()) {
             for (BedrockPart ocular : ocularParts) {
-                boolean hideForAperture = canScheduleAperture && isOcularInActiveGroup(ocular);
-                boolean hideByNormalVisibilityRule = !shouldDrawOcularBlackout(ocular);
-                if (ocular.visible && (hideForAperture || hideByNormalVisibilityRule)) {
+                if (ocular.visible && !shouldDrawOcularBlackout(ocular)) {
                     ocular.visible = false;
-                    hiddenParts.add(ocular);
+                    hiddenOculars.add(ocular);
                 }
             }
         }
-        com.tacz.guns.client.renderer.snapshot.BedrockRenderSnapshot bodySnapshot;
         try {
-            bodySnapshot = com.tacz.guns.client.renderer.snapshot.BedrockRenderSnapshot.capture(
-                    this, poseStack, transformType, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F
-            );
+            super.submit(poseStack, transformType, collector,
+                    resolveBodyRenderType(renderType, texture, maskable), light, overlay);
         } finally {
-            for (BedrockPart hiddenPart : hiddenParts) {
-                hiddenPart.visible = true;
+            for (BedrockPart ocular : hiddenOculars) {
+                ocular.visible = true;
             }
         }
 
-        // Submit ordered aperture/body/reticle batches. The aperture uses an ordinary RenderPipeline depth
-        // state, so it remains inside vanilla/Iris scheduling and does not alter framebuffer attachments.
-        // This is deliberately a geometry-level gate, not a name/scale heuristic: submit the
-        // model's thin marks only when an ocular aperture batch was actually queued. The draw
-        // state still fails closed if the GPU depth copy is invalid.
-        boolean apertureCycleScheduled = apertureActive
-                && texture != null
-                && !ocularSnapshots.isEmpty()
-                && !bodySnapshot.isEmpty();
-        if (apertureCycleScheduled) {
-            PoseStack identity = new PoseStack();
-            RenderType apertureWriter = ScopeRenderTypes.depthAperture(texture);
-            OrderedSubmitNodeCollector apertureCollector = collector.order(SCOPE_APERTURE_ORDER);
-            apertureCollector.submitCustomGeometry(identity, apertureWriter, (entryPose, consumer) -> {
-                for (com.tacz.guns.client.renderer.snapshot.BedrockRenderSnapshot ocularSnap : ocularSnapshots) {
-                    ocularSnap.write(consumer);
-                }
-            });
-
-            // Step 3 of the ocular screen-space mask happens at this draw boundary: the wrapped
-            // body type first copies the aperture depth (world depth plus only the ocular
-            // differences) into the mask texture, and only then does the ordinary scope body draw.
-            // Body fragments behind the invisible ocular still fail their normal depth test, so
-            // neither stencil nor framebuffer attachment changes are involved.
-            RenderType bodyWithApertureCopy = ScopeRenderTypes.apertureCopy(renderType);
-            collector.order(SCOPE_BODY_ORDER).submitCustomGeometry(identity, bodyWithApertureCopy,
-                    (entryPose, consumer) -> bodySnapshot.write(consumer));
-
-            // Restore the aperture pixels from the exact pre-ocular world-depth backup. Iris renders water,
-            // fog, particles and volumetric clouds after its solid-hand pass and needs the original depth.
-            RenderType depthCleanup = ScopeRenderTypes.depthCleanup(texture);
-            collector.order(SCOPE_DEPTH_CLEANUP_ORDER).submitCustomGeometry(identity, depthCleanup,
-                    (entryPose, consumer) -> {
-                        for (BedrockRenderSnapshot ocularSnap : ocularSnapshots) {
-                            ocularSnap.write(consumer);
-                        }
-                    });
-
-            // Upstream 1.21.1 renders ocular_ring with stencil disabled. In the depth fallback it
-            // must be redrawn after cleanup: drawing it in the body batch lets the invisible ocular
-            // kill its inner pixels, while drawing it before cleanup would lose its depth again.
-            if (ocularRingSnapshot != null && !ocularRingSnapshot.isEmpty()) {
-                collector.order(SCOPE_OCULAR_RING_ORDER).submitCustomGeometry(identity, renderType,
-                        (entryPose, consumer) -> ocularRingSnapshot.write(consumer));
-            }
-        } else if (!bodySnapshot.isEmpty()) {
-            PoseStack identity = new PoseStack();
-            collector.submitCustomGeometry(identity, renderType,
-                    (entryPose, consumer) -> bodySnapshot.write(consumer));
-        }
-
-        // Render Reticle. Holographic sights deliberately bypass the tube aperture cycle but still
-        // submit their small illuminated marks as ordinary 3D geometry.
-        boolean reticlePathActive = apertureCycleScheduled
-                || scopeRenderProfile == ScopeRenderProfile.HOLOGRAPHIC
-                || (transformType != null && transformType.firstPerson() && hasRenderableReticle);
-        if (reticlePathActive
-                && transformType != null && transformType.firstPerson()
-                && hasRenderableReticle) {
-            IReticleRenderer reticle = ReticleRendererRegistry.select(activeReticleNodes);
-            if (reticle != null) {
-                boolean holographic = scopeRenderProfile == ScopeRenderProfile.HOLOGRAPHIC;
-                boolean etchedOnly = activeReticleNodes.hasEtched() && !activeReticleNodes.hasIlluminated();
-                RenderType baseReticleType = !holographic && etchedOnly
-                        ? ScopeRenderTypes.etchedReticle(texture)
-                        : renderType;
-                RenderType baseIlluminatedType = holographic || texture == null
-                        ? renderType
-                        : ScopeRenderTypes.visibleReticle(texture);
-                RenderType blackoutType = !apertureCycleScheduled || texture == null
-                        ? renderType
-                        : ScopeRenderTypes.reticleBlackout(texture);
-
-                // FULLSCREEN_OVERLAY preserves large division blackout panels in a separate
-                // outside-ocular batch. OPTICAL and HOLOGRAPHIC submit marks only.
+        if (transformType != null && transformType.firstPerson() && !reticleNodes.isEmpty()) {
+            ScopeNodeSet active = filterReticleByActiveView(reticleNodes);
+            IReticleRenderer reticle = ReticleRendererRegistry.select(active);
+            if (reticle != null && !active.isEmpty()) {
+                // 准星用【反向裁剪】版：只在目镜盖到处绘制。
+                //
+                // 这是上游 renderDivisionOnly 的等价物：
+                //     stencilFunc(GL_EQUAL, i + 1)   // 模板值 i+1 = 第 i 个目镜的投影区
+                // 也就是说准星【被约束在目镜投影内】。
+                //
+                // 少了这层约束，准星就会溢出镜筒、像贴纸一样固定在屏幕上，
+                // 不随镜框缩放 —— 正是用户实测到的第 2 个问题。
+                //
+                // 注意方向别搞反：镜身是「盖到就 discard」，准星是「没盖到才 discard」。
+                // 两者共用同一张掩码、同一份 shader，靠 SCOPE_MASK_INVERT 区分。
+                RenderType reticleType = resolveReticleRenderType(renderType, texture, maskable);
+                // maskActive：本帧准星是否真的走了反向裁剪。
+                // EtchedReticleRenderer 依赖它决定敢不敢画 division（内含大块遮光板）。
+                boolean maskActive = reticleType != renderType;
                 reticle.submitReticle(new IReticleRenderer.Context(
-                        poseStack, collector.order(SCOPE_RETICLE_ORDER),
-                        transformType, baseReticleType, baseIlluminatedType,
-                        blackoutType, scopeRenderProfile,
-                        light, overlay, aimingProgress, apertureCycleScheduled), activeReticleNodes);
+                        poseStack, collector, transformType, reticleType,
+                        light, overlay, currentAimingProgress(), maskActive), active);
             }
         }
 
@@ -754,29 +621,249 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         }
     }
 
+    /**
+     * 把目镜几何登记进 {@link ScopeMaskGeometry}，供阶段边界的掩码 pass 绘制。
+     *
+     * <h2>为什么必须自己走一遍父级链</h2>
+     * 目镜在构造时被置为 {@code visible = false}，主渲染路径根本不会遍历到它，
+     * 所以拿不到现成的矩阵。这里复刻
+     * {@code BedrockRenderSnapshot#captureSubtree} 的调用约定：
+     * 自底向上收集祖先链 → 自顶向下逐个 {@code translateAndRotateAndScale}，
+     * 得到与主渲染<b>完全一致</b>的模型矩阵。
+     *
+     * <p>与 {@code IlluminatedReticleRenderer#submitOne} 同构 —— 那条路径已被
+     * 多轮实测验证过（准星位置正确），这里沿用同一套写法，不另起炉灶。
+     *
+     * <h2>为什么不用改 visible</h2>
+     * 准星那边要临时打开 {@code visible} 是因为它走
+     * {@code captureSubtree}，而遍历器遇 {@code visible=false} 会直接 return。
+     * 这里<b>不走遍历器</b>，直接取 {@code part.cubes}，
+     * 因此不必碰 {@code visible} —— 少一处跨帧共享状态的改动，就少一个隐患。
+     */
+    private void registerOcularMaskGeometry(PoseStack poseStack) {
+        for (BedrockPart ocular : ocularParts) {
+            if (!isOcularInActiveGroup(ocular)) {
+                // 组合镜：只有【当前正在用的】那一组目镜参与掩码。
+                // 否则另一组的镜片也会把镜身挖穿 —— 用低倍红点时，
+                // 高倍筒镜那一圈会莫名变透明（用户实测到的第 3 个问题）。
+                continue;
+            }
+            java.util.Deque<BedrockPart> chain = new java.util.ArrayDeque<>();
+            for (BedrockPart p = ocular; p != null; p = p.getParent()) {
+                chain.push(p);
+            }
+            poseStack.pushPose();
+            try {
+                // 先套用祖先链（不含 ocular 自身），再交给递归 —— 递归会对每个
+                // 节点（含 ocular）自己套一次变换，与 BedrockPart#render 的结构一致。
+                for (BedrockPart p : chain) {
+                    if (p != ocular) {
+                        p.translateAndRotateAndScale(poseStack);
+                    }
+                }
+                // 【不在这里做开镜过渡】——
+                // 掩码几何始终按目镜的真实姿态登记，过渡在【屏幕空间】完成
+                // （见 ScopeMaskRenderer 的 maskProgress 与 scope_body.fsh）。
+                //
+                // 早前这里按进度缩放过 3D 几何，实测效果是镜内区域从画面外
+                // 「飞」进来，而不是原地由小变大。原因：透视投影下，缩放 3D 物体
+                // 会同时改变它的投影【位置】，不只是大小。
+                //
+                // 上游不是这么做的 —— 它的圆心固定在目镜投影中心，只让半径随进度长：
+                //     centerX/centerY = getBedrockPartCenter(...)   // 固定
+                //     rad = 80 * modifier * aimingProgress          // 只有半径在变
+                // 那是纯粹的二维操作。我们对应的二维操作就是在 shader 里
+                // 按屏幕距离收缩掩码，几何本身不动。
+                collectMaskGeometry(ocular, poseStack);
+            } finally {
+                poseStack.popPose();
+            }
+        }
+    }
+
+    /**
+     * 决定镜身用哪个 RenderType：带掩码裁剪的，还是原样。
+     *
+     * <h2>为什么要这么多前置条件</h2>
+     * 这条路径上任何一环出问题，最坏也只能退回「镜内看得见镜筒内壁」——
+     * 那是<b>已经验证 PASS 的状态</b>。绝不能因为裁剪特性坏掉就让瞄具整个不可用。
+     * 所以每个条件都是「不满足就退回」，而不是抛异常。
+     *
+     * @param original 调用方给的原始 RenderType（{@code RenderTypes.entityCutout(贴图)}）
+     * @param texture  该瞄具的贴图；为 {@code null} 时无法构造等价的裁剪版，直接退回
+     * @param maskable 本帧是否登记了目镜几何（第一人称 + 该瞄具确实有目镜）
+     */
+    private RenderType resolveBodyRenderType(RenderType original,
+                                             @Nullable Identifier texture,
+                                             boolean maskable) {
+        if (!maskable) {
+            // 第三人称，或这个配件压根没有目镜（如握把、消音器）—— 不需要裁剪。
+            return original;
+        }
+        if (texture == null) {
+            // 拿不到贴图就没法建等价的裁剪版 RenderType。宁可不裁剪，也不能画错贴图。
+            return original;
+        }
+        if (!RenderConfig.SCOPE_MASK_ENABLE.get()) {
+            // 特性总开关。Step 3 期间仍挂在调试开关下，默认关闭：
+            // 万一有兼容问题，玩家关掉开关就能回到已知可用的状态，无需回滚版本。
+            return original;
+        }
+        // 把掩码 target 的纹理挂到 TextureManager 上，供 shader 采样。
+        // 掩码没画成（target 建不出来 / 绘制失败）时返回 false，此时必须退回，
+        // 否则 shader 会采样到一张陈旧甚至无效的纹理。
+        if (!ScopeMaskTextureHandle.syncToMaskTarget()) {
+            return original;
+        }
+        return ScopeBodyRenderTypes.clipped(texture);
+    }
+
+    /**
+     * 决定准星用哪个 RenderType：被约束在镜内的，还是原样。
+     *
+     * <p>前置条件与 {@link #resolveBodyRenderType} <b>完全相同</b>，只是最终
+     * 换成反向裁剪的那一版。两者必须同进同退：若镜身裁了而准星没裁，
+     * 准星会飘在镜外；若准星裁了而镜身没裁，镜内又会被镜身糊住。
+     */
+    private RenderType resolveReticleRenderType(RenderType original,
+                                                @Nullable Identifier texture,
+                                                boolean maskable) {
+        if (!maskable || texture == null || !RenderConfig.SCOPE_MASK_ENABLE.get()) {
+            return original;
+        }
+        if (!ScopeMaskTextureHandle.syncToMaskTarget()) {
+            return original;
+        }
+        return ScopeBodyRenderTypes.reticle(texture);
+    }
+
+    /**
+     * 该目镜是否属于<b>当前激活</b>的镜组。
+     *
+     * <h2>为什么需要它</h2>
+     * 组合镜（如 {@code scope_hamr}、{@code scope_mk5hd}）同时有两个目镜：
+     * {@code ocular_sight}（红点分系统）与 {@code ocular_scope}（筒镜分系统）。
+     * 但玩家一次只用其中一组。
+     *
+     * <p>若两组目镜都写进掩码，没在用的那组也会把镜身挖穿 ——
+     * 表现为「某些瞄具的部分效果缺失」（用户实测：低倍红点状态下，
+     * 高倍筒镜那一圈镜身莫名变透明）。
+     *
+     * <h2>判据可靠性</h2>
+     * 实测默认枪包 4 个组合镜的目镜命名<b>全部</b>带前缀：
+     * <pre>
+     * scope_hamr         ocular_sight / ocular_scope_2
+     * scope_mk5hd        ocular_sight / ocular_scope_2
+     * scope_standard_8x  ocular_sight_2 / ocular_scope
+     * scope_vudu         ocular_sight / ocular_scope_2
+     * </pre>
+     * 这一点比准星那边可靠得多 —— 准星有 {@code scope_vudu} 这种无前缀命名
+     * （{@code division_illuminated}），只能退回全集；目镜没有这个问题。
+     *
+     * <p>{@code views[]} 的取值约定（{@code FirstPersonRenderGunEvent} 写入）：
+     * {@code 1} = 红点组、{@code 2} = 筒镜组，与 {@code sight}/{@code scope}
+     * 前缀一一对应（display json 实测：hamr/vudu 均为 {@code views=[2,1]}）。
+     */
     private boolean isOcularInActiveGroup(BedrockPart ocular) {
         if (activeViewGroup == 0 || !(isScope && isSight)) {
+            // 非组合镜（单一形态），不存在分组问题 —— 全都算数。
             return true;
         }
         Integer activeIndex = activeOcularIndex();
         if (activeIndex == null) {
+            // 该模型的目镜没有分组信息 —— 无从判断，保留。
+            // 与准星过滤同一原则：宁可多画，也不要误删成空掩码。
             return true;
         }
         return ocularByIndex.get(activeIndex) == ocular;
     }
 
+    /**
+     * 当前是否应当把目镜画成<b>不透明黑色镜片</b>。
+     *
+     * <h2>上游的规则（逐行核对 renderSight / renderScope / renderBoth）</h2>
+     * 「画黑片」这一步<b>只存在于 {@code renderOcularAndDivision} 里</b>，
+     * 而三条渲染路径对它的调用情况是：
+     * <pre>
+     * renderScope (纯筒镜)   -> renderOcularAndDivision(selective=false)  画黑片
+     * renderBoth  (组合镜)   -> renderOcularAndDivision(selective=true)   仅【筒镜组】画黑片
+     * renderSight (纯红点)   -> 【根本不调用】                            从不画黑片
+     * </pre>
+     * {@code selective=true} 分支里那段 if/else 说得很清楚：
+     * <pre>
+     * if (selective &amp;&amp; !isScopeOcular.get(i)) {
+     *     // 非筒镜组：只画分划，【跳过目镜黑片】
+     *     renderTempPart(... divisionNodePaths.get(i));
+     * } else {
+     *     // 渲染目镜黑色遮罩
+     *     renderTempPart(... ocularNodePaths.get(i));
+     *     ...
+     * }
+     * </pre>
+     *
+     * <h2>为什么这正是用户报的第 3 个问题</h2>
+     * 现实中红点/全息镜的镜片是<b>透光</b>的，本就不该有黑底；
+     * 只有高倍筒镜因为光路封闭，未对准光轴时才是一片黑。
+     * 我们此前无差别地把所有 {@code ocular*} 都交给 {@code super.submit} 正常渲染，
+     * 于是低倍红点镜（{@code sight_*}）和组合镜的红点组在<b>未开镜</b>时
+     * 都糊着一层本不该有的黑色遮罩。
+     *
+     * <p>注意判据是<b>该目镜是否属于筒镜分系统</b>，而不是「瞄具整体是不是 scope」：
+     * 组合镜的两个目镜要分别判断，红点那个永远不画黑片。
+     */
     private boolean shouldDrawOcularBlackout(BedrockPart ocular) {
         if (isSight && !isScope) {
+            // 纯红点/全息镜：上游 renderSight 从不画黑片。
             return false;
         }
         if (!(isScope && isSight)) {
+            // 纯筒镜：renderScope 用 selective=false，全部画黑片。
             return true;
         }
+        // 组合镜：只有筒镜分系统的那个目镜画黑片。
         for (Map.Entry<Integer, BedrockPart> entry : ocularByIndex.entrySet()) {
             if (entry.getValue() == ocular) {
                 return Boolean.TRUE.equals(ocularIsScopeByIndex.get(entry.getKey()));
             }
         }
         return true;
+    }
+
+    /**
+     * 递归采集一个节点及其<b>所有子节点</b>的立方体。
+     *
+     * <h2>为什么必须递归（第一版就栽在这）</h2>
+     * {@code BedrockModel#loadNewModel} 里有一条容易被忽略的分支：
+     * <b>带 {@code rotation} 的 cube 不会进 {@code bone.cubes}</b>，
+     * 而是被包进一个新建的 {@code BedrockPart} 作为<b>子节点</b>挂上去
+     * （因为单个 cube 的自转必须有自己的变换原点）。
+     *
+     * <p>实测默认枪包：161 个目镜立方体里 <b>101 个带 rotation</b>（63%）。
+     * 第一版只读 {@code ocular.cubes}，等于把这 63% 全漏了 ——
+     * 再叠加 {@code instanceof BedrockCubeBox} 把剩下 37% 也滤光，
+     * 最终一个顶点都没登记，掩码自然全黑、日志也不会打印任何东西
+     * （因为 {@code isEmpty()} 提前 return 了）。
+     *
+     * <p>这里的遍历结构刻意与 {@link BedrockPart#render} 对齐：
+     * 每个节点先 {@code translateAndRotateAndScale}，再收自己的 cubes，
+     * 然后递归子节点。<b>不检查 {@code visible}</b> ——
+     * 目镜自身就是 {@code visible=false}（主画面不画它），
+     * 若按可见性过滤就又会一个都收不到。
+     */
+    private void collectMaskGeometry(BedrockPart part, PoseStack poseStack) {
+        poseStack.pushPose();
+        try {
+            part.translateAndRotateAndScale(poseStack);
+            if (!part.cubes.isEmpty()) {
+                // Entry 的构造函数会拷贝矩阵 —— 必须如此：
+                // poseStack 马上就 popPose 了，而这份数据要活到阶段边界才被消费。
+                ScopeMaskGeometry.add(poseStack.last().pose(), part.cubes);
+            }
+            for (BedrockPart child : part.children) {
+                collectMaskGeometry(child, poseStack);
+            }
+        } finally {
+            poseStack.popPose();
+        }
     }
 }

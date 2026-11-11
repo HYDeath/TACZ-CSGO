@@ -36,7 +36,7 @@ public class DisplayManager<T extends IDisplay> extends JsonDataManager<T> {
             Identifier id = entry.getKey();
             JsonElement element = entry.getValue();
             try {
-                T data = parseJson(element);
+                T data = getGson().fromJson(element, getDataClass());
                 if (data != null) {
                     data.init();
                     dataMap.put(id, data);

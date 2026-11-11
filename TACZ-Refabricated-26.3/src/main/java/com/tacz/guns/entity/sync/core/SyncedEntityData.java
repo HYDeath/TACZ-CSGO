@@ -153,7 +153,12 @@ public class SyncedEntityData {
 
     @Nullable
     public DataHolder getDataHolder(Entity entity) {
-        return entity.getAttachedOrCreate(DataHolderCapabilityProvider.CAPABILITY).getDataHolder().orElse(null);
+        if (!this.hasSyncedDataKey(entity.getClass())) {
+            return null;
+        }
+        // Lazy creation closes the old lifecycle hole where every caller used maybeGet(), so no
+        // provider ever existed and all set() calls silently discarded their values.
+        return DataHolderCapabilityProvider.get(entity).getDataHolder().orElse(null);
     }
 
 //    public boolean hasSyncedDataKey(Class<? extends Entity> entityClass) {

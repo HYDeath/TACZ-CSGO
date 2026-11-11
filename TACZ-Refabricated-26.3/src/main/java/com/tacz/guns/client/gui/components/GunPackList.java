@@ -1,9 +1,6 @@
 package com.tacz.guns.client.gui.components;
 
-import net.minecraft.client.renderer.RenderPipelines;
-
 import com.google.common.collect.ImmutableList;
-import com.tacz.guns.GunMod;
 import com.tacz.guns.client.gui.GunSmithTableScreen;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.PackInfo;
@@ -19,6 +16,7 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -34,7 +32,8 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
 
     public GunPackList(Minecraft pMinecraft, int pWidth, int pHeight, int pY0, int pY1, int pItemHeight,
                        Map<Identifier, List<Identifier>> recipes, GunSmithTableScreen parent) {
-        super(pMinecraft, pWidth, pHeight, pY0, pItemHeight);
+        super(pMinecraft, pWidth, pHeight, pY0, pY1);
+        this.centerListVertically = false;
         this.parent = parent;
         Set<String> namespaces = new HashSet<>();
         for (List<Identifier> entry : recipes.values()) {
@@ -114,36 +113,40 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
         parent.setIndexPage(0);
     }
 
-    protected int getScrollbarPosition() {
-        return this.getRowRight() - 2;
+    protected int scrollBarX() {
+        return this.getRight() - 2;
     }
 
     @Override
-    protected void extractListBackground(GuiGraphicsExtractor pGuiGraphics) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
+        this.extractListBackground(pGuiGraphics);
         pGuiGraphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), 0x80000000);
-    }
-
-    @Override
-    protected void extractScrollbar(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY) {
-        int i = this.getScrollbarPosition();
+        int i = this.scrollBarX();
         int j = i + 6;
+
+        this.enableScissor(pGuiGraphics);
+        this.extractListItems(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
 
         int i2 = this.maxScrollAmount();
         if (i2 > 0) {
-            int height = this.getHeight();
-            int j2 = (int) ((float) (height * height) / (float) (this.contentHeight() + height));
-            j2 = Mth.clamp(j2, 32, height - 8);
-            int k1 = (int) this.scrollAmount() * (height - j2) / i2 + this.getY();
+            int j2 = (int) ((float) ((this.getBottom() - this.getY()) * (this.getBottom() - this.getY())) / (float) this.contentHeight());
+            j2 = Mth.clamp(j2, 32, this.getBottom() - this.getY() - 8);
+            int k1 = (int) this.scrollAmount() * (this.getBottom() - this.getY() - j2) / i2 + this.getY();
             if (k1 < this.getY()) {
                 k1 = this.getY();
             }
             pGuiGraphics.fill(i, k1, j, k1 + j2, -8355712);
             pGuiGraphics.fill(i, k1, j - 1, k1 + j2 - 1, -4144960);
         }
+        this.extractListSeparators(pGuiGraphics);
+    }
+
+    public int getRowLeft() {
+        return this.getX() + 4;
     }
 
     public int getRowWidth() {
-        return this.getWidth();
+        return this.width;
     }
 
     public static class Entry extends ContainerObjectSelectionList.Entry<Entry> {
@@ -160,8 +163,8 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
 
         @Override
         public void extractContent(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, boolean pHovering, float pPartialTick) {
-            this.widget.setX(this.getContentX());
-            this.widget.setY(this.getContentY());
+            this.widget.setX(this.getX());
+            this.widget.setY(this.getY());
             this.widget.extractRenderState(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
         }
 
@@ -172,10 +175,7 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
     }
 
     public static class Checkbox extends AbstractButton {
-        // 26.1.2 原版勾选框已拆成独立 sprite，旧 atlas 路径会整片马赛克
-        private static final Identifier TEX_OFF = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/checkbox.png");
-        private static final Identifier TEX_ON = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/checkbox_selected.png");
-        private static final Identifier TEX_OFF_HI = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/gui/checkbox_highlighted.png");
+        private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/gui/checkbox.png");
         protected boolean selected;
         protected final boolean showLabel;
         private String id;
@@ -216,25 +216,16 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
                     pNarrationElementOutput.add(NarratedElementType.USAGE, Component.translatable("narration.checkbox.usage.hovered"));
                 }
             }
+
         }
 
         @Override
         protected void extractContents(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
             Minecraft minecraft = Minecraft.getInstance();
             Font font = minecraft.font;
-            Identifier tex;
-            if (this.selected) {
-                tex = TEX_ON;
-            } else if (this.isFocused() || this.isHoveredOrFocused()) {
-                tex = TEX_OFF_HI;
-            } else {
-                tex = TEX_OFF;
-            }
-            // sprite 本身 20x20，画到 10x10
-            pGuiGraphics.blit(RenderPipelines.GUI_TEXTURED, tex, this.getX(), this.getY(), 0.0F, 0.0F, 10, 10, 20, 20);
+            pGuiGraphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), this.isFocused() ? 10.0F : 0.0F, this.selected ? 10.0F : 0.0F, 10, 10, 32, 32);
             if (this.showLabel) {
-                int color = 0xFFE0E0E0;
-                pGuiGraphics.text(font, this.getMessage(), this.getX() + 14, this.getY() + (this.height - 8) / 2, color, false);
+                pGuiGraphics.text(font, this.getMessage(), this.getX() + 24, this.getY() + (this.height - 8) / 2, 14737632);
             }
         }
     }

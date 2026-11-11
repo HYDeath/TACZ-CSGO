@@ -1,6 +1,5 @@
 package cn.sh1rocu.tacz.util.itemhandler;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
 import cn.sh1rocu.tacz.util.itemhandler.entity.player.PlayerMainInvWrapper;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -31,21 +30,15 @@ public class ItemHandlerHelper {
     }
 
     public static boolean canItemStacksStack(@NotNull ItemStack a, @NotNull ItemStack b) {
-        if (!a.isEmpty() && ItemStack.isSameItem(a, b) && ItemNbt.hasTag(a) == ItemNbt.hasTag(b)) {
-            return (!ItemNbt.hasTag(a) || ItemNbt.getTag(a).equals(ItemNbt.getTag(b))) /*&& a.areCapsCompatible(b)*/;
-        } else {
-            return false;
-        }
+        return !a.isEmpty() && ItemStack.isSameItemSameComponents(a, b);
     }
 
     public static boolean canItemStacksStackRelaxed(@NotNull ItemStack a, @NotNull ItemStack b) {
         if (!a.isEmpty() && !b.isEmpty() && a.getItem() == b.getItem()) {
             if (!a.isStackable()) {
                 return false;
-            } else if (ItemNbt.hasTag(a) != ItemNbt.hasTag(b)) {
-                return false;
             } else {
-                return (!ItemNbt.hasTag(a) || ItemNbt.getTag(a).equals(ItemNbt.getTag(b))) /*&& a.areCapsCompatible(b)*/;
+                return ItemStack.isSameItemSameComponents(a, b);
             }
         } else {
             return false;

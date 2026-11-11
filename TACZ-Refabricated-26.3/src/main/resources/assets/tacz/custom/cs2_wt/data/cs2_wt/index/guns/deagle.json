@@ -1,7 +1,0 @@
-{
-  "name": "cs2_wt.gun.deagle.name",
-  "display": "cs2_wt:deagle_display",
-  "data": "cs2_wt:deagle_data",
-  "tooltip": "cs2_wt.gun.deagle.desc",
-  "type": "pistol"
-}

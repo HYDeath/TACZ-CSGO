@@ -1,9 +1,0 @@
-{
-  "name": "bluearchive.gun.ibuki.name",
-  "tooltip": "bluearchive.gun.ibuki.tooltip",
-  "display": "bluearchive:ibuki_display",
-  "data": "bluearchive:ibuki_data",
-  "type": "rifle",
-  "item_type": "modern_kinetic",
-  "sort": 992
-}

@@ -73,6 +73,17 @@ public class BedrockCubeBox implements BedrockCube {
         this.polygons[5] = new BedrockPolygon(new BedrockVertex[]{vertex5, vertex6, vertex7, vertex8}, p4, p6, p5, p7, texWidth, texHeight, mirror, Direction.SOUTH);
     }
 
+    /**
+     * 只读访问六个面。
+     *
+     * <p>供瞄具掩码（{@code ScopeMaskRenderer}）复用同一份几何：
+     * 掩码要把目镜写进离屏纹理，走的是<b>自建顶点缓冲</b>而非 VertexConsumer，
+     * 因此不能用 {@link #compile}，但必须使用<b>完全相同</b>的顶点数据，
+     * 否则掩码会与画面错位。</p>
+     *
+     * <p>返回内部数组本身而不是拷贝：这是渲染热路径，每帧都会走；
+     * 调用方只读不改。</p>
+     */
     @Override
     public BedrockPolygon[] getPolygons() {
         return this.polygons;
@@ -80,6 +91,33 @@ public class BedrockCubeBox implements BedrockCube {
 
     @Override
     public void compile(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
-        BedrockCubeWriter.write(this.polygons, pose, consumer, light, overlay, red, green, blue, alpha);
+        Matrix4f matrix4f = pose.pose();
+        Matrix3f matrix3f = pose.normal();
+
+        for (BedrockPolygon polygon : this.polygons) {
+            Vector3f vector3f = new Vector3f(polygon.normal);
+            vector3f.mul(matrix3f);
+            float nx = vector3f.x();
+            float ny = vector3f.y();
+            float nz = vector3f.z();
+
+            for (BedrockVertex vertex : polygon.vertices) {
+                float x = vertex.pos.x() / 16.0F;
+                float y = vertex.pos.y() / 16.0F;
+                float z = vertex.pos.z() / 16.0F;
+                // 26.2 迁移: 旧 API consumer.vertex(x,y,z,r,g,b,a,u,v,overlay,light,nx,ny,nz) 已移除
+                // 新 API 使用链式 addVertex + setColor + setUv + setOverlay + setLight + setNormal
+                // 保留矩阵变换以兼容旧逻辑，或直接使用 pose 传递
+                Vector4f vector4f = new Vector4f(x, y, z, 1.0F);
+                vector4f.mul(matrix4f);
+                // 新 API 示例 (需根据 26.2 实际 VertexConsumer 确认):
+                consumer.addVertex(vector4f.x(), vector4f.y(), vector4f.z())
+                        .setColor(red, green, blue, alpha)
+                        .setUv(vertex.u, vertex.v)
+                        .setOverlay(overlay)
+                        .setLight(light)
+                        .setNormal(pose, nx, ny, nz);
+            }
+        }
     }
 }

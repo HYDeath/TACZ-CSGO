@@ -12,8 +12,7 @@ import com.tacz.guns.inventory.tooltip.AttachmentItemTooltip;
 import com.tacz.guns.resource.index.CommonAttachmentIndex;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
-import cn.sh1rocu.tacz.util.forge.BlockEntityWithoutLevelRenderer;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -88,4 +87,7 @@ public class AttachmentItem extends Item implements AttachmentItemDataAccessor, 
         return Optional.of(new AttachmentItemTooltip(this.getAttachmentId(stack), this.getType(stack), stack));
     }
 
+    public void verifyTagAfterLoad(@NotNull CompoundTag tag) {
+        updateAttachmentIdInTag(tag);
+    }
 }

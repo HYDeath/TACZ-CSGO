@@ -1,27 +1,28 @@
 package com.tacz.guns.network.message;
 
-import cn.sh1rocu.tacz.util.BufUtil;
 import com.tacz.guns.GunMod;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-public class ServerMessageLevelUp implements FabricPacket {
-    public static final PacketType<ServerMessageLevelUp> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_levelup"), ServerMessageLevelUp::new);
+public class ServerMessageLevelUp implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_levelup");
+    public static final CustomPacketPayload.Type<ServerMessageLevelUp> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ServerMessageLevelUp> CODEC = StreamCodec.ofMember(ServerMessageLevelUp::write, ServerMessageLevelUp::new);
 
     private final ItemStack gun;
     private final int level;
 
-    public ServerMessageLevelUp(FriendlyByteBuf buf) {
-        this(BufUtil.readItem(buf), buf.readInt());
+    public ServerMessageLevelUp(RegistryFriendlyByteBuf buf) {
+        this(ItemStack.STREAM_CODEC.decode(buf), buf.readInt());
     }
 
     public ServerMessageLevelUp(ItemStack gun, int level) {
@@ -29,14 +30,13 @@ public class ServerMessageLevelUp implements FabricPacket {
         this.level = level;
     }
 
-    @Override
-    public void write(FriendlyByteBuf buf) {
-        BufUtil.writeItem(buf, gun);
+        public void write(RegistryFriendlyByteBuf buf) {
+        ItemStack.STREAM_CODEC.encode(buf, gun);
         buf.writeInt(level);
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 

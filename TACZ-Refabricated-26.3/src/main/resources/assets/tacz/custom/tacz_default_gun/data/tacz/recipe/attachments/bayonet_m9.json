@@ -1,15 +1,11 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "tacz:ingots/iron"
-      },
+      "item": "#c:ingots/iron",
       "count": 10
     },
     {
-      "item": {
-        "tag": "minecraft:logs"
-      },
+      "item": "#minecraft:logs",
       "count": 4
     }
   ],

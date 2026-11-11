@@ -2,7 +2,6 @@ package com.tacz.guns.client.renderer.item;
 
 import com.google.common.base.Suppliers;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAmmo;
@@ -10,14 +9,10 @@ import com.tacz.guns.client.model.BedrockAmmoModel;
 import com.tacz.guns.client.model.SlotModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.resource.pojo.TransformScale;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.EntityModelSet;
-import cn.sh1rocu.tacz.util.forge.BlockEntityWithoutLevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -31,16 +26,12 @@ import java.util.function.Supplier;
 import static net.minecraft.world.item.ItemDisplayContext.GUI;
 
 
-public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer implements BuiltinItemRendererRegistry.DynamicItemRenderer {
+public class AmmoItemRenderer implements BuiltinItemRendererRegistry.DynamicItemRenderer {
     private static final SlotModel SLOT_AMMO_MODEL = new SlotModel();
 
-    public static final Supplier<AmmoItemRenderer> INSTANCE = Suppliers.memoize(() -> {
-        Minecraft client = Minecraft.getInstance();
-        return new AmmoItemRenderer(client.getBlockEntityRenderDispatcher(), null);
-    });
+    public static final Supplier<AmmoItemRenderer> INSTANCE = Suppliers.memoize(AmmoItemRenderer::new);
 
-    public AmmoItemRenderer(BlockEntityRenderDispatcher pBlockEntityRenderDispatcher, EntityModelSet pEntityModelSet) {
-        super(pBlockEntityRenderDispatcher, pEntityModelSet);
+    public AmmoItemRenderer() {
     }
 
     private static void applyPositioningNodeTransform(List<BedrockPart> nodePath, PoseStack poseStack, Vector3f scale) {
@@ -54,9 +45,9 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer implements
         poseStack.translate(0, 1.5, 0);
         for (int i = nodePath.size() - 1; i >= 0; i--) {
             BedrockPart t = nodePath.get(i);
-            poseStack.rotate(Axis.XN.rotation(t.xRot));
-            poseStack.rotate(Axis.YN.rotation(t.yRot));
-            poseStack.rotate(Axis.ZN.rotation(t.zRot));
+            poseStack.mulPose(Axis.XN.rotation(t.xRot));
+            poseStack.mulPose(Axis.YN.rotation(t.yRot));
+            poseStack.mulPose(Axis.ZN.rotation(t.zRot));
             if (t.getParent() != null) {
                 poseStack.translate(-t.x * scale.x() / 16.0F, -t.y * scale.y() / 16.0F, -t.z * scale.z() / 16.0F);
             } else {
@@ -67,12 +58,11 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer implements
     }
 
     @Override
-    public void render(ItemStack itemStack, ItemDisplayContext itemDisplayContext, PoseStack poseStack, MultiBufferSource multiBufferSource, int light, int overlay) {
-        renderByItem(itemStack, itemDisplayContext, poseStack, multiBufferSource, light, overlay);
+    public void render(ItemStack itemStack, ItemDisplayContext itemDisplayContext, PoseStack poseStack, SubmitNodeCollector collector, int light, int overlay) {
+        renderByItem(itemStack, itemDisplayContext, poseStack, collector, light, overlay);
     }
 
-    @Override
-    public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull MultiBufferSource pBuffer, int pPackedLight, int pPackedOverlay) {
+    public void renderByItem(@Nonnull ItemStack stack, @Nonnull ItemDisplayContext transformType, @Nonnull PoseStack poseStack, @Nonnull SubmitNodeCollector collector, int pPackedLight, int pPackedOverlay) {
         if (!(stack.getItem() instanceof IAmmo iAmmo)) {
             return;
         }
@@ -84,13 +74,17 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer implements
             Identifier modelTexture = ammoIndex.getModelTextureLocation();
             // GUI 特殊渲染
             if (transformType == GUI || ammoModel == null || modelTexture == null) {
-                if (transformType == GUI && SlotIconRenderer.submitIfGui(poseStack, transformType, ammoIndex.getSlotTextureLocation(), pPackedLight, pPackedOverlay)) {
-                    return;
-                }
                 poseStack.translate(0.5, 1.5, 0.5);
-                poseStack.rotate(Axis.ZN.rotationDegrees(180));
-                VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(ammoIndex.getSlotTextureLocation()));
-                SLOT_AMMO_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
+                poseStack.mulPose(Axis.ZN.rotationDegrees(180));
+                collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(ammoIndex.getSlotTextureLocation()), (pose, buffer) -> {
+                    // 26.2: 必须使用回调参数 pose（= 提交那一刻 poseStack.last().copy() 的快照），
+                    // 而不是外层 poseStack —— 回调执行时它早已被 popPose/复用，
+                    // 结果就是图标被画到错误位置（物品栏一片空白）。
+                    PoseStack tacz$snapshotPose = new PoseStack();
+                    tacz$snapshotPose.last().pose().set(pose.pose());
+                    tacz$snapshotPose.last().normal().set(pose.normal());
+                    SLOT_AMMO_MODEL.renderToBuffer(tacz$snapshotPose, buffer, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
+                });
                 return;
             }
             // 剩下的渲染
@@ -104,13 +98,20 @@ public class AmmoItemRenderer extends BlockEntityWithoutLevelRenderer implements
             applyScaleTransform(transformType, ammoIndex.getTransform().getScale(), poseStack);
             // 渲染子弹盒模型
             RenderType renderType = RenderTypes.entityCutout(modelTexture);
-            ammoModel.render(poseStack, transformType, renderType, pPackedLight, pPackedOverlay);
+            ammoModel.submit(poseStack, transformType, collector, renderType, pPackedLight, pPackedOverlay);
         }, () -> {
             // 没有这个 ammoID，渲染个错误材质提醒别人
             poseStack.translate(0.5, 1.5, 0.5);
-            poseStack.rotate(Axis.ZN.rotationDegrees(180));
-            VertexConsumer buffer = pBuffer.getBuffer(RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation()));
-            SLOT_AMMO_MODEL.renderToBuffer(poseStack, buffer, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
+            poseStack.mulPose(Axis.ZN.rotationDegrees(180));
+            collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation()), (pose, buffer) -> {
+                // 26.2: 必须使用回调参数 pose（= 提交那一刻 poseStack.last().copy() 的快照），
+                // 而不是外层 poseStack —— 回调执行时它早已被 popPose/复用，
+                // 结果就是图标被画到错误位置（物品栏一片空白）。
+                PoseStack tacz$snapshotPose = new PoseStack();
+                tacz$snapshotPose.last().pose().set(pose.pose());
+                tacz$snapshotPose.last().normal().set(pose.normal());
+                SLOT_AMMO_MODEL.renderToBuffer(tacz$snapshotPose, buffer, pPackedLight, pPackedOverlay, 1.0F, 1.0F, 1.0F, 1.0F);
+            });
         });
         poseStack.popPose();
     }

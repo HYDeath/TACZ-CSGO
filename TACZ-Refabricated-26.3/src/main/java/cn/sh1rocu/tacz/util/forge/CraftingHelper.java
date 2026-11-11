@@ -1,8 +1,8 @@
 package cn.sh1rocu.tacz.util.forge;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
 import com.google.gson.*;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
@@ -11,6 +11,7 @@ import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.Marker;
@@ -54,21 +55,13 @@ public class CraftingHelper {
     public static ItemStack getItemStack(JsonObject json, boolean readNBT, boolean disallowsAirInRecipe) {
         String itemName = GsonHelper.getAsString(json, "item");
         Item item = getItem(itemName, disallowsAirInRecipe);
+        int count = GsonHelper.getAsInt(json, "count", 1);
+        ItemStack stack = new ItemStack(item, count);
         if (readNBT && json.has("nbt")) {
             CompoundTag nbt = getNBT(json.get("nbt"));
-            CompoundTag tmp = new CompoundTag();
-            if (nbt.contains("ForgeCaps")) {
-                tmp.put("ForgeCaps", nbt.get("ForgeCaps"));
-                nbt.remove("ForgeCaps");
-            }
-
-            tmp.put("tag", nbt);
-            tmp.putString("id", itemName);
-            tmp.putInt("Count", GsonHelper.getAsInt(json, "count", 1));
-
-            return ItemNbt.load(tmp);
+            nbt.remove("ForgeCaps");
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(nbt));
         }
-
-        return new ItemStack(item, GsonHelper.getAsInt(json, "count", 1));
+        return stack;
     }
 }

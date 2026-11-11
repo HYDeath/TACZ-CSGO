@@ -60,9 +60,9 @@ public class AddReloadListenerEvent extends BaseEvent {
         }
 
         @Override
-        public CompletableFuture<Void> reload(final SharedState sharedState, final Executor backgroundExecutor, final PreparationBarrier stage, final Executor gameExecutor) {
+        public CompletableFuture<Void> reload(final PreparableReloadListener.SharedState state, final Executor backgroundExecutor, final PreparableReloadListener.PreparationBarrier barrier, final Executor gameExecutor) {
             if (FabricLoader.getInstance().isModLoaded(GunMod.MOD_ID))
-                return wrapped.reload(sharedState, backgroundExecutor, stage, gameExecutor);
+                return wrapped.reload(state, backgroundExecutor, barrier, gameExecutor);
             else
                 return CompletableFuture.completedFuture(null);
         }

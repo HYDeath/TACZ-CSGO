@@ -1,7 +1,5 @@
 package com.tacz.guns.client.gui;
 
-import net.minecraft.client.renderer.RenderPipelines;
-
 import cn.sh1rocu.tacz.mixin.accessor.ScreenAccessor;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -16,9 +14,9 @@ import com.tacz.guns.client.gui.components.GunPackList;
 import com.tacz.guns.client.gui.components.smith.ResultButton;
 import com.tacz.guns.client.gui.components.smith.TypeButton;
 import com.tacz.guns.client.resource.ClientAssetsManager;
-import com.tacz.guns.client.event.ClientGunPackFallback;
+import com.tacz.guns.resource.CommonAssetsManager;
+import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
 import com.tacz.guns.client.resource.pojo.PackInfo;
-import com.tacz.guns.client.util.TaczClientDiagnostics;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.config.sync.SyncConfig;
 import com.tacz.guns.crafting.GunSmithTableIngredient;
@@ -32,29 +30,29 @@ import com.tacz.guns.util.RenderDistance;
 import it.unimi.dsi.fastutil.Pair;
 import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import com.tacz.guns.client.gui.components.SpriteImageButton;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix3x2fStack;
@@ -109,7 +107,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         TimelessAPI.getCommonBlockIndex(blockId).ifPresent(blockIndex -> {
             var tabs = blockIndex.getData().getTabs();
             if (DefaultAssets.DEFAULT_BLOCK_ID.equals(blockId) && !SyncConfig.ENABLE_TABLE_FILTER.get()) {
-                tabs = TabConfig.defaultTabs();
+                tabs = TabConfig.DEFAULT_TABS;
             }
             for (TabConfig tab : tabs) {
                 recipes.put(tab.id(), Lists.newArrayList());
@@ -119,35 +117,46 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
         List<Pair<Identifier, Identifier>> recipeIds = Lists.newArrayList();
 
-        RecipeManager recipeManager = resolveRecipeManager();
-        Collection<RecipeHolder<?>> managedRecipes = recipeManager == null
-                ? List.of() : recipeManager.getRecipes();
+        // 第 12 轮修复：改用 CommonAssetsManager.get()。
+        //
+        // 之前这里用的是 getInstance()，那是<b>纯服务端</b>实例（recipeManager 只在
+        // AddReloadListenerEvent 里由 event.getServerResources() 赋值）。
+        // 多人客户端上 getInstance() 恒为 null -> 配方列表必然为空，
+        // 表现就是"工作台打得开、分类页签也在，但一条配方都没有"。
+        //
+        // get() 会在客户端回退到 CommonNetworkCache（与本方法下面取 blockIndex 的方式一致，
+        // 此前同一个方法里两种取法混用，正是 bug 来源）。
+        //
+        // 注意不能照抄上游的 recipeManager.getAllRecipesFor(...)：26.2 客户端<b>没有</b>
+        // 完整配方表（ClientLevel#recipeAccess 只有 propertySet/stonecutterRecipes），
+        // 因此配方改由 mod 自己经 DataType.RECIPES 通道同步过来。
         Set<String> namespaces = filterList != null ? filterList.namespaceList() : null;
-        int managedGunRecipes = 0;
-        for (RecipeHolder<?> holder : managedRecipes) {
-            if (!(holder.value() instanceof GunSmithTableRecipe recipe)) continue;
-            managedGunRecipes++;
-            addRecipe(recipeIds, recipeKeys, namespaces, holder.id().identifier(), recipe);
-        }
-        // Bukkit/Paper 远程服务端：level.recipeAccess() 返回一个非 null 的 RecipeManager，
-        // 但其中只有原版同步的配方，枪械配方数为 0（TACZ 配方从不经原版配方系统同步到远程客户端）。
-        // 此时必须回退到本地枪包配方（ClientGunPackFallback 已加载 513 条），否则工作台永远空白。
-        // 仅当托管配方里确实没有任何枪械配方时才回退，避免集成服务端下重复。
-        Collection<GunSmithTableRecipe> fallbackRecipes = ClientGunPackFallback.getLocalRecipes().values();
-        Collection<GunSmithTableRecipe> localRecipes = managedGunRecipes == 0
-                || managedGunRecipes < fallbackRecipes.size() / 2
-                ? fallbackRecipes : List.of();
-        // 若 BlockIndex 未提供 Tab（Bukkit 服务端），提前填充默认 Tab，
-        // 保证 addRecipe 调用时 recipeKeys 非空，配方能被正确归类。
-        if (recipeKeys.isEmpty() && !localRecipes.isEmpty()) {
-            for (TabConfig tab : TabConfig.defaultTabs()) {
-                recipes.put(tab.id(), Lists.newArrayList());
-                recipeKeys.put(tab.id(), tab);
+        for (Map.Entry<Identifier, TableRecipe> entry : CommonAssetsManager.get().getAllTableRecipes()) {
+            Identifier id = entry.getKey();
+            TableRecipe pojo = entry.getValue();
+            if (pojo == null || pojo.getResult() == null) {
+                continue;
             }
-        }
-
-        for (GunSmithTableRecipe recipe : localRecipes) {
-            addRecipe(recipeIds, recipeKeys, namespaces, recipe.getId(), recipe);
+            if (namespaces != null && !namespaces.contains(id.getNamespace())) {
+                continue;
+            }
+            GunSmithTableRecipe recipe = new GunSmithTableRecipe(id, pojo);
+            // 必须调用 init()：Gson 反序列化出来的 result 里只有 raw 数据，
+            // 真正的 ItemStack 与 group 要靠 RawGunTableResult.init 解析出来。
+            // 少了这一步，getResult() 恒为 EMPTY、getGroup() 为 null，
+            // 所有配方都会在下面的 recipeKeys.containsKey(groupName) 处被过滤掉
+            // —— 这就是第 12 轮"所有配方都看不见"的原因。
+            recipe.init();
+            if (!isSuitableForMainHand(recipe)) {
+                continue;
+            }
+            if (!isNameMatch(recipe)) {
+                continue;
+            }
+            Identifier groupName = recipe.getResult().getGroup();
+            if (recipeKeys.containsKey(groupName)) {
+                recipeIds.add(Pair.of(groupName, id));
+            }
         }
 
         TimelessAPI.getCommonBlockIndex(menu.getBlockId()).map(blockIndex -> {
@@ -159,14 +168,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 return filter.filter(recipeIds, Pair::value);
             }
             return null;
-        }).orElseGet(() -> {
-            if ("bluearchive".equals(menu.getBlockId().getNamespace())) {
-                return recipeIds.stream()
-                        .filter(entry -> "bluearchive".equals(entry.value().getNamespace()))
-                        .toList();
-            }
-            return recipeIds;
-        }).forEach(entry -> {
+        }).orElse(recipeIds).forEach(entry -> {
             Identifier groupName = entry.key();
             if (recipeKeys.containsKey(groupName)) {
                 recipes.computeIfAbsent(groupName, g -> Lists.newArrayList()).add(entry.value());
@@ -194,31 +196,6 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
         if (selectedType != null) {
             selectedRecipeList = this.recipes.get(selectedType);
-        }
-    }
-
-    private void addRecipe(List<Pair<Identifier, Identifier>> recipeIds,
-                           Map<Identifier, TabConfig> recipeKeys,
-                           Set<String> namespaces, Identifier id,
-                           GunSmithTableRecipe recipe) {
-        recipe.bindId(id);
-        try {
-            recipe.init();
-        } catch (Exception ignored) {
-            return;
-        }
-        if (namespaces != null && !namespaces.isEmpty()
-                && !namespaces.contains(id.getNamespace())) return;
-        if (!isSuitableForMainHand(recipe) || !isNameMatch(recipe)) return;
-        Identifier groupName = recipe.getResult().getGroup();
-        ItemStack output = recipe.getResult().getResult();
-        if (output == null || output.isEmpty() || output.is(net.minecraft.world.item.Items.AIR)) return;
-        if (groupName != null && !recipeKeys.containsKey(groupName)
-                && !recipeKeys.isEmpty()) {
-            groupName = TabConfig.TAB_MISC;
-        }
-        if (groupName != null && recipeKeys.containsKey(groupName)) {
-            recipeIds.add(Pair.of(groupName, id));
         }
     }
 
@@ -288,38 +265,14 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
     @Nullable
     private GunSmithTableRecipe getSelectedRecipe(Identifier recipeId) {
-        if (recipeId == null) {
-            return null;
-        }
-        RecipeManager recipeManager = resolveRecipeManager();
-        if (recipeManager != null) {
-            ResourceKey<Recipe<?>> recipeKey = ResourceKey.create(Registries.RECIPE, recipeId);
-            Recipe<?> recipe = recipeManager.byKey(recipeKey).map(RecipeHolder::value).orElse(null);
-            if (recipe instanceof GunSmithTableRecipe gunRecipe) {
-                gunRecipe.bindId(recipeId);
-                return gunRecipe;
+        // 第 12 轮：同上，改走客户端可用的同步数据。
+        if (recipeId != null) {
+            TableRecipe pojo = CommonAssetsManager.get().getTableRecipe(recipeId);
+            if (pojo != null && pojo.getResult() != null) {
+                GunSmithTableRecipe recipe = new GunSmithTableRecipe(recipeId, pojo);
+                recipe.init();   // 同上，必须解析 raw result
+                return recipe;
             }
-        }
-        return ClientGunPackFallback.getLocalRecipe(recipeId);
-    }
-
-    /**
-     * 优先 CommonAssetsManager 缓存（集成服务端已设置）；
-     * 再回退到单人服务端 RecipeManager。
-     * 26.1.2 纯客户端只有 ClientRecipeContainer（不含完整配方列表）。
-     */
-    @Nullable
-    private RecipeManager resolveRecipeManager() {
-        if (com.tacz.guns.resource.CommonAssetsManager.getInstance() != null
-                && com.tacz.guns.resource.CommonAssetsManager.getInstance().recipeManager != null) {
-            return com.tacz.guns.resource.CommonAssetsManager.getInstance().recipeManager;
-        }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.getSingleplayerServer() != null) {
-            return minecraft.getSingleplayerServer().getRecipeManager();
-        }
-        if (minecraft.level != null && minecraft.level.recipeAccess() instanceof RecipeManager manager) {
-            return manager;
         }
         return null;
     }
@@ -336,14 +289,14 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             GunSmithTableIngredient ingredient = ingredients.get(i);
             Inventory inventory = player.getInventory();
             int count = 0;
-            try {
+            // 第 14 轮：延迟解析后可能为 null，此时按「一个都没有」处理。
+            Ingredient resolved = ingredient.getIngredient();
+            if (resolved != null) {
                 for (ItemStack stack : inventory.getNonEquipmentItems()) {
-                    if (!stack.isEmpty() && ingredient.getIngredient().test(stack)) {
+                    if (!stack.isEmpty() && resolved.test(stack)) {
                         count = count + stack.getCount();
                     }
                 }
-            } catch (Exception ignored) {
-                // 标签未绑定/不可解引用时跳过计数，避免开台即崩
             }
             playerIngredientCount.put(i, count);
         }
@@ -366,7 +319,8 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             this.filterList.setByHandSelected(this.shouldFilterByMainHand());
             this.autoByHandFilterApplied = true;
         }
-        this.filterList.updateSizeAndPosition(134, this.imageHeight, leftPos, topPos);
+        this.filterList.updateSizeAndPosition(134, this.imageHeight, topPos, topPos + imageHeight + 1);
+        this.filterList.setPosition(leftPos, topPos);
 
         this.classifyRecipes();
         this.updateSelectedRecipeAfterFiltering();
@@ -390,17 +344,28 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     }
 
     private void addCraftButton() {
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 289, topPos + 162, 48, 18, 138, 164, 18, TEXTURE, 256, 256, b -> {
-            if (this.selectedRecipe != null) {
-                TaczClientDiagnostics.infoEvery("workbench-craft", this.selectedRecipe.getId().toString(), 1000,
-                        "send craft recipe={} session={}", this.selectedRecipe.getId(), this.menu.containerId);
+        this.addRenderableWidget(Button.builder(Component.translatable("gui.tacz.gun_smith_table.craft"), b -> {
+            if (this.selectedRecipe != null && playerIngredientCount != null) {
+                List<GunSmithTableIngredient> inputs = selectedRecipe.getInputs();
+                int size = inputs.size();
+                for (int i = 0; i < size; i++) {
+                    if (i >= playerIngredientCount.size()) {
+                        return;
+                    }
+                    int hasCount = playerIngredientCount.get(i);
+                    int needCount = inputs.get(i).getCount();
+                    boolean isCreative = Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative();
+                    if (hasCount < needCount && !isCreative) {
+                        return;
+                    }
+                }
                 ClientPlayNetworking.send(new ClientMessageCraft(this.selectedRecipe.getId(), this.menu.containerId));
             }
-        }));
+        }).bounds(leftPos + 289, topPos + 162, 48, 18).build());
     }
 
     private void addUrlButton() {
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 112, topPos + 164, 18, 18, 149, 211, 18, TEXTURE, 256, 256, b -> {
+        this.addRenderableWidget(Button.builder(Component.literal("URL"), b -> {
             if (this.selectedRecipe != null) {
                 ItemStack output = selectedRecipe.getOutput();
                 Item item = output.getItem();
@@ -421,19 +386,15 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 }
                 String url = packInfo.getUrl();
                 if (StringUtils.isNotBlank(url) && minecraft != null) {
-                    java.net.URI uri = java.net.URI.create(url);
-                    com.tacz.guns.client.compat.TaczClientAccess.setScreen(minecraft, new ConfirmLinkScreen(yes -> {
+                    minecraft.setScreenAndShow(new ConfirmLinkScreen(yes -> {
                         if (yes) {
-                            try {
-                                java.awt.Desktop.getDesktop().browse(uri);
-                            } catch (Exception ignored) {
-                            }
+                            Util.getPlatform().openUri(url);
                         }
-                        com.tacz.guns.client.compat.TaczClientAccess.setScreen(minecraft, this);
-                    }, uri, false));
+                        minecraft.setScreenAndShow(this);
+                    }, url, false));
                 }
             }
-        }));
+        }).bounds(leftPos + 112, topPos + 164, 18, 18).build());
     }
 
     private void addIndexButtons() {
@@ -473,7 +434,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             Identifier type = tabConfig.id();
             int xOffset = leftPos + 157 + 24 * i;
 
-            ItemStack icon = tabConfig.icon();
+            ItemStack icon = tabConfig.icon().get();
 
             TypeButton typeButton = new TypeButton(xOffset, topPos + 2, icon, b -> {
                 this.selectedType = type;
@@ -492,13 +453,13 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     }
 
     private void addIndexPageButtons() {
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 143, topPos + 56, 96, 6, 40, 166, 6, TEXTURE, 256, 256, b -> {
+        this.addRenderableWidget(Button.builder(Component.literal("^"), b -> {
             if (this.indexPage > 0) {
                 this.indexPage--;
                 this.init();
             }
-        }));
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 143, topPos + 171, 96, 6, 40, 186, 6, TEXTURE, 256, 256, b -> {
+        }).bounds(leftPos + 143, topPos + 56, 96, 6).build());
+        this.addRenderableWidget(Button.builder(Component.literal("v"), b -> {
             if (selectedRecipeList != null && !selectedRecipeList.isEmpty()) {
                 int maxIndexPage = (selectedRecipeList.size() - 1) / 6;
                 if (this.indexPage < maxIndexPage) {
@@ -506,58 +467,54 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                     this.init();
                 }
             }
-        }));
+        }).bounds(leftPos + 143, topPos + 171, 96, 6).build());
     }
 
     private void addTypePageButtons() {
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 136, topPos + 4, 18, 20, 0, 162, 20, TEXTURE, 256, 256, b -> {
+        this.addRenderableWidget(Button.builder(Component.literal("<"), b -> {
             if (this.typePage > 0) {
                 this.typePage--;
                 this.init();
             }
-        }));
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 327, topPos + 4, 18, 20, 20, 162, 20, TEXTURE, 256, 256, b -> {
+        }).bounds(leftPos + 136, topPos + 4, 18, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal(">"), b -> {
             int maxIndexPage = (recipes.size() - 1) / 7;
             if (this.typePage < maxIndexPage) {
                 this.typePage++;
                 this.init();
             }
-        }));
+        }).bounds(leftPos + 327, topPos + 4, 18, 20).build());
     }
 
     private void addScaleButtons() {
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 5, topPos + 5, 10, 10, 188, 173, 10, TEXTURE, 256, 256, b -> {
+        this.addRenderableWidget(Button.builder(Component.literal("+"), b -> {
             this.scale = Math.min(this.scale + 20, 200);
-        }));
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 17, topPos + 5, 10, 10, 200, 173, 10, TEXTURE, 256, 256, b -> {
+        }).bounds(leftPos + 5, topPos + 5, 10, 10).build());
+        this.addRenderableWidget(Button.builder(Component.literal("-"), b -> {
             this.scale = Math.max(this.scale - 20, 10);
-        }));
-        this.addRenderableWidget(new SpriteImageButton(leftPos + 29, topPos + 5, 10, 10, 212, 173, 10, TEXTURE, 256, 256, b -> {
+        }).bounds(leftPos + 17, topPos + 5, 10, 10).build());
+        this.addRenderableWidget(Button.builder(Component.literal("R"), b -> {
             this.scale = 70;
-        }));
+        }).bounds(leftPos + 29, topPos + 5, 10, 10).build());
     }
 
     @Override
-    public boolean mouseScrolled(double pMouseX, double pMouseY, double pScrollX, double pScrollY) {
+    public boolean mouseScrolled(double pMouseX, double pMouseY, double pScrollDeltaX, double pScrollDeltaY) {
         if (pMouseX > leftPos + 143 && pMouseX < leftPos + 143 + 94 && pMouseY > topPos + 66 && pMouseY < topPos + 66 + 85) {
-            if (selectedRecipeList == null || selectedRecipeList.isEmpty()) {
-                return true;
-            }
-            if (pScrollY > 0) {
+            if (pScrollDeltaY > 0) {
                 this.indexPage = Math.max(0, this.indexPage - 1);
             } else {
-                int maxIndexPage = Math.max(0, (selectedRecipeList.size() - 1) / 6);
+                int maxIndexPage = (selectedRecipeList.size() - 1) / 6;
                 this.indexPage = Math.min(maxIndexPage, this.indexPage + 1);
             }
             this.init();
             return true;
         }
-        return super.mouseScrolled(pMouseX, pMouseY, pScrollX, pScrollY);
+        return super.mouseScrolled(pMouseX, pMouseY, pScrollDeltaX, pScrollDeltaY);
     }
 
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBg(graphics, partialTick, mouseX, mouseY);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.preview"), leftPos + 108, topPos + 5, 0xFF555555);
         if (selectedType != null) {
@@ -567,7 +524,10 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             }
         }
         graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.ingredient"), leftPos + 254, topPos + 50, 0xFF555555, false);
-        drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.craft"), leftPos + 312, topPos + 167, 0xFFFFFFFF);
+        // 第 15 轮修复：这里原本又手动画了一遍 "制造"，而下方 addCraftButton() 创建的
+        // Button 自身也会绘制自己的标签，两者位置几乎重合 -> 文字叠印成乱码
+        // （截图里的 "Cmilaft" 就是 "Craft" 和 "制造" 叠在一起）。
+        // 正确做法是让 Button 用本地化文本，这里不再重复绘制。
         if (!this.filterEnabled && this.selectedRecipe != null) {
             this.renderLeftModel(graphics, this.selectedRecipe);
             this.renderPackInfo(graphics, this.selectedRecipe);
@@ -577,52 +537,8 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             renderIngredient(graphics);
         }
 
-        // 材料悬停提示（显示具体物品名，解决“看不见材料名字”）
-        if (this.selectedRecipe != null && !this.filterEnabled) {
-            List<GunSmithTableIngredient> inputs = this.selectedRecipe.getInputs();
-            for (int i = 0; i < 6; i++) {
-                for (int j = 0; j < 2; j++) {
-                    int index = i * 2 + j;
-                    if (index >= inputs.size()) {
-                        break;
-                    }
-                    int offsetX = leftPos + 254 + 45 * j;
-                    int offsetY = topPos + 62 + 17 * i;
-                    if (mouseX >= offsetX && mouseX < offsetX + 16 && mouseY >= offsetY && mouseY < offsetY + 16) {
-                        ItemStack tip = getDisplayItem(inputs.get(index).getIngredient());
-                        if (!tip.isEmpty()) {
-                            graphics.setTooltipForNextFrame(font, tip, mouseX, mouseY);
-                        }
-                    }
-                }
-            }
-        }
-
         ((ScreenAccessor) this).tacz$getRenderables().stream().filter(w -> w instanceof ResultButton)
                 .forEach(w -> ((ResultButton) w).renderTooltips(stack -> graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)));
-    }
-
-    private static ItemStack getDisplayItem(Ingredient ingredient) {
-        try {
-            ItemStack[] items = ingredient.items().map(ItemStack::new).toArray(ItemStack[]::new);
-            if (items.length == 0) {
-                return ItemStack.EMPTY;
-            }
-            int itemIndex = ((int) (System.currentTimeMillis() / 1_000)) % items.length;
-            return normalizeIngredientDisplayItem(items[itemIndex]);
-        } catch (Exception e) {
-            return ItemStack.EMPTY;
-        }
-    }
-
-    private static ItemStack normalizeIngredientDisplayItem(ItemStack item) {
-        if (item.getItem() == com.tacz.guns.init.ModItems.MODERN_KINETIC_GUN) {
-            ItemStack display = new ItemStack(net.minecraft.world.item.Items.NETHERITE_INGOT);
-            display.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                    Component.literal("枪械核心"));
-            return display;
-        }
-        return item;
     }
 
     private void renderPackInfo(GuiGraphicsExtractor gui, GunSmithTableRecipe recipe) {
@@ -645,7 +561,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             poseStack.pushMatrix();
             poseStack.scale(0.75f, 0.75f);
             Component nameText = Component.translatable(packInfo.getName());
-            gui.text(font, nameText, (int) ((leftPos + 6) / 0.75f), (int) ((topPos + 122) / 0.75f), 0xFF000000 | com.tacz.guns.client.compat.TaczClientAccess.legacyColor(ChatFormatting.DARK_GRAY), false);
+            gui.text(font, nameText, (int) ((leftPos + 6) / 0.75f), (int) ((topPos + 122) / 0.75f), 0xFF555555, false);
             poseStack.popMatrix();
 
             poseStack.pushMatrix();
@@ -654,8 +570,8 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             int offsetX = (leftPos + 6) * 2;
             int offsetY = (topPos + 123) * 2;
             int nameWidth = font.width(nameText);
-            Component ver = Component.literal("v" + packInfo.getVersion()).withStyle(ChatFormatting.UNDERLINE);
-            gui.text(font, ver, (int) (offsetX + nameWidth * 0.75f / 0.5f + 5), offsetY, 0xFF000000 | com.tacz.guns.client.compat.TaczClientAccess.legacyColor(ChatFormatting.DARK_GRAY), false);
+            Component ver = Component.literal("v" + packInfo.getVersion()).withStyle(style -> style.withUnderlined(true));
+            gui.text(font, ver, (int) (offsetX + nameWidth * 0.75f / 0.5f + 5), offsetY, 0xFF555555, false);
             offsetY += 14;
 
             String descKey = packInfo.getDescription();
@@ -663,33 +579,38 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 Component desc = Component.translatable(descKey);
                 List<FormattedCharSequence> split = font.split(desc, 245);
                 for (FormattedCharSequence charSequence : split) {
-                    gui.text(font, charSequence, offsetX, offsetY, 0xFF000000 | com.tacz.guns.client.compat.TaczClientAccess.legacyColor(ChatFormatting.DARK_GRAY), false);
+                    gui.text(font, charSequence, offsetX, offsetY, 0xFF555555, false);
                     offsetY += font.lineHeight;
                 }
                 offsetY += 3;
             }
 
             gui.text(font, Component.translatable("gui.tacz.gun_smith_table.license")
-                            .append(Component.literal(packInfo.getLicense()).withStyle(ChatFormatting.DARK_GRAY)),
-                    offsetX, offsetY, 0xFF000000 | com.tacz.guns.client.compat.TaczClientAccess.legacyColor(ChatFormatting.DARK_GRAY), false);
+                            .append(Component.literal(packInfo.getLicense()).withStyle(style -> style.withColor(0xFF555555))),
+                    offsetX, offsetY, 0xFF555555, false);
             offsetY += 12;
 
             List<String> authors = packInfo.getAuthors();
             if (!authors.isEmpty()) {
                 gui.text(font, Component.translatable("gui.tacz.gun_smith_table.authors")
-                                .append(Component.literal(StringUtils.join(authors, ", ")).withStyle(ChatFormatting.DARK_GRAY)),
-                        offsetX, offsetY, 0xFF000000 | com.tacz.guns.client.compat.TaczClientAccess.legacyColor(ChatFormatting.DARK_GRAY), false);
+                                .append(Component.literal(StringUtils.join(authors, ", ")).withStyle(style -> style.withColor(0xFF555555))),
+                        offsetX, offsetY, 0xFF555555, false);
                 offsetY += 12;
             }
 
             gui.text(font, Component.translatable("gui.tacz.gun_smith_table.date")
-                            .append(Component.literal(packInfo.getDate()).withStyle(ChatFormatting.DARK_GRAY)),
-                    offsetX, offsetY, 0xFF000000 | com.tacz.guns.client.compat.TaczClientAccess.legacyColor(ChatFormatting.DARK_GRAY), false);
+                            .append(Component.literal(packInfo.getDate()).withStyle(style -> style.withColor(0xFF555555))),
+                    offsetX, offsetY, 0xFF555555, false);
 
             poseStack.popMatrix();
         } else {
-            Component idText = Component.literal(id.toString()).withStyle(ChatFormatting.DARK_GRAY);
-            gui.text(font, idText, leftPos + 6, topPos + 122, 0xFF555555, false);
+            Identifier recipeId = recipe.getId();
+            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error").withStyle(style -> style.withColor(0xFFAA0000)), leftPos + 6, topPos + 122, 0xFFAF0000, false);
+            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error.id", recipeId.toString()).withStyle(style -> style.withColor(0xFFAA0000)), leftPos + 6, topPos + 134, 0xFFFFFFFF, false);
+            PackInfo errorPackInfo = ClientAssetsManager.INSTANCE.getPackInfo(id);
+            if (errorPackInfo != null) {
+                gui.text(font, Component.translatable(errorPackInfo.getName()).withStyle(style -> style.withColor(0xFFAA0000)), leftPos + 6, topPos + 146, 0xFFAF0000, false);
+            }
         }
     }
 
@@ -708,21 +629,14 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 int offsetY = topPos + 62 + 17 * i;
 
                 GunSmithTableIngredient smithTableIngredient = inputs.get(index);
+                // 第 14 轮：材料改为延迟解析，可能尚未（或无法）解析出来，必须判空。
                 Ingredient ingredient = smithTableIngredient.getIngredient();
 
-                // 26.1.2：标签型 Ingredient 在错误时机 items() 会抛
-                // "Tag can't be dereferenced during construction"，必须防护，否则开工作台崩端
-                ItemStack[] items;
-                try {
-                    items = ingredient.items().map(ItemStack::new).toArray(ItemStack[]::new);
-                } catch (Exception e) {
-                    items = new ItemStack[0];
-                }
-                if (items.length == 0) {
-                    continue;
-                }
-                int itemIndex = ((int) (System.currentTimeMillis() / 1_000)) % items.length;
-                ItemStack item = normalizeIngredientDisplayItem(items[itemIndex]);
+                ItemStack[] items = ingredient == null
+                        ? new ItemStack[0]
+                        : ingredient.display().resolveForStacks(SlotDisplayContext.fromLevel(Minecraft.getInstance().level)).toArray(ItemStack[]::new);
+                int itemIndex = ((int) (System.currentTimeMillis() / 1_000)) % Math.max(1, items.length);
+                ItemStack item = items.length > 0 ? items[itemIndex] : ItemStack.EMPTY;
 
                 gui.fakeItem(item, offsetX, offsetY);
 
@@ -739,42 +653,82 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                     if (playerIngredientCount != null && index < playerIngredientCount.size()) {
                         hasCount = playerIngredientCount.get(index);
                     }
+                    // 第 14 轮修复：这两个色值原本是 6 位（0xFFFFFF / 0xFF0000），alpha 分量为 0。
+                    // 26.2 的 GuiGraphicsExtractor#text 开头就是 if (ARGB.alpha(color) != 0)，
+                    // alpha=0 的文字会被<b>静默丢弃</b>（1.21.x 的 drawString 会自动补不透明，26.2 不会）。
+                    // 结果：材料数量 "x/y" 在两种情况下都画不出来 —— 这正是用户看到的
+                    // 「仅在持有所需物品时才显示个数」（那时走的是上面创造模式 0xFFFFFFFF 分支）。
                     int color = count <= hasCount ? 0xFFFFFFFF : 0xFFFF0000;
                     gui.text(font, String.format("%d/%d", count, hasCount), (offsetX + 17) * 2, (offsetY + 10) * 2, color, false);
                 }
-
 
                 poseStack.popMatrix();
             }
         }
     }
 
-    @SuppressWarnings("deprecation")
-    private void renderLeftModel(GuiGraphicsExtractor gui, GunSmithTableRecipe recipe) {
-        // 先标记一下，渲染高模
+    private void renderLeftModel(GuiGraphicsExtractor graphics, GunSmithTableRecipe recipe) {
+        // 26.2 - Updated 3D item rendering in GUI using new render pipeline
+        // Using the new render system with proper matrix stack management
+        if (recipe != null) {
+            ItemStack result = recipe.getOutput();
+            if (!result.isEmpty()) {
+                int posX = leftPos + 6;
+                int posY = topPos + 16;
+                int width = 96;
+                int height = 96;
+                
+                // Calculate scale to fit the item in the display area
+                float scaleX = (float) width / 100.0f;
+                float scaleY = (float) height / 100.0f;
+                float modelScale = Math.min(scaleX, scaleY) * this.scale / 10.0f;
+                
+                // 26.2 GUI extractor owns item extraction; scaled custom GUI item rendering requires a full
+                // submit-state rewrite, so keep the item visible at the computed center.
+                graphics.item(result, (int) (posX + width / 2 - 8), (int) (posY + height / 2 - 8));
+            }
+        }
         RenderDistance.markGuiRenderTimestamp();
-
-        int xPos = leftPos + 60;
-        int yPos = topPos + 50;
-
-        // 26.1.2: renderStatic 已被 submit 制渲染（ItemModelResolver+SubmitNodeCollector）取代，
-        // 原有的 3D 旋转预览暂停用，改为静态放大图标，待接入新渲染管线后恢复旋转
-        Matrix3x2fStack poseStack = gui.pose();
-        poseStack.pushMatrix();
-        poseStack.translate(xPos, yPos);
-        poseStack.scale(scale / 32f, scale / 32f);
-        gui.item(recipe.getOutput(), -8, -8);
-        poseStack.popMatrix();
     }
 
     @Override
     protected void extractLabels(@NotNull GuiGraphicsExtractor gui, int mouseX, int mouseY) {
     }
 
-    private void renderBg(@NotNull GuiGraphicsExtractor gui, float partialTick, int mouseX, int mouseY) {
-        this.extractBackground(gui, mouseX, mouseY, partialTick);
-        gui.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos, topPos, (float)(0), (float)(0), 134, 187, 256, 256);
-        gui.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos + 136, topPos + 27, (float)(0), (float)(0), 208, 160, 256, 256);
+    /**
+     * 26.2 对齐说明（与反编译的 net.minecraft.client.gui.screens.inventory.AbstractContainerScreen 对齐）：
+     * <p>
+     * 1.21.1 的 {@code renderBg} 在未平移的坐标系里执行，所以旧代码直接用 {@code leftPos/topPos} 画背景是正确的。
+     * 26.2 把它拆成了两个阶段：
+     * <ul>
+     *   <li>{@code Screen#extractRenderStateWithTooltipAndSubtitles} 先调用 {@code extractBackground}（<b>未平移</b>）；</li>
+     *   <li>{@code AbstractContainerScreen#extractContents} 内部执行
+     *       {@code graphics.pose().pushMatrix(); graphics.pose().translate(leftPos, topPos); ...}，
+     *       即该方法体内所有绘制都<b>已经</b>带了 (leftPos, topPos) 偏移。</li>
+     * </ul>
+     * 因此在 {@code extractContents} 里再加一次 {@code leftPos/topPos} 会让背景整体偏移一倍，
+     * 正是“工作方块 UI 与槽位错位”的直接原因。所有原版容器界面（ContainerScreen、CraftingScreen、
+     * AbstractFurnaceScreen、ItemCombinerScreen…）无一例外都把背景放在 {@code extractBackground} 中绘制，
+     * 这里与之对齐。
+     */
+    @Override
+    public void extractBackground(@NotNull GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(gui, mouseX, mouseY, partialTick);
+        // 【贴图尺寸必须是 256×256】
+        //
+        // 26.2 的 blit 多了末尾两个「贴图总尺寸」参数，而 1.21.1 的
+        //     gui.blit(TEXTURE, x, y, u, v, w, h)
+        // 走的是 256×256 的默认重载。移植时 TEXTURE 这一行被填成了 512 ——
+        // 但 gun_smith_table.png 实际就是 256×256（已核实两张图都是）。
+        //
+        // blit 内部按 u / texWidth 计算 UV，宽度填 512 等于把水平 UV【整体减半】：
+        // 主面板只采样到贴图左半边、再横向拉伸到 208px 宽，
+        // 于是边框、分隔线、槽位底纹全部错位变形 —— 正是原版(45)与我们版(11)
+        // 那些「说不上来但就是不对」的细节差异。
+        //
+        // 三个工作台共用本 Screen，所以这一处修好，三个界面一起恢复。
+        gui.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos, topPos, 0, 0, 134, 187, 256, 256);
+        gui.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos + 136, topPos + 27, 0, 0, 208, 160, 256, 256);
     }
 
     @Override

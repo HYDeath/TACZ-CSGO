@@ -12,9 +12,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
 
 public class ModBlocks {
     public static void init() {
@@ -22,13 +24,13 @@ public class ModBlocks {
     }
 
     // 旧方块就让他独占一个了
-    public static Block GUN_SMITH_TABLE = registerBlock("gun_smith_table", GunSmithTableBlockB::new);
-    public static Block WORKBENCH_111 = registerBlock("workbench_a", GunSmithTableBlockA::new);
-    public static Block WORKBENCH_211 = registerBlock("workbench_b", GunSmithTableBlockB::new);
-    public static Block WORKBENCH_121 = registerBlock("workbench_c", GunSmithTableBlockC::new);
+    public static Block GUN_SMITH_TABLE = registerBlock("gun_smith_table", new GunSmithTableBlockB(woodProps("gun_smith_table")));
+    public static Block WORKBENCH_111 = registerBlock("workbench_a", new GunSmithTableBlockA(woodProps("workbench_a")));
+    public static Block WORKBENCH_211 = registerBlock("workbench_b", new GunSmithTableBlockB(woodProps("workbench_b")));
+    public static Block WORKBENCH_121 = registerBlock("workbench_c", new GunSmithTableBlockC(woodProps("workbench_c")));
 
-    public static Block TARGET = registerBlock("target", TargetBlock::new);
-    public static Block STATUE = registerBlock("statue", StatueBlock::new);
+    public static Block TARGET = registerBlock("target", new TargetBlock(woodProps("target")));
+    public static Block STATUE = registerBlock("statue", new StatueBlock(BlockBehaviour.Properties.of().setId(blockKey("statue")).sound(SoundType.STONE).strength(2.0F, 3.0F).noOcclusion().pushReaction(PushReaction.DESTROY)));
 
     public static BlockEntityType<GunSmithTableBlockEntity> GUN_SMITH_TABLE_BE = registerBlockEntity("gun_smith_table", GunSmithTableBlockEntity.TYPE);
     public static BlockEntityType<TargetBlockEntity> TARGET_BE = registerBlockEntity("target", TargetBlockEntity.TYPE);
@@ -36,10 +38,16 @@ public class ModBlocks {
 
     public static final TagKey<Block> BULLET_IGNORE_BLOCKS = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "bullet_ignore"));
 
-    private static Block registerBlock(String name, java.util.function.Function<BlockBehaviour.Properties, Block> factory) {
-        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, name));
-        Block block = factory.apply(BlockBehaviour.Properties.of().setId(key));
-        return Registry.register(BuiltInRegistries.BLOCK, key, block);
+    private static ResourceKey<Block> blockKey(String name) {
+        return ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, name));
+    }
+
+    private static BlockBehaviour.Properties woodProps(String name) {
+        return BlockBehaviour.Properties.of().setId(blockKey(name)).sound(SoundType.WOOD).strength(2.0F, 3.0F).noOcclusion().pushReaction(PushReaction.DESTROY);
+    }
+
+    private static Block registerBlock(String name, Block block) {
+        return Registry.register(BuiltInRegistries.BLOCK, Identifier.fromNamespaceAndPath(GunMod.MOD_ID, name), block);
     }
 
     private static <T extends BlockEntity> BlockEntityType<T> registerBlockEntity(String name, BlockEntityType<T> blockEntity) {

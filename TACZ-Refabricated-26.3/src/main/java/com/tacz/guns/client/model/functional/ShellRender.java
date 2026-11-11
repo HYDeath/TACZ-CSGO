@@ -111,9 +111,9 @@ public class ShellRender implements IFunctionalSubmitter {
         double xw = time * angularVelocity.x();
         double yw = time * angularVelocity.y();
         double zw = time * angularVelocity.z();
-        poseStack2.rotate(Axis.XN.rotationDegrees((float) xw));
-        poseStack2.rotate(Axis.YN.rotationDegrees((float) yw));
-        poseStack2.rotate(Axis.ZP.rotationDegrees((float) zw));
+        poseStack2.mulPose(Axis.XN.rotationDegrees((float) xw));
+        poseStack2.mulPose(Axis.YN.rotationDegrees((float) yw));
+        poseStack2.mulPose(Axis.ZP.rotationDegrees((float) zw));
         poseStack2.translate(0, -1.5, 0);
 
         model.render(poseStack2, transformType1, RenderTypes.entityCutout(location), light, overlay);
@@ -131,30 +131,34 @@ public class ShellRender implements IFunctionalSubmitter {
 
     @Override
     public void extract(ExtractionContext context) {
-        if (IrisCompat.isRenderShadow() || (!isSelf && context.displayContext().firstPerson())) {
+        if (IrisCompat.isRenderShadow() || !isSelf) {
             return;
         }
         ItemStack currentGunItem = bedrockGunModel.getCurrentGunItem();
-        IGun gun = IGun.getIGunOrNull(currentGunItem);
-        if (gun == null) {
+        IGun iGun = IGun.getIGunOrNull(currentGunItem);
+        if (iGun == null) {
             return;
         }
-        GunData gunData = TimelessAPI.getClientGunIndex(gun.getGunId(currentGunItem)).map(ClientGunIndex::getGunData).orElse(null);
+        GunData gunData = TimelessAPI.getClientGunIndex(iGun.getGunId(currentGunItem))
+                .map(ClientGunIndex::getGunData).orElse(null);
         GunDisplayInstance display = TimelessAPI.getGunDisplay(currentGunItem).orElse(null);
         if (gunData == null || display == null || display.getShellEjection() == null) {
             return;
         }
-        ShellEjection ejection = display.getShellEjection();
+
+        ShellEjection shellEjection = display.getShellEjection();
         var ammoIndex = TimelessAPI.getClientAmmoIndex(gunData.getAmmoId()).orElse(null);
         if (ammoIndex == null || ammoIndex.getShellModel() == null || ammoIndex.getShellTextureLocation() == null) {
             return;
         }
         BedrockAmmoModel model = ammoIndex.getShellModel();
         Identifier texture = ammoIndex.getShellTextureLocation();
-        checkShellQueue((long) (ejection.getLivingTime() * 1000));
-        Vector3f initialVelocity = ejection.getInitialVelocity();
-        Vector3f acceleration = ejection.getAcceleration();
-        Vector3f angularVelocity = ejection.getAngularVelocity();
+        long lifeTime = (long) (shellEjection.getLivingTime() * 1000);
+        checkShellQueue(lifeTime);
+
+        Vector3f initialVelocity = shellEjection.getInitialVelocity();
+        Vector3f acceleration = shellEjection.getAcceleration();
+        Vector3f angularVelocity = shellEjection.getAngularVelocity();
         PoseStack origin = context.poseStack();
         ItemDisplayContext displayContext = context.displayContext();
         int light = context.light();
@@ -165,22 +169,26 @@ public class ShellRender implements IFunctionalSubmitter {
                 data.normal = new Matrix3f(origin.last().normal());
                 data.pose = new Matrix4f(origin.last().pose());
             }
-            double time = (System.currentTimeMillis() - data.timeStamp) / 1000.0;
-            Vector3f random = data.randomOffset;
-            PoseStack shellPose = new PoseStack();
-            shellPose.last().normal().set(data.normal);
-            shellPose.last().pose().set(data.pose);
-            shellPose.translate(-(initialVelocity.x() + random.x()) * time - 0.5 * acceleration.x() * time * time,
-                    -(initialVelocity.y() + random.y()) * time - 0.5 * acceleration.y() * time * time,
-                    (initialVelocity.z() + random.z()) * time + 0.5 * acceleration.z() * time * time);
-            shellPose.rotate(Axis.XN.rotationDegrees((float) (time * angularVelocity.x())));
-            shellPose.rotate(Axis.YN.rotationDegrees((float) (time * angularVelocity.y())));
-            shellPose.rotate(Axis.ZP.rotationDegrees((float) (time * angularVelocity.z())));
-            shellPose.translate(0, -1.5, 0);
+            long ageMs = System.currentTimeMillis() - data.timeStamp;
+            double time = ageMs / 1000.0;
+            Vector3f randomOffset = data.randomOffset;
+
+            PoseStack frozenShellPose = new PoseStack();
+            frozenShellPose.last().normal().set(data.normal);
+            frozenShellPose.last().pose().set(data.pose);
+            double x = (initialVelocity.x() + randomOffset.x()) * time + 0.5 * acceleration.x() * time * time;
+            double y = (initialVelocity.y() + randomOffset.y()) * time + 0.5 * acceleration.y() * time * time;
+            double z = (initialVelocity.z() + randomOffset.z()) * time + 0.5 * acceleration.z() * time * time;
+            frozenShellPose.translate(-x, -y, z);
+            frozenShellPose.mulPose(Axis.XN.rotationDegrees((float) (time * angularVelocity.x())));
+            frozenShellPose.mulPose(Axis.YN.rotationDegrees((float) (time * angularVelocity.y())));
+            frozenShellPose.mulPose(Axis.ZP.rotationDegrees((float) (time * angularVelocity.z())));
+            frozenShellPose.translate(0, -1.5, 0);
+
             context.add(collector -> {
                 PoseStack taskPose = new PoseStack();
-                taskPose.last().pose().set(shellPose.last().pose());
-                taskPose.last().normal().set(shellPose.last().normal());
+                taskPose.last().pose().set(frozenShellPose.last().pose());
+                taskPose.last().normal().set(frozenShellPose.last().normal());
                 model.submit(taskPose, displayContext, collector, RenderTypes.entityCutout(texture), light, overlay);
             });
         }
@@ -191,7 +199,7 @@ public class ShellRender implements IFunctionalSubmitter {
         if (IrisCompat.isRenderShadow()) {
             return;
         }
-        if (!isSelf && transformType.firstPerson()) {
+        if (!isSelf) {
             return;
         }
         ItemStack currentGunItem = bedrockGunModel.getCurrentGunItem();

@@ -13,7 +13,6 @@ import com.tacz.guns.resource.pojo.data.gun.ExtraDamage.DistanceDamagePair;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -108,9 +107,9 @@ public class EffectiveRangeModifier implements IAttachmentModifier<Modifier, Flo
             if (value != null) {
                 double eval = AttachmentPropertyManager.eval(value, 25);
                 if (eval > 25) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.effective_range.increase").withStyle(ChatFormatting.GREEN));
+                    components.add(Component.translatable("tooltip.tacz.attachment.effective_range.increase").withStyle(style -> style.withColor(0x55FF55)));
                 } else if (eval < 25) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.effective_range.decrease").withStyle(ChatFormatting.RED));
+                    components.add(Component.translatable("tooltip.tacz.attachment.effective_range.decrease").withStyle(style -> style.withColor(0xFF5555)));
                 }
             }
         }

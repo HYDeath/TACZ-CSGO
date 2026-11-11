@@ -1,30 +1,31 @@
 package com.tacz.guns.network.message.event;
 
-import cn.sh1rocu.tacz.util.BufUtil;
 import cn.sh1rocu.tacz.api.LogicalSide;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.event.common.GunFireSelectEvent;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
-public class ServerMessageGunFireSelect implements FabricPacket {
-    public static final PacketType<ServerMessageGunFireSelect> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_gunfire_select"), ServerMessageGunFireSelect::new);
+public class ServerMessageGunFireSelect implements CustomPacketPayload {
+    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_gunfire_select");
+    public static final CustomPacketPayload.Type<ServerMessageGunFireSelect> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ServerMessageGunFireSelect> CODEC = StreamCodec.ofMember(ServerMessageGunFireSelect::write, ServerMessageGunFireSelect::new);
 
     private final int shooterId;
     private final ItemStack gunItemStack;
 
-    public ServerMessageGunFireSelect(FriendlyByteBuf buf) {
-        this(buf.readVarInt(), BufUtil.readItem(buf));
+    public ServerMessageGunFireSelect(RegistryFriendlyByteBuf buf) {
+        this(buf.readVarInt(), ItemStack.STREAM_CODEC.decode(buf));
     }
 
     public ServerMessageGunFireSelect(int shooterId, ItemStack gunItemStack) {
@@ -32,14 +33,13 @@ public class ServerMessageGunFireSelect implements FabricPacket {
         this.gunItemStack = gunItemStack;
     }
 
-    @Override
-    public void write(FriendlyByteBuf buf) {
+        public void write(RegistryFriendlyByteBuf buf) {
         buf.writeVarInt(shooterId);
-        BufUtil.writeItem(buf, gunItemStack);
+        ItemStack.STREAM_CODEC.encode(buf, gunItemStack);
     }
 
     @Override
-    public PacketType<?> getType() {
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 

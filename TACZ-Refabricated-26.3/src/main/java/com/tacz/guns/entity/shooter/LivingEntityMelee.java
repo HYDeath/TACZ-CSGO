@@ -7,7 +7,6 @@ import com.tacz.guns.api.event.common.GunMeleeEvent;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
-import com.tacz.guns.api.item.builder.GunDurability;
 import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.event.ServerMessageGunMelee;
 import com.tacz.guns.resource.index.CommonGunIndex;
@@ -49,7 +48,6 @@ public class LivingEntityMelee {
             return;
         }
         ItemStack currentGunItem = data.currentGunItem.get();
-        GunDurability.ensureDurability(currentGunItem);
         // 触发近战事件
         GunMeleeEvent gunMeleeEvent = new GunMeleeEvent(shooter, currentGunItem, LogicalSide.SERVER);
         GunMeleeEvent.CALLBACK.invoker().post(gunMeleeEvent);
@@ -78,8 +76,7 @@ public class LivingEntityMelee {
 
             Identifier gunId = logicGun.getGunId(currentGunItem);
             TimelessAPI.getCommonGunIndex(gunId).ifPresent(index -> {
-                GunDefaultMeleeData defaultMeleeData = index.getGunData() == null || index.getGunData().getMeleeData() == null
-                        ? null : index.getGunData().getMeleeData().getDefaultMeleeData();
+                GunDefaultMeleeData defaultMeleeData = index.getGunData().getMeleeData().getDefaultMeleeData();
                 if (defaultMeleeData == null) {
                     return;
                 }
@@ -117,9 +114,6 @@ public class LivingEntityMelee {
         Identifier gunId = iGun.getGunId(currentGunItem);
         Optional<CommonGunIndex> gunIndex = TimelessAPI.getCommonGunIndex(gunId);
         return gunIndex.map(index -> {
-            if (index.getGunData() == null || index.getGunData().getMeleeData() == null) {
-                return 0L;
-            }
             GunMeleeData meleeData = index.getGunData().getMeleeData();
             // 获取枪口，看看有没有近战数据
             Identifier muzzleId = iGun.getAttachmentId(currentGunItem, AttachmentType.MUZZLE);
