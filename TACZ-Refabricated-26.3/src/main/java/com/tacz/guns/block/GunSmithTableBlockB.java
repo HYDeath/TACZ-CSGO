@@ -1,12 +1,9 @@
 package com.tacz.guns.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -19,23 +16,16 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * 双方块的枪械工作台，2x1x1
  */
 public class GunSmithTableBlockB extends AbstractGunSmithTableBlock {
-    public static final MapCodec<GunSmithTableBlockB> CODEC = simpleCodec(GunSmithTableBlockB::new);
     public static final EnumProperty<BedPart> PART = BlockStateProperties.BED_PART;
 
     public GunSmithTableBlockB(Properties props) {
         super(props);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, BedPart.FOOT));
-    }
-
-    @Override
-    protected MapCodec<? extends GunSmithTableBlockB> codec() {
-        return CODEC;
     }
 
     private static Direction getNeighbourDirection(BedPart bedPart, Direction direction) {
@@ -61,23 +51,25 @@ public class GunSmithTableBlockB extends AbstractGunSmithTableBlock {
     }
 
     @Override
-    public void setPlacedBy(Level worldIn, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
-        super.setPlacedBy(worldIn, pos, state, placer, stack);
-        if (!worldIn.isClientSide()) {
-            BlockPos relative = pos.relative(state.getValue(FACING));
-            worldIn.setBlock(relative, state.setValue(PART, BedPart.HEAD), Block.UPDATE_ALL);
-        }
+    public BlockPos getCompanionPos(BlockPos rootPos, BlockState rootState) {
+        return rootPos.relative(rootState.getValue(FACING));
+    }
+
+    @Override
+    public BlockState getCompanionState(BlockState rootState) {
+        return rootState.setValue(PART, BedPart.HEAD);
     }
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState blockState, Player player) {
-        // 用于抑制创造模式下摧毁head方块时foot的掉落
+        // 战利品表只让 FOOT 掉落。创造模式挖 HEAD 时，要先无掉落地移除 FOOT，
+        // 否则它会在邻居更新中走自己的战利品表。
         if (!level.isClientSide() && player.isCreative()) {
             BedPart bedPart = blockState.getValue(PART);
-            if (bedPart == BedPart.FOOT) {
+            if (bedPart == BedPart.HEAD) {
                 BlockPos blockpos = pos.relative(getNeighbourDirection(bedPart, blockState.getValue(FACING)));
                 BlockState blockstate = level.getBlockState(blockpos);
-                if (blockstate.is(this) && blockstate.getValue(PART) == BedPart.HEAD) {
+                if (blockstate.is(this) && blockstate.getValue(PART) == BedPart.FOOT) {
                     level.setBlock(blockpos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
                     level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, blockpos, Block.getId(blockstate));
                 }

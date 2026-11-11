@@ -1,6 +1,5 @@
 package com.tacz.guns.block;
 
-import com.mojang.serialization.MapCodec;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.block.entity.StatueBlockEntity;
 import com.tacz.guns.init.ModBlocks;
@@ -34,7 +33,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.BiConsumer;
 
 public class StatueBlock extends BaseEntityBlock {
-    public static final MapCodec<StatueBlock> CODEC = simpleCodec(StatueBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -44,11 +42,6 @@ public class StatueBlock extends BaseEntityBlock {
                 .setValue(HALF, DoubleBlockHalf.LOWER)
                 .setValue(FACING, Direction.NORTH)
         );
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Nullable
@@ -72,27 +65,52 @@ public class StatueBlock extends BaseEntityBlock {
     protected InteractionResult useItemOn(ItemStack stack, BlockState pState, Level level, BlockPos pos, Player player, InteractionHand pHand, BlockHitResult pHit) {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
-        } else {
-            if (pState.getValue(HALF) == DoubleBlockHalf.UPPER) {
-                pos = pos.below();
-            }
-
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (blockEntity instanceof StatueBlockEntity statueBlockEntity) {
-                ItemStack handStack = player.getItemInHand(pHand);
-                if (handStack.getItem() instanceof IGun) {
-                    statueBlockEntity.setGun(handStack);
-                    handStack.shrink(1);
-                    return InteractionResult.SUCCESS;
-                }
-
-                if (handStack.isEmpty()) {
-                    statueBlockEntity.dropItem();
-                    return InteractionResult.SUCCESS;
-                }
-            }
-            return InteractionResult.CONSUME;
         }
+        return useStatue(stack, pState, level, pos);
+    }
+
+    /**
+     * 空手交互（取回雕像上的枪）。
+     *
+     * <p>原 mod 的 {@code use} 在 1.20.1 同时处理「持物品」与「空手」，之后原版把
+     * 交互拆成了 {@code useItemOn} / {@code useWithoutItem} 两个回调。本移植原本只覆写了
+     * {@code useItemOn}，若所在版本对空手点击不再回退调用 {@code useItemOn}，
+     * 「空手取枪」分支就会变成死代码 —— 这里显式补上，确保与上游语义一致。</p>
+     *
+     * <p>注意守卫：手持任何物品时必须放行（返回 {@code PASS}），否则在
+     * 「先调 useWithoutItem」的调度顺序下会抢在 {@code useItemOn}（放枪）之前触发取枪。</p>
+     */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState pState, Level level, BlockPos pos, Player player, BlockHitResult pHit) {
+        if (!player.getMainHandItem().isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        return useStatue(ItemStack.EMPTY, pState, level, pos);
+    }
+
+    /** 上游 1.20.1 {@code use} 的完整逻辑：放枪 / 空手取枪 */
+    private static InteractionResult useStatue(ItemStack handStack, BlockState pState, Level level, BlockPos pos) {
+        if (pState.getValue(HALF) == DoubleBlockHalf.UPPER) {
+            pos = pos.below();
+        }
+
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (blockEntity instanceof StatueBlockEntity statueBlockEntity) {
+            if (handStack.getItem() instanceof IGun) {
+                statueBlockEntity.setGun(handStack);
+                handStack.shrink(1);
+                return InteractionResult.SUCCESS;
+            }
+
+            if (handStack.isEmpty()) {
+                statueBlockEntity.dropItem();
+                return InteractionResult.SUCCESS;
+            }
+        }
+        return InteractionResult.CONSUME;
     }
 
     @Override
@@ -132,8 +150,8 @@ public class StatueBlock extends BaseEntityBlock {
         return state;
     }
 
-    // 26.2: onRemove 已移除，方块实体移除时自动清理
-    // 如需掉落物品，在 StatueBlockEntity.setRemoved() 中处理
+    // 26.3 不会自动掉落方块实体的内容物；雕像上的枪由
+    // StatueBlockEntity#preRemoveSideEffects 在服务端移除方块时处理。
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
@@ -171,7 +189,8 @@ public class StatueBlock extends BaseEntityBlock {
      * {@code hasBlockEntity} 处理掉落后置空方块并回调 {@code wasExploded}）。
      * 因此这里直接调 {@code super} 即可，语义不变。</p>
      *
-     * <p>雕像的物品掉落仍由 {@code StatueBlockEntity#setRemoved()} 负责，与本方法无关。</p>
+     * <p>雕像上的枪由 {@code StatueBlockEntity#preRemoveSideEffects} 处理，
+     * 不由本爆炸回调或方块战利品表重复掉落。</p>
      */
     @Override
     protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos, Explosion explosion,

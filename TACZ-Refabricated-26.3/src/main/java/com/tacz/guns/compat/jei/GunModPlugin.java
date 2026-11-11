@@ -4,9 +4,11 @@ import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.builder.BlockItemBuilder;
 import com.tacz.guns.api.item.gun.GunItemManager;
+import com.tacz.guns.compat.jei.category.AmmoQueryCategory;
 import com.tacz.guns.compat.jei.category.AttachmentQueryCategory;
 import com.tacz.guns.compat.jei.category.GunSmithTableCategory;
 import com.tacz.guns.compat.jei.entry.AttachmentQueryEntry;
+import com.tacz.guns.compat.recipeviewer.AmmoQueryEntry;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
 import com.tacz.guns.init.ModItems;
 import com.tacz.guns.init.ModRecipe;
@@ -46,7 +48,9 @@ public class GunModPlugin implements IModPlugin {
             registration.addRecipeCategories(new GunSmithTableCategory(registration.getJeiHelpers().getGuiHelper(), icon, type, item.getName(icon)));
             recipeTypeMap.put(entry.getKey(), type);
         }
-        registration.addRecipeCategories(new AttachmentQueryCategory(registration.getJeiHelpers().getGuiHelper()));
+        registration.addRecipeCategories(
+                new AttachmentQueryCategory(registration.getJeiHelpers().getGuiHelper()),
+                new AmmoQueryCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
     @Override
@@ -59,7 +63,13 @@ public class GunModPlugin implements IModPlugin {
         for (var e : com.tacz.guns.resource.CommonAssetsManager.get().getAllTableRecipes()) {
             if (e.getValue() != null && e.getValue().getResult() != null) {
                 GunSmithTableRecipe r = new GunSmithTableRecipe(e.getKey(), e.getValue());
-                r.init();   // 解析 raw result，否则 getResult() 恒为 EMPTY
+                try {
+                    r.init();   // 解析 raw result，否则 getResult() 恒为 EMPTY
+                } catch (RuntimeException ex) {
+                    // 一条坏配方绝不能中断整个循环 —— 否则全部工作台配方都会从 JEI 消失。
+                    GunMod.LOGGER.error("Failed to init gun smith table recipe {} for JEI, skipping it", e.getKey(), ex);
+                    continue;
+                }
                 recipes.add(r);
             }
         }
@@ -74,7 +84,10 @@ public class GunModPlugin implements IModPlugin {
             });
         }
 
-        registration.addRecipes(AttachmentQueryCategory.ATTACHMENT_QUERY, AttachmentQueryEntry.getAllAttachmentQueryEntries());
+        registration.addRecipes(AttachmentQueryCategory.ATTACHMENT_QUERY,
+                AttachmentQueryEntry.getAllAttachmentQueryEntries());
+        registration.addRecipes(AmmoQueryCategory.AMMO_QUERY,
+                AmmoQueryEntry.getAllAmmoQueryEntries());
     }
 
     @Override

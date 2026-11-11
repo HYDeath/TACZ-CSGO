@@ -24,7 +24,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,7 +57,43 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState blockState) {
-        return new GunSmithTableBlockEntity(pos, blockState);
+        // Only the root owns the table identity and menu. Giving an invisible companion
+        // its own block entity also makes Carry On treat that half as an independent block.
+        return isRoot(blockState) ? new GunSmithTableBlockEntity(pos, blockState) : null;
+    }
+
+    /**
+     * Returns the second position of a multi-block table, or {@code null} for a single-block table.
+     * The supplied state is always the root state.
+     */
+    @Nullable
+    public BlockPos getCompanionPos(BlockPos rootPos, BlockState rootState) {
+        return null;
+    }
+
+    /** Returns the state that belongs at {@link #getCompanionPos(BlockPos, BlockState)}. */
+    @Nullable
+    public BlockState getCompanionState(BlockState rootState) {
+        return null;
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, pos, oldState, isMoving);
+        if (level.isClientSide() || state.is(oldState.getBlock()) || !isRoot(state)) {
+            return;
+        }
+
+        BlockPos companionPos = getCompanionPos(pos, state);
+        BlockState companionState = getCompanionState(state);
+        if (companionPos != null && companionState != null
+                && level.getWorldBorder().isWithinBounds(companionPos)
+                && !level.isOutsideBuildHeight(companionPos)
+                && level.getBlockState(companionPos).canBeReplaced()) {
+            // Carry On restores blocks through setBlockAndUpdate and never calls setPlacedBy.
+            // Rebuild the companion here so every block-state placement path remains complete.
+            level.setBlock(companionPos, companionState, Block.UPDATE_ALL);
+        }
     }
 
     @Override
@@ -78,6 +113,16 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
                 }
             }
         }
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // 多方块工作台不在这里手工掉落。挖掉任一半时，另一半经 updateShape 变 AIR →
+        // Block.updateOrDestroy → level.destroyBlock(pos, dropResources=true) 走自己的战利品表；
+        // 战利品表用 match_block 只让根方块（foot/lower）那一半掉落，并从根的方块实体拷 BlockId。
+        // 早前这里对「挖非根半边」额外 popResource 一个克隆物品，与根半边的战利品表掉落叠加 →
+        // 挖上半/头部时爆出两个工作台（2026-09-20 实测），已移除。
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
