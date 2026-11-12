@@ -2,7 +2,6 @@ package com.tacz.guns.item;
 
 import com.tacz.guns.entity.TargetMinecart;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
@@ -16,7 +15,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import org.jetbrains.annotations.NotNull;
 
 public class TargetMinecartItem extends Item {
-    public TargetMinecartItem(Properties properties) {
+    public TargetMinecartItem(Item.Properties properties) {
         super(properties.stacksTo(1));
     }
 
@@ -33,11 +32,11 @@ public class TargetMinecartItem extends Item {
             if (!level.isClientSide()) {
                 RailShape railshape = blockstate.getBlock() instanceof BaseRailBlock baseRailBlock ? blockstate.getValue(baseRailBlock.getShapeProperty()) /*baseRailBlock.getRailDirection(blockstate, level, blockpos, null)*/ : RailShape.NORTH_SOUTH;
                 double yOffset = 0;
-                if (railshape == RailShape.ASCENDING_EAST || railshape == RailShape.ASCENDING_WEST || railshape == RailShape.ASCENDING_NORTH || railshape == RailShape.ASCENDING_SOUTH) {
+                if (railshape.isSlope()) {
                     yOffset = 0.5;
                 }
                 TargetMinecart targetMinecart = new TargetMinecart(level, (double) blockpos.getX() + 0.5, (double) blockpos.getY() + 0.0625 + yOffset, (double) blockpos.getZ() + 0.5);
-                if (itemstack.has(DataComponents.CUSTOM_NAME)) {
+                if (itemstack.getCustomName() != null) {
                     targetMinecart.setCustomName(itemstack.getHoverName());
                 }
                 level.addFreshEntity(targetMinecart);

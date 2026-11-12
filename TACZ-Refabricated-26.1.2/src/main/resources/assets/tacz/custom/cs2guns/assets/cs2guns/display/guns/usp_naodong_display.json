@@ -1,0 +1,55 @@
+{
+  "model": "cs2guns:gun/usp_naodong_geo",
+  "texture": "cs2guns:gun/uv/usp_naodong",
+  
+  "hud": "cs2guns:gun/hud/cs_glock",
+  "slot": "cs2guns:gun/slot/usp_naodong",
+
+  "animation": "cs2guns:cs_usp",
+  "use_default_animation": "pistol",
+  "player_animator_3rd": "tacz:pistol_default.player_animation",
+  "transform": {
+    "scale": {
+      "thirdperson": [0.6, 0.6, 0.6],
+      "ground": [0.6, 0.6, 0.6],
+      "fixed": [1.2, 1.2, 1.2]
+    }
+  },
+  "shell": {
+    "initial_velocity": [8.0, 5.0, -0.5],
+    "random_velocity": [2.5, 1.5, 0.25],
+    "acceleration": [0.0, -20, 0.0],
+    "angular_velocity": [360, -720, 90],
+    "living_time": 1.0
+  },
+  "muzzle_flash": {
+    "texture": "tacz:flash/common_muzzle_flash",
+    "scale": 0.4
+  },
+  "sounds": {
+      "shoot": "mcs2:cs_usp/usp_unsilenced_01",
+      "shoot_3p": "mcs2:cs_usp/usp_unsilenced_3p",
+      "dry_fire": "mcs2:clipempty_pistol",
+      "reload_tactical": "mcs2:cs_usp/cs_usp_reload",
+      "reload_empty": "mcs2:cs_usp/cs_usp_reload",
+      "silence": "mcs2:cs_usp/usp_01",
+      "silence_3p": "mcs2:cs_usp/usp_3p",
+      "draw": "mcs2:cs_usp/cs_usp_draw",
+      "inspect": "mcs2:cs_usp/cs_usp_inspect",
+      "head_hit":"mcs2:headshot_armor_e1",
+      "flesh_hit":"mcs2:kevlar3",
+      "kill":"mcs2:headshot_noarmor_02"
+  },
+  "offhand_show": {
+    "pos": [0, 14, 3],
+    "rotate": [0, 148, 35],
+    "scale": [0.5, 0.5, 0.5]
+  },
+  "hotbar_show": {
+    "0": {
+      "pos": [0, 14, 3],
+      "rotate": [0, 148, 35],
+      "scale": [0.5, 0.5, 0.5]
+    }
+  }
+}

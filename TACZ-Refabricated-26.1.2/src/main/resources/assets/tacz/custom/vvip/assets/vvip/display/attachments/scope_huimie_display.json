@@ -1,0 +1,11 @@
+{
+  "slot": "vvip:attachment/slot/scope_huimie",
+  "model": "vvip:attachment/scope_huimie_geo",
+  "texture": "vvip:attachment/uv/scope_huimie",
+  "zoom": [
+    3.5,
+    17.0
+  ],
+  "scope": true,
+  "fov": 20.0
+}

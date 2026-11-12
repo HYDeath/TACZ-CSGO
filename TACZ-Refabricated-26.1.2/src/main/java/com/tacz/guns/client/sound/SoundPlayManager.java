@@ -54,6 +54,9 @@ public class SoundPlayManager {
     private static GunSoundInstance playClientSound(Entity entity, @Nullable Identifier name, float volume, float pitch, int distance, boolean mono, int concurrencyLimit, boolean trackEntity, boolean relative) {
         Minecraft minecraft = Minecraft.getInstance();
         if (name == null || !hasSoundResource(minecraft, name)) {
+            if (com.tacz.guns.client.util.TaczClientDiagnostics.isEnabled()) {
+                GunMod.LOGGER.warn("[TACZ-DIAG][sound] skipped missing resource entityId={} sound={}", entity.getId(), name);
+            }
             return null;
         }
         if (concurrencyLimit > 0) {
@@ -114,11 +117,11 @@ public class SoundPlayManager {
     }
 
     public static void playShootSound(LivingEntity entity, GunDisplayInstance gunIndex, GunData gunData) {
-        playClientSound(entity, gunIndex.getSounds(SoundManager.SHOOT_SOUND), 0.8f, 0.9f + entity.getRandom().nextFloat() * 0.125f, (int) (GunConfig.DEFAULT_GUN_FIRE_SOUND_DISTANCE.get() * gunData.getFireSound().getFireMultiplier()), false, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), false, false);
+        playClientSound(entity, gunIndex.getSounds(SoundManager.SHOOT_SOUND), 0.8f, 0.9f + entity.getRandom().nextFloat() * 0.125f, csgoCappedFireDistance((int) (GunConfig.DEFAULT_GUN_FIRE_SOUND_DISTANCE.get() * gunData.getFireSound().getFireMultiplier())), false, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), false, false);
     }
 
     public static void playSilenceSound(LivingEntity entity, GunDisplayInstance gunIndex, GunData gunData) {
-        playClientSound(entity, gunIndex.getSounds(SoundManager.SILENCE_SOUND), 0.6f, 0.9f + entity.getRandom().nextFloat() * 0.125f, (int) (GunConfig.DEFAULT_GUN_SILENCE_SOUND_DISTANCE.get() * gunData.getFireSound().getSilenceMultiplier()), false, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), false, false);
+        playClientSound(entity, gunIndex.getSounds(SoundManager.SILENCE_SOUND), 0.6f, 0.9f + entity.getRandom().nextFloat() * 0.125f, csgoCappedFireDistance((int) (GunConfig.DEFAULT_GUN_SILENCE_SOUND_DISTANCE.get() * gunData.getFireSound().getSilenceMultiplier())), false, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), false, false);
     }
 
     public static void playDryFireSound(LivingEntity entity, GunDisplayInstance gunIndex) {
@@ -196,20 +199,29 @@ public class SoundPlayManager {
     public static void playMessageSound(ServerMessageSound message) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !(level.getEntity(message.getEntityId()) instanceof LivingEntity livingEntity)) {
+            if (com.tacz.guns.client.util.TaczClientDiagnostics.isEnabled()) {
+                GunMod.LOGGER.warn("[TACZ-DIAG][sound] entity lookup failed entityId={} gunId={} displayId={} sound={}",
+                        message.getEntityId(), message.getGunId(), message.getGunDisplayId(), message.getSoundName());
+            }
             return;
         }
         Identifier gunId = message.getGunId();
         Identifier gunDisplayId = message.getGunDisplayId();
-        TimelessAPI.getGunDisplay(gunDisplayId, gunId).ifPresent(index -> {
+        TimelessAPI.getGunDisplay(gunDisplayId, gunId).ifPresentOrElse(index -> {
             String soundName = message.getSoundName();
             Identifier soundId = index.getSounds(soundName);
             if (soundId == null) {
                 return;
             }
             if (SoundManager.SHOOT_3P_SOUND.equals(soundName) || SoundManager.SILENCE_3P_SOUND.equals(soundName)) {
-                playClientSound(livingEntity, soundId, message.getVolume(), message.getPitch(), message.getDistance(), true, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), true, false);
+                playClientSound(livingEntity, soundId, message.getVolume(), message.getPitch(), csgoCappedFireDistance(message.getDistance()), true, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), true, false);
             } else {
-                playClientSound(livingEntity, soundId, message.getVolume(), message.getPitch(), message.getDistance());
+                playClientSound(livingEntity, soundId, message.getVolume(), message.getPitch(), csgoCappedFireDistance(message.getDistance()));
+            }
+        }, () -> {
+            if (com.tacz.guns.client.util.TaczClientDiagnostics.isEnabled()) {
+                GunMod.LOGGER.warn("[TACZ-DIAG][sound] display lookup failed gunId={} displayId={} sound={}",
+                        gunId, gunDisplayId, message.getSoundName());
             }
         });
     }
@@ -335,6 +347,18 @@ public class SoundPlayManager {
             GunMod.LOGGER.warn("[TACZ Sound] Missing gun sound resource, skipped. sound={}, path={}", soundId, soundPath);
         }
         return exists;
+    }
+
+    /** CS maps are small; 128-block 3P falloff made house shots sound close at A. */
+    private static final int CSGO_GUN_FIRE_SOUND_DISTANCE = 48;
+
+    private static int csgoCappedFireDistance(int requested) {
+        if (requested <= 0) return requested;
+        if (!com.tacz.guns.csgo.client.CsgoBuyClientState.inMatch()
+                && !com.tacz.guns.csgo.client.CsgoMatchHudState.matchActive()) {
+            return requested;
+        }
+        return Math.min(requested, CSGO_GUN_FIRE_SOUND_DISTANCE);
     }
 
     private record SoundKey(int entityId, Identifier soundId) {

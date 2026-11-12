@@ -107,6 +107,12 @@ public final class RenderHelper {
         // 执行期）而不是 extract 期：掩码清单登记发生在瞄具提交内部，
         // 只有此刻的 maskReadyForViewmodel 才反映本帧真实状态。
         collector = wrapForScopeClip(collector, skinTexture);
+        // 瑶光：OpenYSM 角色手臂优先；配置强制原版手臂或 YSM 不可用时回落到原版皮肤手臂。
+        boolean forceVanillaArms = com.tacz.guns.config.client.RenderConfig.FORCE_VANILLA_FIRST_PERSON_ARMS != null
+                && com.tacz.guns.config.client.RenderConfig.FORCE_VANILLA_FIRST_PERSON_ARMS.get();
+        if (!forceVanillaArms && com.tacz.guns.compat.ysm.YsmHandCompat.tryRenderArm(player, hand, matrixStack, collector, combinedLight)) {
+            return;
+        }
         // NEA normally raises this guard from ItemInHandRenderer#renderPlayerArm. TACZ calls
         // AvatarRenderer directly, so bridge the same guard to keep third-person smoothing and
         // action poses from being layered over the authored gun-hand bones.

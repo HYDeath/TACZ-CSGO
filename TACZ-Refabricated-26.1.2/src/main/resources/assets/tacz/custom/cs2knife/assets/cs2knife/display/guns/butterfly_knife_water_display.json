@@ -1,0 +1,52 @@
+{
+  "model": "cs2knife:gun/butterfly_knife_water_geo",
+  "texture": "cs2knife:gun/uv/butterfly_knife_water",
+  
+  "hud": "cs2knife:gun/hud/butterfly_knife",
+  "slot": "cs2knife:gun/slot/butterfly_knife_water",
+
+  "animation": "cs2knife:butterfly_knife",
+  "player_animator_3rd": "tacz:pistol_default.player_animation",
+  "transform": {
+    "scale": {
+      "thirdperson": [0.6, 0.6, 0.6],
+      "ground": [0.6, 0.6, 0.6],
+      "fixed": [1.2, 1.2, 1.2]
+    }
+  },
+  "shell": {
+    "initial_velocity": [8.0, 5.0, -0.5],
+    "random_velocity": [2.5, 1.5, 0.25],
+    "acceleration": [0.0, -20, 0.0],
+    "angular_velocity": [360, -720, 90],
+    "living_time": 1.0
+  },
+  "muzzle_flash": {
+    "texture": "tacz:flash/common_muzzle_flash",
+    "scale": 0.4
+  },
+  "sounds": {
+    "inspect": "cs2knife:butterfly_knife/butterfly_knife_inspect",
+    "inspect_empty": "cs2knife:butterfly_knife/butterfly_knife_inspect",
+    "draw": "cs2knife:butterfly_knife/butterfly_knife_draw_1",
+    "dry_fire":"",
+    "head_hit":"cs2knife:knife_hit",
+    "flesh_hit":"cs2knife:knife_hit",
+    "kill":"cs2knife:knife_stab",
+ 
+
+    "melee_push": "cs2knife:knife_slash"
+  },
+  "offhand_show": {
+    "pos": [0, 14, 3],
+    "rotate": [0, 148, 35],
+    "scale": [0.5, 0.5, 0.5]
+  },
+  "hotbar_show": {
+    "0": {
+      "pos": [0, 14, 3],
+      "rotate": [0, 148, 35],
+      "scale": [0.5, 0.5, 0.5]
+    }
+  }
+}

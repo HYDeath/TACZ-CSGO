@@ -1,25 +1,22 @@
 package com.tacz.guns.client.input;
 
 import cn.sh1rocu.tacz.api.event.InputEvent;
-import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
 @Environment(EnvType.CLIENT)
 public class InspectKey {
-    public static final KeyMapping INSPECT_KEY = new KeyMapping("key.tacz.inspect.desc",
-            InputConstants.Type.KEYBOARD,
-            InputConstants.KEY_H,
-            TaCZKeyCategory.TACZ);
+    public static final KeyMapping INSPECT_KEY = TaczKeys.create("key.tacz.inspect.desc", "key.keyboard.h");
 
     public static void onInspectPress(InputEvent.Key event) {
-        if (isInGame() && event.getAction() == InputConstants.PRESS && INSPECT_KEY.matches(InputConstants.Type.KEYBOARD.getOrCreate(event.getKey()))) {
+        if (isInGame() && event.isPress() && INSPECT_KEY.matches(new KeyEvent(event.getKey(), event.getScanCode(), event.getModifiers()))) {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player == null || player.isSpectator()) {
                 return;

@@ -1,11 +1,15 @@
 {
   "materials": [
     {
-      "item": "minecraft:crying_obsidian",
+      "item": {
+        "item": "minecraft:crying_obsidian"
+      },
       "count": 2
     },
     {
-      "item": "#c:gems/diamond",
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
       "count": 5
     }
   ],

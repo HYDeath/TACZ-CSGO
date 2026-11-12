@@ -5,7 +5,9 @@
       "count": 8
     },
     {
-      "item": "#minecraft:wool",
+      "item": {
+        "tag": "minecraft:wool"
+      },
       "count": 1
     }
   ],

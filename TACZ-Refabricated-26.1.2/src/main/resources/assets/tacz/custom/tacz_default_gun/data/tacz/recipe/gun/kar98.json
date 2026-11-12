@@ -1,20 +1,34 @@
 {
   "materials": [
     {
-      "item": "#minecraft:logs",
-      "count": 40
+      "item": {
+        "tag": "minecraft:logs"
+      },
+      "count": 120
     },
     {
-      "item": "#c:ingots/iron",
-      "count": 28
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 84
     },
     {
-      "item": "#c:ingots/gold",
-      "count": 4
-    },
-    {
-      "item": "#c:gems/lapis",
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
       "count": 12
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/lapis"
+      },
+      "count": 36
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
     }
   ],
   "result": {

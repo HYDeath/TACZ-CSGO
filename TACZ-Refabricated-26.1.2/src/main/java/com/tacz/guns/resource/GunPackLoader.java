@@ -20,15 +20,17 @@ import net.minecraft.server.packs.FilePackResources;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
-import net.minecraft.util.InclusiveRange;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackSource;
-import net.minecraft.server.packs.PackSelectionConfig;
+import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.server.packs.repository.RepositorySource;
 import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.util.InclusiveRange;
+import net.minecraft.server.packs.metadata.pack.PackFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Marker;
@@ -47,6 +49,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
@@ -64,18 +67,52 @@ public enum GunPackLoader implements RepositorySource {
             Component.empty(), PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of());
     public PackType packType;
     private boolean firstLoad = true;
+    private Path loadedGameDir;
+    private long cachedSignature = Long.MIN_VALUE;
+    private List<GunPack> cachedPacks;
+
+    private static final RepositorySource CLIENT_SOURCE = typedSource(PackType.CLIENT_RESOURCES);
+    private static final RepositorySource SERVER_SOURCE = typedSource(PackType.SERVER_DATA);
+
+    private static RepositorySource typedSource(PackType type) {
+        return consumer -> {
+            Pack pack = INSTANCE.discoverExtensions(type);
+            if (pack != null) {
+                consumer.accept(pack);
+            }
+        };
+    }
+
+    /** 每种类型只有一个实例，同一个 PackRepository 重复触发事件时按 Set 去重。 */
+    public static RepositorySource sourceFor(PackType type) {
+        return type == PackType.CLIENT_RESOURCES ? CLIENT_SOURCE : SERVER_SOURCE;
+    }
 
 
     @Override
     public void loadPacks(Consumer<Pack> pOnLoad) {
-        Pack extensionsPack = discoverExtensions();
+        Pack extensionsPack = discoverExtensions(packType == null ? PackType.SERVER_DATA : packType);
         if (extensionsPack != null) {
             pOnLoad.accept(extensionsPack);
         }
     }
 
-    public Pack discoverExtensions() {
+    public synchronized Pack discoverExtensions(PackType type) {
+        this.packType = type;
+        long started = com.tacz.guns.util.TaczPerf.start();
+        try {
+            return discoverExtensionsLocked();
+        } finally {
+            com.tacz.guns.util.TaczPerf.end("discover-extensions", started);
+        }
+    }
+
+    private Pack discoverExtensionsLocked() {
         Path resourcePacksPath = FabricLoader.getInstance().getGameDir().resolve("tacz");
+        if (!resourcePacksPath.equals(loadedGameDir)) {
+            loadedGameDir = resourcePacksPath;
+            firstLoad = true;
+        }
         File folder = resourcePacksPath.toFile();
         if (!folder.isDirectory()) {
             try {
@@ -99,9 +136,17 @@ public enum GunPackLoader implements RepositorySource {
             firstLoad = false;
         }
 
-        GunMod.LOGGER.info(MARKER, "Start scanning for gun packs in {}", resourcePacksPath);
-        List<GunPack> gunPacks = scanExtensions(resourcePacksPath);
-        GunMod.LOGGER.info(MARKER, "Found {} possible gunpack(s) and added them to resource set.", gunPacks.size());
+        long signature = directorySignature(resourcePacksPath);
+        List<GunPack> gunPacks;
+        if (signature == cachedSignature && cachedPacks != null) {
+            gunPacks = cachedPacks;
+        } else {
+            GunMod.LOGGER.info(MARKER, "Start scanning for gun packs in {}", resourcePacksPath);
+            gunPacks = scanExtensions(resourcePacksPath);
+            cachedPacks = List.copyOf(gunPacks);
+            cachedSignature = signature;
+            GunMod.LOGGER.info(MARKER, "Found {} possible gunpack(s) and added them to resource set.", gunPacks.size());
+        }
         List<PackResources> extensionPacks = new ArrayList<>();
 
         for (GunPack gunPack : gunPacks) {
@@ -171,7 +216,8 @@ public enum GunPackLoader implements RepositorySource {
                 return Stream.of(open(locationInfo));
             }
         };
-        return Pack.readMetaAndCreate(location, resourcesSupplier, packType, new PackSelectionConfig(true, Pack.Position.BOTTOM, false));
+        return Pack.readMetaAndCreate(location, resourcesSupplier, packType,
+                new PackSelectionConfig(true, Pack.Position.BOTTOM, false));
     }
 
     public static @Nullable Path getModIcon(String modId) {
@@ -265,6 +311,20 @@ public enum GunPackLoader implements RepositorySource {
         }
     }
 
+    private static long directorySignature(Path root) {
+        long signature = 17L;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
+            for (Path entry : stream) {
+                signature = 31L * signature + entry.getFileName().toString().hashCode();
+                signature = 31L * signature + Files.size(entry);
+                signature = 31L * signature + Files.getLastModifiedTime(entry).toMillis();
+            }
+        } catch (IOException ignored) {
+            return System.nanoTime();
+        }
+        return signature;
+    }
+
     private static List<GunPack> scanExtensions(Path extensionsPath) {
         List<GunPack> gunPacks = new ArrayList<>();
 
@@ -278,7 +338,7 @@ public enum GunPackLoader implements RepositorySource {
                 }
                 if (gunPack != null) {
                     GunMod.LOGGER.info(MARKER, "- {}, Main namespace: {}", gunPack.path.getFileName(), gunPack.name);
-                    gunPacks.add(gunPack);
+                                        gunPacks.add(gunPack);
                 }
             }
         } catch (IOException e) {

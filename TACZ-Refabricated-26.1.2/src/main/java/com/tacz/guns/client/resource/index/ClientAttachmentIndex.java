@@ -4,6 +4,7 @@ import com.google.common.base.Preconditions;
 import com.google.common.collect.Maps;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.client.model.BedrockAttachmentModel;
+import com.tacz.guns.client.render.scope.ScopeRenderProfile;
 import com.tacz.guns.client.resource.ClientAssetLoadDispatcher;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.display.LaserConfig;
@@ -40,7 +41,7 @@ public class ClientAttachmentIndex {
     private Identifier slotTexture;
     private AttachmentData data;
     private float[] viewsFov;
-    private float @Nullable [] zoom;
+    @Nullable private float[] zoom;
     private int[] views;
     private boolean isScope;
     private boolean isSight;
@@ -191,11 +192,18 @@ public class ClientAttachmentIndex {
         }
         CompletableFuture<Void> task = warmUpTask;
         if (task == null) {
+            if (ResourceConfig.ENABLE_LAZY_CLIENT_ASSET_LOAD.get()) {
+                warmUp();
+                return;
+            }
             try {
                 loadModelsIfNecessary();
             } catch (Throwable throwable) {
                 handleModelsLoadFailure(throwable);
             }
+            return;
+        }
+        if (!task.isDone()) {
             return;
         }
         try {
@@ -332,7 +340,7 @@ public class ClientAttachmentIndex {
         return viewsFov;
     }
 
-    public float @Nullable [] getZoom() {
+    @Nullable public float[] getZoom() {
         return zoom;
     }
 
@@ -348,6 +356,28 @@ public class ClientAttachmentIndex {
     @Nullable
     public ClientAttachmentSkinIndex getSkinIndex(@Nullable Identifier skinName) {
         return null;
+    }
+
+    public boolean isFullscreenOverlayScope() {
+        ScopeRenderProfile parsed = display == null
+                ? null
+                : ScopeRenderProfile.parse(display.getScopeRenderProfile());
+        if (parsed != null) {
+            return parsed == ScopeRenderProfile.FULLSCREEN_OVERLAY;
+        }
+        return isScope && !isSight && ScopeRenderProfile.maxZoom(zoom) >= ScopeRenderProfile.HIGH_ZOOM_OVERLAY;
+    }
+
+    public boolean isMagnifiedScope() {
+        if (!isScope || isSight || zoom == null || zoom.length == 0) {
+            return false;
+        }
+        for (float value : zoom) {
+            if (value > 2.0f) {
+                return true;
+            }
+        }
+        return zoom.length > 1;
     }
 
     public boolean isScope() {

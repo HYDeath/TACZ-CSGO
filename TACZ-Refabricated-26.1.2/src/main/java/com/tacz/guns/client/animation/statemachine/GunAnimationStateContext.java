@@ -1,6 +1,6 @@
 package com.tacz.guns.client.animation.statemachine;
 
-import cn.sh1rocu.tacz.api.extension.IMoveDistTracker;
+import cn.sh1rocu.tacz.util.ItemNbt;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -19,7 +19,6 @@ import com.tacz.guns.resource.pojo.data.gun.Bolt;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.AttachmentDataUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -32,6 +31,8 @@ import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
+import cn.sh1rocu.tacz.api.extension.IMoveDistTracker;
+import net.minecraft.client.player.AbstractClientPlayer;
 @SuppressWarnings("unused")
 public class GunAnimationStateContext extends ItemAnimationStateContext {
     private ItemStack currentGunItem;
@@ -40,6 +41,23 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
     private GunData gunData;
     private float walkDistAnchor = 0f;
     private LuaNbtAccessor nbtUtil;
+
+    // 在 Folia/Arbor 服务端，本地玩家的 onGround() 在平地行走时会每 tick 抖动 true<->false（客户端-服务端不同步），
+    // 而 Lua 动画状态机以 isOnGround() 作为 walk<->idle / run<->run_hold 的切换条件，逐 tick 抖动 = 第一人称枪抖。
+    // 该不同步只会产生"实际在地面却误报 false"，绝不会"实际在空中却误报 true"，因此用郊狼时间(coyote time)过滤：
+    // 只要近 GROUND_COYOTE_TICKS 个 tick 内出现过一次 true，就持续视为在地面；真正起跳/坠落时 onGround 会稳定为 false，
+    // 郊狼计数耗尽后正常上报离地，不影响跳跃动画。
+    private static final int GROUND_COYOTE_TICKS = 5;
+    private static int groundCoyote = GROUND_COYOTE_TICKS;
+    private static long groundLastTick = Long.MIN_VALUE;
+
+    // 第一人称 walk-bob 平滑累加器（问题2）。原版 walkAnimation.position 在 Folia/Arbor 上逐帧抖动，
+    // 直接驱动 bob playhead 会导致枪抖。改用真实时间×固定节奏累加，只在移动时推进，停下即冻结，
+    // 使走/跑的 bob 与飞行一样平滑。节奏单位：walkDist/秒；一个完整 bob 周期 = 2.0 walkDist 单位。
+    private static final double SMOOTH_WALK_WALK_CADENCE = 3.6;
+    private static final double SMOOTH_WALK_RUN_CADENCE = 4.8;
+    private static double smoothWalkDist = 0.0;
+    private static long smoothWalkLastNanos = 0L;
 
     private <T> Optional<T> processGunData(BiFunction<IGun, GunDisplayInstance, T> processor) {
         if (iGun != null && display != null) {
@@ -319,7 +337,23 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      * @return 玩家是否接触地面
      */
     public boolean isOnGround() {
-        return processCameraEntity(Entity::onGround).orElse(false);
+        return processCameraEntity(entity -> {
+            boolean raw = entity.onGround();
+            // 每个游戏 tick 只推进一次郊狼计数，避免同一 tick 内多次渲染调用重复消耗
+            long tick = entity.tickCount;
+            if (tick != groundLastTick) {
+                groundLastTick = tick;
+                if (raw) {
+                    groundCoyote = GROUND_COYOTE_TICKS;
+                } else if (groundCoyote > 0) {
+                    groundCoyote--;
+                }
+            } else if (raw) {
+                // 同一 tick 内若任一相机实体读到 true，直接充满，避免抖动窗口内漏判
+                groundCoyote = GROUND_COYOTE_TICKS;
+            }
+            return raw || groundCoyote > 0;
+        }).orElse(false);
     }
 
     /**
@@ -444,7 +478,6 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
      *
      * @return 与锚点相对的行走距离。如果没有打锚点，则直接返回行走距离。
      */
-
     public float getWalkDist() {
         return processCameraEntity(entity -> {
             if (entity instanceof LivingEntity livingEntity) {
@@ -452,8 +485,38 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
                 float currentWalkDist = getInterpolatedWalkDistance(livingEntity);
                 return currentWalkDist - walkDistAnchor;
             }
-            return 0f;
+            float currentWalkDist = entity instanceof net.minecraft.world.entity.LivingEntity living ? living.walkAnimation.position(partialTicks) : 0f;
+            return currentWalkDist - walkDistAnchor;
         }).orElse(0f);
+    }
+
+    /**
+     * 平滑推进本地玩家的 walk 累加器。用真实经过时间 × 固定节奏驱动，只在水平方向确有位移时推进，
+     * 停下即冻结。免疫 Folia 上 walkAnimation.position 的逐帧抖动，使第一人称枪械 bob 平滑如飞行。
+     */
+    private void advanceSmoothWalkDist(LocalPlayer player) {
+        long now = System.nanoTime();
+        if (smoothWalkLastNanos == 0L) {
+            smoothWalkLastNanos = now;
+            return;
+        }
+        // 每渲染帧只推进一次（getWalkDist 与 anchorWalkDist 可能在同帧多次调用）
+        double dtSeconds = (now - smoothWalkLastNanos) / 1_000_000_000.0;
+        if (dtSeconds <= 0.0) return;
+        smoothWalkLastNanos = now;
+        // 时间跳变（切世界/卡顿）时钳制，避免 playhead 猛跳
+        if (dtSeconds > 0.25) dtSeconds = 0.0;
+
+        double dx = player.getX() - player.xo;
+        double dz = player.getZ() - player.zo;
+        double horizontalSpeed = Math.sqrt(dx * dx + dz * dz);
+        boolean moving = horizontalSpeed > 0.0025
+                || (player.input != null && player.input.getMoveVector().length() > 0.01);
+        if (!moving) return;
+
+        // 固定节奏（步/秒）：奔跑略快。一个 walk 周期 = 2.0 个 walkDist 单位（Lua 用 %2.0 归一）。
+        double cadence = player.isSprinting() ? SMOOTH_WALK_RUN_CADENCE : SMOOTH_WALK_WALK_CADENCE;
+        smoothWalkDist += dtSeconds * cadence;
     }
 
     /**
@@ -566,7 +629,7 @@ public class GunAnimationStateContext extends ItemAnimationStateContext {
             gunData = TimelessAPI.getClientGunIndex(iGun.getGunId(currentGunItem))
                     .map(ClientGunIndex::getGunData).orElse(null);
         }
-        if (currentGunItem.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA) != null) {
+        if (ItemNbt.hasTag(currentGunItem)) {
             nbtUtil = LuaNbtAccessor.from(currentGunItem);
         }
     }

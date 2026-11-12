@@ -3,26 +3,25 @@ package com.tacz.guns.network.message;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.client.compat.RecipeViewerReloadBridge;
 import com.tacz.guns.client.resource.ClientIndexManager;
+import com.tacz.guns.client.resource.LrTacticalCreativeRefresh;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.network.CommonNetworkCache;
 import com.tacz.guns.resource.network.DataType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class ServerMessageSyncGunPack implements CustomPacketPayload {
-    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_sync_gunpack");
-    public static final CustomPacketPayload.Type<ServerMessageSyncGunPack> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
-    public static final StreamCodec<FriendlyByteBuf, ServerMessageSyncGunPack> CODEC = StreamCodec.ofMember(ServerMessageSyncGunPack::write, ServerMessageSyncGunPack::new);
+public class ServerMessageSyncGunPack implements FabricPacket {
+    public static final PacketType<ServerMessageSyncGunPack> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "s2c_sync_gunpack"), ServerMessageSyncGunPack::new);
 
     private final Map<DataType, Map<Identifier, String>> cache;
 
@@ -70,7 +69,7 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
     }
 
     @Override
-    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+    public PacketType<?> getType() {
         return TYPE;
     }
 
@@ -100,6 +99,7 @@ public class ServerMessageSyncGunPack implements CustomPacketPayload {
         CommonNetworkCache.INSTANCE.fromNetwork(message.cache);
         // 通知客户端重新构建ClientIndex
         ClientIndexManager.reload();
+        LrTacticalCreativeRefresh.request();
         RecipeViewerReloadBridge.requestReload();
     }
 }

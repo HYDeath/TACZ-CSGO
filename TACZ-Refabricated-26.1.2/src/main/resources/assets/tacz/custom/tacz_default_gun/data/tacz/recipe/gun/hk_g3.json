@@ -1,16 +1,28 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/gold",
-      "count": 9
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 27
     },
     {
-      "item": "#c:ingots/iron",
-      "count": 72
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 216
     },
     {
-      "item": "#c:gems/quartz",
-      "count": 5
+      "item": {
+        "tag": "tacz:gems/quartz"
+      },
+      "count": 15
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
     }
   ],
   "result": {

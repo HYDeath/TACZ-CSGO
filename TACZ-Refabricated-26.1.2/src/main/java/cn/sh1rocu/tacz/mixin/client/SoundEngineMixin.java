@@ -15,48 +15,58 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.Consumer;
 
-/**
- * 【第 42 轮：已查明可修，但确认无收益，保持不注册】
- *
- * <p>本 mixin 与 {@code ChannelAccessHandleMixin} 是一对，
- * 从 Kilt 移植而来，用于在声音真正绑定到 OpenAL 声道时发出
- * {@code PlaySoundSourceEvent}（可用于对特定音效做声道级处理，如自定义混响）。</p>
- *
- * <h2>26.2 的注入点已定位（若将来要修，直接用）</h2>
- * 源码里用的是 Yarn 中间名，在官方映射下不存在。已核对出真名：
- * <table border="1">
- *   <tr><th>源码写的</th><th>26.2 真名</th></tr>
- *   <tr><td>{@code method_19757}</td>
- *       <td>{@code lambda$play$1(ChannelHandle,SoundBuffer)V}<br>
- *           与 {@code lambda$play$3(ChannelHandle,AudioStream)V}</td></tr>
- *   <tr><td>{@code ChannelAccessHandleMixin} 的 {@code method_19737}</td>
- *       <td>{@code lambda$execute$0(Consumer)V}</td></tr>
- * </table>
- * 目标类 {@code SoundEngine}、方法 {@code play}、
- * {@code ChannelAccess$ChannelHandle#execute(Consumer)} 与其 {@code channel} 字段
- * 均确认存在。也就是说<b>技术上可以修好</b>。
- *
- * <h2>为什么仍然不修</h2>
- * {@code PlaySoundSourceEvent} 在<b>全仓零消费者</b> ——
- * 只有 {@code ChannelAccessHandleMixin} 自己 {@code invoker().post(...)} 发事件，
- * 没有任何代码 {@code register(...)} 监听。核对上游 1.21.1 同样如此，
- * 说明这是移植 Kilt 时一并带过来的基础设施，从未被真正使用。
- *
- * <p>修好它 = 引入两个注入 vanilla 音频热路径的 mixin（还依赖 lambda 名，
- * 每次小版本都可能变），换来一个没人监听的事件。<b>纯负收益</b>。</p>
- *
- * <p>保留源码与上述真名记录，等哪天真有功能需要声道级音效控制时再启用。</p>
- */
 @Environment(EnvType.CLIENT)
-@Mixin(SoundEngine.class)
+@Mixin(value = SoundEngine.class, priority = 2000)
 public abstract class SoundEngineMixin {
+    @Inject(method = "play", at = @At("HEAD"), cancellable = true)
+    private void tacz$muteForeignMatchAudio(SoundInstance soundInstance,
+                                            CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
+        if (soundInstance == null || soundInstance.getIdentifier() == null) return;
+        if (!com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) return;
+        net.minecraft.resources.Identifier id = soundInstance.getIdentifier();
+        if (com.tacz.guns.csgo.client.CsgoMatchSoundPolicy.shouldMute(id.getNamespace(), id.getPath())) {
+            cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
+        }
+    }
+
+    @Inject(method = "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F",
+            at = @At("RETURN"), cancellable = true)
+    private void tacz$amplifyFootsteps(net.minecraft.client.resources.sounds.SoundInstance sound,
+                                       CallbackInfoReturnable<Float> cir) {
+        if (com.tacz.guns.config.client.SoundConfig.ENHANCED_FOOTSTEPS == null
+                || !com.tacz.guns.config.client.SoundConfig.ENHANCED_FOOTSTEPS.get()) return;
+        if (sound == null || sound.getIdentifier() == null) return;
+        if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()
+                && !com.tacz.guns.csgo.client.CsgoMatchSoundPolicy.isOwned(
+                sound.getIdentifier().getNamespace(), sound.getIdentifier().getPath())) {
+            return;
+        }
+        String path = sound.getIdentifier().getPath();
+        if (path.endsWith(".step") || path.endsWith("_step") || path.contains(".step.")) {
+            cir.setReturnValue(cir.getReturnValue() * 1.25f);
+        }
+    }
+
+    @Inject(method = "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F",
+            at = @At("RETURN"), cancellable = true)
+    private void tacz$deafenFlash(SoundInstance sound, CallbackInfoReturnable<Float> cir) {
+        if (sound == null || com.tacz.guns.client.bridge.Cs2FlashDeafen.isRingingSound(sound)) {
+            return;
+        }
+        float factor = com.tacz.guns.client.bridge.Cs2FlashDeafen.getVolumeFactor(sound.getSource());
+        if (factor >= 0.999f) {
+            return;
+        }
+        cir.setReturnValue(cir.getReturnValue() * factor);
+    }
+
     // From Kilt
     @Inject(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;execute(Ljava/util/function/Consumer;)V", shift = At.Shift.AFTER))
-    private void tacz$prepareChannelInfo(SoundInstance soundInstance, CallbackInfo ci, @Local ChannelAccess.ChannelHandle channelHandle, @Local Sound sound) {
+    private void tacz$prepareChannelInfo(SoundInstance soundInstance, CallbackInfoReturnable<SoundEngine.PlayResult> ci, @Local ChannelAccess.ChannelHandle channelHandle, @Local Sound sound) {
         var injection = ((ChannelAccessHandleInjection) channelHandle);
 
         if (sound.shouldStream())
@@ -69,7 +79,7 @@ public abstract class SoundEngineMixin {
     }
 
     // From Kilt
-    @ModifyArg(method = "method_19757", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;execute(Ljava/util/function/Consumer;)V"))
+    @ModifyArg(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;execute(Ljava/util/function/Consumer;)V"))
     private static Consumer<Channel> tacz$storeSourceConsumer(Consumer<Channel> consumer) {
         SoundConsumerStorage.soundConsumerChannels.add(consumer);
         return consumer;

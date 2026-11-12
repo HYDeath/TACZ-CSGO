@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 5
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/quartz"
+      },
+      "count": 2
+    },
+    {
+      "item": {
+        "tag": "tacz:dusts/redstone"
+      },
+      "count": 1
+    },
+    {
+      "item": {
+        "tag": "tacz:glass"
+      },
+      "count": 2
+    }
+  ],
+  "result": {
+    "type": "attachment",
+    "id": "lradd:sight_holosun_reddot"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -13,6 +13,7 @@ import com.tacz.guns.api.client.event.BeforeRenderHandEvent;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.animation.screen.RefitTransform;
+import com.tacz.guns.client.render.scope.CsgoSniperScopeOverlay;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.animation.statemachine.GunAnimationStateContext;
 import com.tacz.guns.client.event.CameraSetupEvent;
@@ -257,6 +258,12 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                     updateContext(context, stack, player, partialTick);
                 });
                 animationStateMachine.update();
+            }
+
+            // 瑶光 CSGO：AWP 式全屏狙击镜开镜时不画 viewmodel（与 CsgoSniperScopeOverlay 的 HUD 遮罩配套）。
+            if (CsgoSniperScopeOverlay.shouldHideViewmodel(player, stack)) {
+                gunModel.cleanAnimationTransform();
+                return;
             }
 
             poseStack.pushPose();

@@ -12,6 +12,9 @@ import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
 import com.tacz.guns.config.client.ZoomConfig;
 import com.tacz.guns.util.math.MathUtil;
+import com.tacz.guns.client.bridge.Cs2FlashOverlay;
+import com.tacz.guns.client.bridge.SmokeVisualStore;
+import com.tacz.guns.csgo.client.CsgoNametagHider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,16 +25,33 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Optional;
 
 @Mixin(MouseHandler.class)
 public class MouseHandlerMixin {
+    @Inject(method = "releaseMouse", at = @At("HEAD"), cancellable = true)
+    private void tacz$keepGrabInCsgoSmoke(CallbackInfo ci) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (com.tacz.guns.client.compat.TaczClientAccess.screen(minecraft) != null) return;
+        if (!CsgoNametagHider.matchActive()) return;
+        if (SmokeVisualStore.obscured() || Cs2FlashOverlay.blocking()) {
+            ci.cancel();
+        }
+    }
+
     @WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
     public void reduceSensitivity(LocalPlayer player, double yaw, double pitch, Operation<Void> original) {
         ItemStack mainHandItem = player.getMainHandItem();
         IGun iGun = IGun.getIGunOrNull(mainHandItem);
         if (iGun == null) {
+            original.call(player, yaw, pitch);
+            return;
+        }
+        float progress = IGunOperator.fromLivingEntity(player).getSynAimingProgress();
+        if (progress <= 0.0001f) {
             original.call(player, yaw, pitch);
             return;
         }
@@ -54,7 +74,6 @@ public class MouseHandlerMixin {
             }
         }
         Minecraft minecraft = Minecraft.getInstance();
-        float progress = IGunOperator.fromLivingEntity(player).getSynAimingProgress();
         // 开镜灵敏度系数
         double sensitivityMultiplier = ZoomConfig.ZOOM_SENSITIVITY_BASE_MULTIPLIER.get();
         sensitivityMultiplier = 1 + (sensitivityMultiplier - 1) * progress;

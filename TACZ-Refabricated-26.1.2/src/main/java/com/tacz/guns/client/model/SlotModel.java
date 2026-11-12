@@ -8,10 +8,6 @@ import com.tacz.guns.client.resource.pojo.model.FaceUVsItem;
 import net.minecraft.world.item.ItemDisplayContext;
 
 
-/**
- * 26.2: EntityModel now requires EntityRenderState type param and Model requires ModelPart constructor.
- * SlotModel is a simple quad renderer, so we make it standalone.
- */
 public class SlotModel {
     private final BedrockPart bone;
 

@@ -2,14 +2,14 @@ package cn.sh1rocu.tacz.util.forge;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FileUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.AbstractPackMetadataResources;
+import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackSource;
-import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.util.FileUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -53,7 +53,6 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
     }
 
     @Nullable
-    @Override
     public IoSupplier<InputStream> getRootResource(String... paths) {
         final Path path = resolve(paths);
         if (!Files.exists(path))
@@ -133,9 +132,24 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
                 net.minecraft.server.packs.PathPackResources.listPath(namespace, resolve(type.getDirectory(), namespace).toAbsolutePath(), parts, resourceOutput));
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, Set<String>> NAMESPACE_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+
     @Override
     public Set<String> getNamespaces(PackType type) {
-        return getNamespacesFromDisk(type);
+        long stamp;
+        try {
+            stamp = Files.getLastModifiedTime(source).toMillis();
+        } catch (IOException exception) {
+            stamp = 0L;
+        }
+        String key = source.toAbsolutePath().normalize() + "|" + type + "|" + stamp;
+        Set<String> cached = NAMESPACE_CACHE.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        Set<String> found = getNamespacesFromDisk(type);
+        NAMESPACE_CACHE.put(key, found);
+        return found;
     }
 
     @NotNull
@@ -191,6 +205,6 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
 
     @Override
     public String toString() {
-        return String.format(Locale.ROOT, "%s: %s (%s)", getClass().getName(), this.packId(), getSource());
+        return String.format(Locale.ROOT, "%s: %s (%s)", getClass().getName(), this.location().id(), getSource());
     }
 }

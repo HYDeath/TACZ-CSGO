@@ -48,7 +48,7 @@
     }
   },
   "scope": true,
-  "sight": true,
+  "sight": false,
   "sounds": {
     "install": "tacz:attachments/scope_general_c",
     "uninstall": "tacz:attachments/scope_general_c"

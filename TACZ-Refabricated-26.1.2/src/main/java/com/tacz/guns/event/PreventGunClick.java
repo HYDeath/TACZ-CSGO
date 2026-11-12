@@ -13,7 +13,7 @@ public class PreventGunClick {
     public static InteractionResult onLeftClickBlock(Player player, Level world, InteractionHand hand, BlockPos pos, Direction direction) {
         // 只要主手有枪，那么禁止交互
         ItemStack itemInHand = player.getItemInHand(InteractionHand.MAIN_HAND);
-        if (itemInHand.getItem() instanceof IGun) {
+        if (IGun.getIGunOrNull(itemInHand) != null) {
             return InteractionResult.FAIL;
         }
         return InteractionResult.PASS;

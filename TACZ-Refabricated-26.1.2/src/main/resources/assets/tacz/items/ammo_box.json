@@ -1,153 +1,18 @@
 {
   "model": {
-    "type": "minecraft:select",
+    "type": "minecraft:range_dispatch",
     "property": "tacz:ammo_statue",
-    "cases": [
-      {
-        "when": [
-          0
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/iron_ammo_box_open",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      },
-      {
-        "when": [
-          1
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/iron_ammo_box_close",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      },
-      {
-        "when": [
-          2
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/gold_ammo_box_open",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      },
-      {
-        "when": [
-          3
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/gold_ammo_box_close",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      },
-      {
-        "when": [
-          4
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/diamond_ammo_box_open",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      },
-      {
-        "when": [
-          5
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/diamond_ammo_box_close",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      },
-      {
-        "when": [
-          6
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/creative_ammo_box_open",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      },
-      {
-        "when": [
-          7
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/creative_ammo_box_close",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      },
-      {
-        "when": [
-          8
-        ],
-        "model": {
-          "type": "minecraft:model",
-          "model": "tacz:item/ammo_box/all_type_creative_ammo_box",
-          "tints": [
-            {
-              "type": "minecraft:dye",
-              "default": -9274005
-            }
-          ]
-        }
-      }
+    "entries": [
+      { "threshold": 0.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/iron_ammo_box_open" } },
+      { "threshold": 1.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/iron_ammo_box_close" } },
+      { "threshold": 2.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/gold_ammo_box_open" } },
+      { "threshold": 3.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/gold_ammo_box_close" } },
+      { "threshold": 4.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/diamond_ammo_box_open" } },
+      { "threshold": 5.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/diamond_ammo_box_close" } },
+      { "threshold": 6.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/creative_ammo_box_open" } },
+      { "threshold": 7.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/creative_ammo_box_close" } },
+      { "threshold": 8.5, "model": { "type": "minecraft:model", "model": "tacz:item/ammo_box/all_type_creative_ammo_box" } }
     ],
-    "fallback": {
-      "type": "minecraft:model",
-      "model": "tacz:item/ammo_box/iron_ammo_box_close",
-      "tints": [
-        {
-          "type": "minecraft:dye",
-          "default": -9274005
-        }
-      ]
-    }
+    "fallback": { "type": "minecraft:model", "model": "tacz:item/ammo_box/iron_ammo_box_open" }
   }
 }

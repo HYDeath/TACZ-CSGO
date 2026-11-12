@@ -82,9 +82,10 @@ public class EntityBulletRenderer extends EntityRenderer<EntityKineticBullet, En
         if (display.isEmpty()) {
             return;
         }
-        float @Nullable [] tracerColor = bullet.getTracerColorOverride().orElse(display.get().getTracerColor());
+        float @Nullable [] tracerColor = validTracerColor(bullet.getTracerColorOverride().orElse(display.get().getTracerColor()));
         Identifier ammoId = bullet.getAmmoId();
-        TimelessAPI.getClientAmmoIndex(ammoId).ifPresent(ammoIndex -> {
+        Optional<com.tacz.guns.client.resource.index.ClientAmmoIndex> ammoIndexOpt = TimelessAPI.getClientAmmoIndex(ammoId);
+        ammoIndexOpt.ifPresent(ammoIndex -> {
             BedrockAmmoModel ammoEntityModel = ammoIndex.getAmmoEntityModel();
             Identifier textureLocation = ammoIndex.getAmmoEntityTextureLocation();
             if (ammoEntityModel != null && textureLocation != null) {
@@ -96,13 +97,27 @@ public class EntityBulletRenderer extends EntityRenderer<EntityKineticBullet, En
                 ammoEntityModel.submit(poseStack, ItemDisplayContext.GROUND, collector, getRenderType(textureLocation), state.lightCoords, OverlayTexture.NO_OVERLAY);
                 poseStack.popPose();
             }
-
-            // 曳光弹发光
-            if (bullet.isTracerAmmo()) {
-                float[] actualTracerColor = Objects.requireNonNullElse(tracerColor, ammoIndex.getTracerColor());
-                renderTracerAmmo(bullet, actualTracerColor, partialTicks, poseStack, collector, state.lightCoords);
-            }
         });
+
+        // 曳光弹发光。瑶光：放在弹药索引之外 —— Bridge 下发的子弹可能没有客户端弹药索引，
+        // 原逻辑会整条曳光不画；颜色非法/缺失时退回白色而不是抛 NPE。
+        if (bullet.isTracerAmmo()) {
+            float[] actualTracerColor = tracerColor != null
+                    ? tracerColor
+                    : ammoIndexOpt.map(ammoIndex -> validTracerColor(ammoIndex.getTracerColor())).orElse(null);
+            if (actualTracerColor == null) {
+                actualTracerColor = new float[]{0.92F, 0.94F, 0.98F};
+            }
+            renderTracerAmmo(bullet, actualTracerColor, partialTicks, poseStack, collector, state.lightCoords);
+        }
+    }
+
+    private static float @Nullable [] validTracerColor(float @Nullable [] color) {
+        if (color == null || color.length < 3) return null;
+        for (int i = 0; i < 3; i++) {
+            if (!Float.isFinite(color[i]) || color[i] < 0.0F || color[i] > 1.0F) return null;
+        }
+        return new float[]{color[0], color[1], color[2]};
     }
     
     private RenderType getRenderType(Identifier textureLocation) {
@@ -114,7 +129,11 @@ public class EntityBulletRenderer extends EntityRenderer<EntityKineticBullet, En
         getModel().ifPresent(model -> {
             Entity shooter = bullet.getOwner();
             if (shooter == null) {
-                return;
+                // 瑶光：Bridge 服务端生成的子弹在客户端可能拿不到 owner，按本地玩家处理而不是丢弃曳光。
+                shooter = net.minecraft.client.Minecraft.getInstance().player;
+                if (shooter == null) {
+                    return;
+                }
             }
             boolean isFirstPerson = this.entityRenderDispatcher.options.getCameraType().isFirstPerson() && shooter instanceof LocalPlayer;
             if (isFirstPerson && !RenderConfig.FIRST_PERSON_BULLET_TRACER_ENABLE.get()) {

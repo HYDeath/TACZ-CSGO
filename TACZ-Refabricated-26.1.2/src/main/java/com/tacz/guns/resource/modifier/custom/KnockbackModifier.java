@@ -16,6 +16,7 @@ import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.resource.pojo.data.gun.GunFireModeAdjustData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -107,9 +108,9 @@ public class KnockbackModifier implements IAttachmentModifier<Modifier, Float> {
             if (value != null) {
                 double eval = AttachmentPropertyManager.eval(value, 0.2);
                 if (eval > 0.2) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.knockback.increase").withStyle(style -> style.withColor(0x55FF55)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.knockback.increase").withStyle(ChatFormatting.GREEN));
                 } else if (eval < 0.2) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.knockback.decrease").withStyle(style -> style.withColor(0xFF5555)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.knockback.decrease").withStyle(ChatFormatting.RED));
                 }
             }
         }

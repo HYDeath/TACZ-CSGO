@@ -1,0 +1,9 @@
+{
+    "name": "x27.gun.zeusx27.name",
+    "display": "x27:zeusx27_display",
+    "data": "x27:zeusx27_data",
+    "tooltip": "x27.gun.zeusx27.desc",
+    "type": "rpg",
+    "item_type": "modern_kinetic",
+    "sort": 99
+}

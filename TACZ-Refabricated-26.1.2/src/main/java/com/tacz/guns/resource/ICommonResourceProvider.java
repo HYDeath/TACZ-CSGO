@@ -1,5 +1,7 @@
 package com.tacz.guns.resource;
 
+import com.tacz.guns.compat.lrtactical.MeleeCompatData;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatData;
 import com.tacz.guns.resource.filter.RecipeFilter;
 import com.tacz.guns.resource.index.CommonAmmoIndex;
 import com.tacz.guns.resource.index.CommonAttachmentIndex;
@@ -33,6 +35,10 @@ public interface ICommonResourceProvider {
 
     @Nullable CommonBlockIndex getBlockIndex(Identifier blockId);
 
+    @Nullable MeleeCompatData getMeleeIndex(Identifier meleeId);
+
+    @Nullable ThrowableCompatData getThrowableIndex(Identifier throwableId);
+
     @Nullable
     public LuaTable getScript(Identifier scriptId);
 
@@ -43,6 +49,10 @@ public interface ICommonResourceProvider {
     Set<Map.Entry<Identifier, CommonAttachmentIndex>> getAllAttachments();
 
     Set<Map.Entry<Identifier, CommonBlockIndex>> getAllBlocks();
+
+    Set<Map.Entry<Identifier, MeleeCompatData>> getAllMelees();
+
+    Set<Map.Entry<Identifier, ThrowableCompatData>> getAllThrowables();
 
     Set<String> getAttachmentTags(Identifier registryName);
 

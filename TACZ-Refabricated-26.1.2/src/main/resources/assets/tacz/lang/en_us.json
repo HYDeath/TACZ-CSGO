@@ -338,5 +338,19 @@
   "config.tacz.client.render.enable_tooltip_id.desc": "Display the gun/ammo/attachment id in item tooltip when advanced tooltip(F3+H) is on.",
   "tooltip.tacz.attachment.laser.color": "Laser Color: %s",
   "config.tacz.client.render.laser_fadeout": "Laser Fadeout Effect",
-  "config.tacz.client.render.laser_fadeout.desc": "Whether or not apply fadeout effect on the laser beam. Close this may improve laser performance under some shaders."
+  "config.tacz.client.render.laser_fadeout.desc": "Whether or not apply fadeout effect on the laser beam. Close this may improve laser performance under some shaders.",
+  "key.category.tacz.category": "Timeless & Classics Guns: Zero",
+  "key.tacz.csgo_buy.desc": "CSGO Buy Menu",
+  "key.tacz.csgo_lobby.desc": "CSGO Match Lobby",
+  "key.tacz.csgo_walk.desc": "CSGO Walk",
+  "item.lrtactical.melee": "Tactical Melee Weapon",
+  "itemGroup.tab.tacz.lrtactical": "LR Tactical",
+  "item.lrtactical.throwable": "Tactical Throwable",
+  "item.lrtactical.c4": "C4",
+  "item.lrtactical.c4_destroy": "C4 - Demolition",
+  "item.lrtactical.m67": "M67 Grenade",
+  "item.lrtactical.rgn": "RGN Grenade",
+  "item.lrtactical.flash_grenade": "Flashbang",
+  "item.lrtactical.smoke_grenade": "M18 Smoke Grenade",
+  "gui.tacz.gun_refit.attachment.empty": "No compatible attachment in inventory"
 }

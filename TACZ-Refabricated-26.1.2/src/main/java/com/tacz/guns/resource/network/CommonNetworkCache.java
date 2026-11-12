@@ -6,6 +6,9 @@ import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.modifier.JsonProperty;
+import com.tacz.guns.compat.lrtactical.MeleeCompatData;
+import com.tacz.guns.compat.lrtactical.C4Variants;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatData;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.ICommonResourceProvider;
 import com.tacz.guns.resource.filter.RecipeFilter;
@@ -42,6 +45,8 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
     public Map<Identifier, CommonAmmoIndex> ammoIndex = new HashMap<>();
     public Map<Identifier, CommonAttachmentIndex> attachmentIndex = new HashMap<>();
     public Map<Identifier, CommonBlockIndex> blockIndex = new HashMap<>();
+    public Map<Identifier, MeleeCompatData> meleeIndex = new HashMap<>();
+    public Map<Identifier, ThrowableCompatData> throwableIndex = new HashMap<>();
     public Map<Identifier, Set<String>> attachmentTags = new HashMap<>();
     public Map<Identifier, Set<String>> allowAttachmentTags = new HashMap<>();
 
@@ -74,6 +79,7 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
         return tableRecipe.entrySet();
     }
 
+    @Override
     public RecipeFilter getRecipeFilter(Identifier id) {
         return recipeFilter.get(id);
     }
@@ -97,6 +103,16 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
     @Override
     public @Nullable CommonBlockIndex getBlockIndex(Identifier blockId) {
         return blockIndex.get(blockId);
+    }
+
+    @Override
+    public @Nullable MeleeCompatData getMeleeIndex(Identifier meleeId) {
+        return meleeIndex.get(meleeId);
+    }
+
+    @Override
+    public @Nullable ThrowableCompatData getThrowableIndex(Identifier throwableId) {
+        return throwableIndex.get(throwableId);
     }
 
     @Override
@@ -125,6 +141,16 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
     }
 
     @Override
+    public Set<Map.Entry<Identifier, MeleeCompatData>> getAllMelees() {
+        return meleeIndex.entrySet();
+    }
+
+    @Override
+    public Set<Map.Entry<Identifier, ThrowableCompatData>> getAllThrowables() {
+        return throwableIndex.entrySet();
+    }
+
+    @Override
     public Set<String> getAttachmentTags(Identifier registryName) {
         return attachmentTags.get(registryName);
     }
@@ -141,6 +167,8 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
         ammoIndex.clear();
         attachmentIndex.clear();
         blockIndex.clear();
+        meleeIndex.clear();
+        throwableIndex.clear();
         recipeFilter.clear();
         tableRecipe.clear();
         blockData.clear();
@@ -230,10 +258,30 @@ public enum CommonNetworkCache implements ICommonResourceProvider {
                     // 第 12 轮：接上此前只声明未接线的 RECIPES 通道
                     case RECIPES -> tableRecipe.put(entry.getKey(), parse(entry.getValue(), TableRecipe.class));
                     case BLOCK_DATA -> blockData.put(entry.getKey(), parse(entry.getValue(), BlockData.class));
+                    case MELEE_INDEX -> meleeIndex.put(entry.getKey(), parse(entry.getValue(), MeleeCompatData.class));
+                    case THROWABLE_INDEX -> throwableIndex.put(entry.getKey(), parse(entry.getValue(), ThrowableCompatData.class));
                 }
             } catch (IllegalArgumentException | JsonParseException exception) {
                 GunMod.LOGGER.warn("Failed to parse data from network for {} with id {}", type, entry.getKey(), exception);
             }
+        }
+        if (type == DataType.THROWABLE_INDEX) {
+            deriveDestroyVariant(data);
+        }
+    }
+
+    /**
+     * C4-破坏 is C4's index under another name (see {@link C4Variants}). A pack that ships its own
+     * c4_destroy.json keeps it.
+     */
+    private void deriveDestroyVariant(Map<Identifier, String> data) {
+        if (data.containsKey(C4Variants.C4_DESTROY_ID) || !throwableIndex.containsKey(C4Variants.C4_ID)) return;
+        String derived = C4Variants.deriveDestroyIndex(data.get(C4Variants.C4_ID));
+        if (derived == null) return;
+        try {
+            throwableIndex.put(C4Variants.C4_DESTROY_ID, parse(derived, ThrowableCompatData.class));
+        } catch (IllegalArgumentException | JsonParseException exception) {
+            GunMod.LOGGER.warn("Failed to derive {} from {}", C4Variants.C4_DESTROY_ID, C4Variants.C4_ID, exception);
         }
     }
 }

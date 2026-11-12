@@ -8,6 +8,15 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 public interface IItem {
+    /**
+     * 瑶光：按物品实例覆写最大堆叠数（由 {@code ItemStackMixin} 应用）。
+     * 默认返回 -1 表示不覆写 —— 上游 26.3 的堆叠上限由 {@code DataComponents.MAX_STACK_SIZE} 承担，
+     * 只有确实需要逐实例判定的物品（Bridge 代理枪 VanillaProxyGun）才覆写。
+     */
+    default int tacz$getMaxStackSize(ItemStack stack) {
+        return -1;
+    }
+
     // 【第 39 轮】移除 tacz$getMaxStackSize(ItemStack)。
     //
     // 它是 1.21.1 时代为「每种弹药各自的堆叠上限」自建的扩展点，靠

@@ -7,7 +7,6 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.tacz.guns.init.ModAttributes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -30,7 +29,7 @@ public abstract class LivingEntityMixin {
 
     @ModifyReturnValue(method = "createLivingAttributes", at = @At("RETURN"))
     private static AttributeSupplier.Builder tacz$createLivingAttributes(AttributeSupplier.Builder original) {
-        return original.add(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(ModAttributes.BULLET_RESISTANCE));
+        return original.add(ModAttributes.BULLET_RESISTANCE);
     }
 
     // 26.3: swing 的签名由 (InteractionHand, boolean)V 变为
@@ -94,7 +93,7 @@ public abstract class LivingEntityMixin {
     }
 
     @Inject(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getAttributeValue(Lnet/minecraft/core/Holder;)D"), cancellable = true)
-    private void tacz$shouldCancelKnockback(double strength, double xRatio, double zRatio, DamageSource source, float damage, boolean comesFromEffect, CallbackInfo ci, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
+    private void tacz$shouldCancelKnockback(double strength, double xRatio, double zRatio, DamageSource source, float amount, boolean fromServer, CallbackInfo ci, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
         if (eventRef.get().isCanceled())
             ci.cancel();
     }

@@ -5,6 +5,7 @@ import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.inventory.tooltip.BlockItemTooltip;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -12,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 
 import java.util.Arrays;
 import java.util.List;
@@ -30,7 +32,7 @@ public class ClientBlockItemTooltip implements ClientTooltipComponent {
     private void addPackInfo() {
         PackInfo packInfoObject = ClientAssetsManager.INSTANCE.getPackInfo(blockId);
         if (packInfoObject != null) {
-            packInfo = Component.translatable(packInfoObject.getName()).withStyle(style -> style.withColor(0x5555FF)).withStyle(style -> style.withItalic(true));
+            packInfo = Component.translatable(packInfoObject.getName()).withStyle(ChatFormatting.BLUE).withStyle(ChatFormatting.ITALIC);
         }
     }
 
@@ -51,20 +53,20 @@ public class ClientBlockItemTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void extractText(GuiGraphicsExtractor graphics, Font font, int pX, int pY) {
+    public void extractText(GuiGraphicsExtractor gui, Font font, int pX, int pY) {
         int yOffset = pY;
         for (Component component : this.components) {
-            graphics.text(font, component, pX, yOffset, 0xFFffaa00);
+            gui.text(font, component, pX, yOffset, 0xFFffaa00);
             yOffset += 10;
         }
         // 枪包名
         if (packInfo != null) {
-            graphics.text(font, this.packInfo, pX, yOffset + 6, 0xFFffffff);
+            gui.text(font, this.packInfo, pX, yOffset + 6, 0xFFffffff);
         }
     }
 
     @Override
-    public void extractImage(Font font, int mouseX, int mouseY, int width, int height, GuiGraphicsExtractor graphics) {
+    public void extractImage(Font font, int mouseX, int mouseY, int width, int height, GuiGraphicsExtractor gui) {
     }
 
     private void addText() {
@@ -78,7 +80,7 @@ public class ClientBlockItemTooltip implements ClientTooltipComponent {
                 // 逐行 literal，从来不需要格式化。（05170 的 03a807e 指出本仓这两处漏网。）
                 String text = net.minecraft.locale.Language.getInstance().getOrDefault(tooltipKey);
                 String[] split = text.split("\n");
-                Arrays.stream(split).forEach(s -> components.add(Component.literal(s).withStyle(style -> style.withColor(0xAAAAAA))));
+                Arrays.stream(split).forEach(s -> components.add(Component.literal(s).withStyle(ChatFormatting.GRAY)));
             }
         });
     }

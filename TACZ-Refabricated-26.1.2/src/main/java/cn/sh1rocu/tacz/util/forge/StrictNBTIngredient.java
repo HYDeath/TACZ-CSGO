@@ -1,5 +1,9 @@
 package cn.sh1rocu.tacz.util.forge;
 
+import cn.sh1rocu.tacz.util.ItemNbt;
+import cn.sh1rocu.tacz.util.BufUtil;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredient;
@@ -11,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -23,10 +28,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/**
- * 26.2: 迁移到 DataComponents 系统。
- * 原来的 NBT tag 比较改为使用 ItemStack.isSameItemSameComponents()。
- */
 public class StrictNBTIngredient implements CustomIngredient {
     private final ItemStack stack;
 
@@ -35,17 +36,27 @@ public class StrictNBTIngredient implements CustomIngredient {
     }
 
     /**
-     * Creates a new ingredient matching the given stack and components
+     * Creates a new ingredient matching the given stack and tag
      */
     public static StrictNBTIngredient of(ItemStack stack) {
         return new StrictNBTIngredient(stack);
     }
 
     @Override
-    public boolean test(@Nullable ItemStack input) {
+    public boolean test(ItemStack input) {
         if (input == null)
             return false;
-        return ItemStack.isSameItemSameComponents(this.stack, input);
+        //Can't use areItemStacksEqualUsingNBTShareTag because it compares stack size as well
+        return this.stack.getItem() == input.getItem() && this.stack.getDamageValue() == input.getDamageValue() && areShareTagsEqual(this.stack, input);
+    }
+
+    private static boolean areShareTagsEqual(ItemStack stack, ItemStack other) {
+        CompoundTag shareTagA = ItemNbt.getTag(stack);
+        CompoundTag shareTagB = ItemNbt.getTag(other);
+        if (shareTagA == null)
+            return shareTagB == null;
+        else
+            return shareTagB != null && shareTagA.equals(shareTagB);
     }
 
     @Override
@@ -67,7 +78,7 @@ public class StrictNBTIngredient implements CustomIngredient {
     }
 
     @Override
-    public CustomIngredientSerializer<?> getSerializer() {
+    public CustomIngredientSerializer<StrictNBTIngredient> getSerializer() {
         return Serializer.INSTANCE;
     }
 

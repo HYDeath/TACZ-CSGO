@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "forge:ingots/iron"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:redstone_lamp"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:redstone"
+      },
+      "count": 50
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "bluearchive:miku"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

@@ -102,7 +102,7 @@ public class SoundManager {
         if (sourceEntity.level() instanceof ServerLevel serverLevel) {
             BlockPos pos = sourceEntity.blockPosition();
             ServerMessageSound soundMessage = new ServerMessageSound(sourceEntity.getId(), gunId, gunDisplayId, soundName, volume, pitch, distance);
-            serverLevel.getChunkSource().chunkMap.getPlayers(new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4), false).stream()
+            serverLevel.getChunkSource().chunkMap.getPlayers(ChunkPos.containing(pos), false).stream()
                     .filter(p -> p.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) < distance * distance)
                     .filter(p -> p.getId() != sourceEntity.getId())
                     .forEach(p -> NetworkHandler.sendToClientPlayer(soundMessage, p));

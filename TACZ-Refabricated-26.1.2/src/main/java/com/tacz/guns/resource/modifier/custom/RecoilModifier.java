@@ -17,6 +17,7 @@ import com.tacz.guns.resource.pojo.data.gun.GunRecoilKeyFrame;
 import it.unimi.dsi.fastutil.Pair;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -148,14 +149,14 @@ public class RecoilModifier implements IAttachmentModifier<Pair<Modifier, Modifi
             }
 
             if (pitch > 1) {
-                components.add(Component.translatable("tooltip.tacz.attachment.pitch.increase").withStyle(style -> style.withColor(0xFF5555)));
+                components.add(Component.translatable("tooltip.tacz.attachment.pitch.increase").withStyle(ChatFormatting.RED));
             } else if (pitch < 1) {
-                components.add(Component.translatable("tooltip.tacz.attachment.pitch.decrease").withStyle(style -> style.withColor(0x55FF55)));
+                components.add(Component.translatable("tooltip.tacz.attachment.pitch.decrease").withStyle(ChatFormatting.GREEN));
             }
             if (yaw > 1) {
-                components.add(Component.translatable("tooltip.tacz.attachment.yaw.increase").withStyle(style -> style.withColor(0xFF5555)));
+                components.add(Component.translatable("tooltip.tacz.attachment.yaw.increase").withStyle(ChatFormatting.RED));
             } else if (yaw < 1) {
-                components.add(Component.translatable("tooltip.tacz.attachment.yaw.decrease").withStyle(style -> style.withColor(0x55FF55)));
+                components.add(Component.translatable("tooltip.tacz.attachment.yaw.decrease").withStyle(ChatFormatting.GREEN));
             }
         }
     }

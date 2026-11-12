@@ -1,11 +1,15 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/iron",
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
       "count": 2
     },
     {
-      "item": "#c:leathers",
+      "item": {
+        "tag": "tacz:leather"
+      },
       "count": 1
     }
   ],

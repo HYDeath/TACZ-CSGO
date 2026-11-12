@@ -1,5 +1,7 @@
 package com.tacz.guns.client.gui.overlay;
 
+import net.minecraft.client.renderer.RenderPipelines;
+
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
@@ -7,6 +9,7 @@ import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.IAmmoBox;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
 import com.tacz.guns.client.resource.pojo.display.gun.AmmoCountStyle;
@@ -14,33 +17,25 @@ import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.resource.pojo.data.gun.Bolt;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.util.AttachmentDataUtils;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2fStack;
 
 import java.text.DecimalFormat;
 
-/**
- * 26.2 HUD implementation using Fabric HudElementRegistry + GuiGraphicsExtractor.
- */
 public class GunHudOverlay {
-    private static final Identifier FIRE_MODE_SEMI =
-            Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_semi.png");
-    private static final Identifier FIRE_MODE_AUTO =
-            Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_auto.png");
-    private static final Identifier FIRE_MODE_BURST =
-            Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_burst.png");
-
-    /** 版本串每次都拼是浪费，缓存一次即可。 */
-    private static String cachedVersionText = null;
+    private static final Identifier SEMI = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_semi.png");
+    private static final Identifier AUTO = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_auto.png");
+    private static final Identifier BURST = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/fire_mode_burst.png");
+    private static final Identifier HEATBAR = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/heat_bar.png");
+    private static final Identifier HEATBASE = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/hud/heat_base.png");
 
     private static final DecimalFormat CURRENT_AMMO_FORMAT = new DecimalFormat("000");
     private static final DecimalFormat CURRENT_AMMO_FORMAT_PERCENT = new DecimalFormat("000%");
@@ -52,6 +47,9 @@ public class GunHudOverlay {
     private static final int MAX_AMMO_COUNT = 9999;
 
     public static void render(GuiGraphicsExtractor graphics, float partialTick) {
+        int width = graphics.guiWidth();
+        int height = graphics.guiHeight();
+
         if (!RenderConfig.GUN_HUD_ENABLE.get()) {
             return;
         }
@@ -68,77 +66,77 @@ public class GunHudOverlay {
 
         GunData gunData = TimelessAPI.getClientGunIndex(gunId).map(ClientGunIndex::getGunData).orElse(null);
         GunDisplayInstance display = TimelessAPI.getGunDisplay(stack).orElse(null);
-        if (gunData == null) {
+        if (gunData == null || display == null) {
             return;
         }
 
+        // 是否背包直读
         boolean useInventoryAmmo = iGun.useInventoryAmmo(stack);
+        // 是否使用虚拟备弹
         boolean useDummyAmmo = iGun.useDummyAmmo(stack);
+        // 是否完全过热
         boolean overheatLocked = gunData.hasHeatData() && iGun.isOverheatLocked(stack);
-        handleCacheCount(player, stack, gunData, iGun, useInventoryAmmo);
-
+        // 当前枪械弹药数
         int ammoCount = useInventoryAmmo ? cacheInventoryAmmoCount + (iGun.hasBulletInBarrel(stack) && gunData.getBolt() != Bolt.OPEN_BOLT ? 1 : 0) :
                 iGun.getCurrentAmmoCount(stack) + (iGun.hasBulletInBarrel(stack) && gunData.getBolt() != Bolt.OPEN_BOLT ? 1 : 0);
         ammoCount = Math.min(ammoCount, MAX_AMMO_COUNT);
-
-        // 【顺序】先算缓存, 再画 —— 上游是先画后算, 导致首帧用的是上一帧的
-        // cacheMaxAmmoCount, 百分比模式下切枪瞬间会闪一下错误数字。这里修正。
-        handleCacheCount(player, stack, gunData, iGun, useInventoryAmmo);
-
-        int width = graphics.guiWidth();
-        int height = graphics.guiHeight();
-
-        // ===== 以下布局逐项对照上游 1.21.1 GunHudOverlay =====
-
-        // 弹药数颜色: 余弹告急 / 过热 -> 红; 背包直读+虚拟备弹 -> 青;
-        // 仅背包直读 -> 黄; 其余 -> 白
+        // 弹药颜色
         int ammoCountColor;
         if (ammoCount < (cacheMaxAmmoCount * 0.25) && ammoCount < 10 || overheatLocked) {
+            // 红色
             ammoCountColor = 0xFFFF5555;
         } else {
-            ammoCountColor = useInventoryAmmo && useDummyAmmo ? 0xFF55FFFF
-                    : useInventoryAmmo ? 0xFFFFFF55 : 0xFFFFFFFF;
+            // 如果背包直读并且使用虚拟备弹为青色，否则背包直读为黄色，其他为白色
+            ammoCountColor = useInventoryAmmo && useDummyAmmo ? 0xFF55FFFF : useInventoryAmmo ? 0xFFFFFF55 : 0xFFFFFFFF;
         }
         // 备弹颜色
-        int inventoryAmmoCountColor = (!useInventoryAmmo && useDummyAmmo) ? 0xFF55FFFF : 0xFFAAAAAA;
-
-        // 当前弹药数文本
-        String currentAmmoCountText;
-        if (display != null && display.getAmmoCountStyle() == AmmoCountStyle.PERCENT) {
-            currentAmmoCountText = CURRENT_AMMO_FORMAT_PERCENT.format(
-                    (float) ammoCount / (cacheMaxAmmoCount == 0 ? 1f : cacheMaxAmmoCount));
+        int inventoryAmmoCountColor;
+        if (!useInventoryAmmo && useDummyAmmo) {
+            inventoryAmmoCountColor = 0xFF55FFFF;
         } else {
+            inventoryAmmoCountColor = 0xFFAAAAAA;
+        }
+
+        // 当前枪械弹药数显示
+        String currentAmmoCountText;
+        if (display.getAmmoCountStyle() == AmmoCountStyle.PERCENT) {
+            // 百分比模式
+            currentAmmoCountText = CURRENT_AMMO_FORMAT_PERCENT.format((float) ammoCount / (cacheMaxAmmoCount == 0 ? 1f : cacheMaxAmmoCount));
+        } else {
+            // 普通模式
             currentAmmoCountText = CURRENT_AMMO_FORMAT.format(ammoCount);
         }
 
-        // 备弹文本: 背包直读模式不显示备弹; 无限备弹显示 ∞
-        String inventoryAmmoCountText = useInventoryAmmo ? ""
-                : INVENTORY_AMMO_FORMAT.format(Math.min(cacheInventoryAmmoCount, MAX_AMMO_COUNT));
+        // 备弹数显示 (背包直读模式不显示备弹)
+        String inventoryAmmoCountText = useInventoryAmmo ? "" : INVENTORY_AMMO_FORMAT.format(cacheInventoryAmmoCount);
         if (!useInventoryAmmo && gunData.getReloadData().isInfinite()) {
-            inventoryAmmoCountText = "\u221e";
+            inventoryAmmoCountText = "∞";
         }
 
-        Font font = mc.font;
-        Matrix3x2fStack poseStack = graphics.pose();
+        // 计算弹药数
+        handleCacheCount(player, stack, gunData, iGun, useInventoryAmmo);
 
-        // 竖线分隔符
+        // 竖线
         graphics.fill(width - 75, height - 43, width - 74, height - 25, 0xFFFFFFFF);
 
-        // 当前弹药数 (1.5 倍字号)
+        Matrix3x2fStack poseStack = graphics.pose();
+
+        Font font = mc.font;
+
+        // 数字
         poseStack.pushMatrix();
         poseStack.scale(1.5f, 1.5f);
-        graphics.text(font, currentAmmoCountText,
-                (int) ((width - 70) / 1.5f), (int) ((height - 43) / 1.5f), ammoCountColor, false);
+        graphics.text(font, currentAmmoCountText, (int) ((width - 70) / 1.5f), (int) ((height - 43) / 1.5f), ammoCountColor, false);
         poseStack.popMatrix();
 
-        // 备弹数 (0.8 倍字号, 紧跟在当前弹药数右侧)
         poseStack.pushMatrix();
         poseStack.scale(0.8f, 0.8f);
-        graphics.text(font, inventoryAmmoCountText,
-                (int) ((width - 68 + font.width(currentAmmoCountText) * 1.5f) / 0.8f),
-                (int) ((height - 43) / 0.8f), inventoryAmmoCountColor, false);
+        graphics.text(font, inventoryAmmoCountText, (int) ((width - 68 + mc.font.width(currentAmmoCountText) * 1.5f) / 0.8f), (int) ((height - 43) / 0.8f), inventoryAmmoCountColor, false);
         poseStack.popMatrix();
 
+        // 获取图标
+        Identifier hudTexture = display.getHUDTexture();
+        @Nullable Identifier hudEmptyTexture = display.getHudEmptyTexture();
         // 版本信息。
         //
         // 【本轮修复：防溢出】上游写死 0.5 倍字号并从 x = width-70 起画，
@@ -170,42 +168,31 @@ public class GunHudOverlay {
                 (int) ((width - 70) / versionScale), (int) ((height - 29f) / versionScale), 0xFFAAAAAA, false);
         poseStack.popMatrix();
 
-        // 枪械图标。弹尽/过热时若有专用空仓图标就换图, 否则染红。
-        if (display != null) {
-            Identifier hudTexture = display.getHUDTexture();
-            Identifier hudEmptyTexture = display.getHudEmptyTexture();
-            int hudTint = 0xFFFFFFFF;
-            if (ammoCount <= 0 || overheatLocked) {
-                if (hudEmptyTexture == null) {
-                    // 上游用 RenderSystem.setShaderColor(1,0.3,0.3,1); 26.2 该 API 已移除,
-                    // 改用 blit 的 tint 参数 —— 等价且不依赖全局状态。
-                    hudTint = 0xFFFF4D4D;
-                } else {
-                    hudTexture = hudEmptyTexture;
-                }
-            }
-            if (hudTexture != null) {
-                graphics.blit(RenderPipelines.GUI_TEXTURED, hudTexture,
-                        width - 117, height - 44, 0.0F, 0.0F, 39, 13, 39, 13, hudTint);
+        if (ammoCount <= 0 || overheatLocked) {
+            if (hudEmptyTexture != null) {
+                hudTexture = hudEmptyTexture;
             }
         }
+        // 渲染枪械图标
+        graphics.blit(RenderPipelines.GUI_TEXTURED, hudTexture, width - 117, height - 44, (float)(0), (float)(0), 39, 13, 39, 13);
 
-        // 开火模式图标
-        Identifier fireModeTexture = switch (iGun.getFireMode(stack)) {
-            case AUTO -> FIRE_MODE_AUTO;
-            case BURST -> FIRE_MODE_BURST;
-            default -> FIRE_MODE_SEMI;
+        // 渲染开火模式图标
+        FireMode fireMode = IGun.getMainHandFireMode(player);
+        Identifier fireModeTexture = switch (fireMode) {
+            case AUTO -> AUTO;
+            case BURST -> BURST;
+            default -> SEMI;
         };
-        graphics.blit(RenderPipelines.GUI_TEXTURED, fireModeTexture,
-                (int) (width - 68.5 + font.width(currentAmmoCountText) * 1.5), height - 38,
-                0.0F, 0.0F, 10, 10, 10, 10);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, fireModeTexture, (int) (width - 68.5 + mc.font.width(currentAmmoCountText) * 1.5), height - 38, (float)(0), (float)(0), 10, 10, 10, 10);
     }
+
+    private static String cachedVersionText;
 
     /** 版本信息文本，格式与上游一致：{@code <MC版本>-<模组版本>}。 */
     private static String versionText() {
         if (cachedVersionText == null) {
-            String mcVersion = SharedConstants.getCurrentVersion().name();
-            String modVersion = FabricLoader.getInstance().getModContainer(GunMod.MOD_ID)
+            String mcVersion = net.minecraft.SharedConstants.getCurrentVersion().name();
+            String modVersion = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(com.tacz.guns.GunMod.MOD_ID)
                     .map(c -> c.getMetadata().getVersion().getFriendlyString())
                     .orElse("unknown");
             cachedVersionText = mcVersion + "-" + modVersion;
@@ -214,17 +201,22 @@ public class GunHudOverlay {
     }
 
     private static void handleCacheCount(LocalPlayer player, ItemStack stack, GunData gunData, IGun iGun, boolean useInventoryAmmo) {
+        // 0.05 秒 (1 tick) 检查一次
         if ((System.currentTimeMillis() - checkAmmoTimestamp) > 50) {
             checkAmmoTimestamp = System.currentTimeMillis();
+            // 当前枪械的总弹药数
             cacheMaxAmmoCount = AttachmentDataUtils.getAmmoCountWithAttachment(stack, gunData);
+            // 玩家背包弹药数
             if (IGunOperator.fromLivingEntity(player).needCheckAmmo()) {
                 if (iGun.useDummyAmmo(stack)) {
+                    // 缓存虚拟弹药数
                     cacheInventoryAmmoCount = iGun.getDummyAmmoAmount(stack);
                 } else {
+                    // 缓存背包内的弹药数
                     handleInventoryAmmo(stack, player.getInventory());
                 }
             } else {
-                cacheInventoryAmmoCount = MAX_AMMO_COUNT;
+                cacheInventoryAmmoCount = 0;
             }
             if (useInventoryAmmo) {
                 iGun.setCurrentAmmoCount(stack, cacheInventoryAmmoCount);
@@ -240,8 +232,9 @@ public class GunHudOverlay {
                 cacheInventoryAmmoCount += inventoryItem.getCount();
             }
             if (inventoryItem.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(stack, inventoryItem)) {
+                // 创造模式弹药箱？直接返回 9999
                 if (iAmmoBox.isAllTypeCreative(inventoryItem) || iAmmoBox.isCreative(inventoryItem)) {
-                    cacheInventoryAmmoCount = MAX_AMMO_COUNT;
+                    cacheInventoryAmmoCount = 9999;
                     return;
                 }
                 cacheInventoryAmmoCount += iAmmoBox.getAmmoCount(inventoryItem);

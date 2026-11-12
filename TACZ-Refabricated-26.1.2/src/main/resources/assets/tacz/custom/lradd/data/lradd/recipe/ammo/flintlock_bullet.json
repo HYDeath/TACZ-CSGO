@@ -1,0 +1,17 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 36
+    }
+  ],
+  "result": {
+    "type": "ammo",
+    "id": "lradd:flintlock_bullet",
+    "count": 6
+  },
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
+}

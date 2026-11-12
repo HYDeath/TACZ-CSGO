@@ -1,18 +1,17 @@
 package com.tacz.guns.client.gui;
 
 import net.minecraft.client.GameNarrator;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.ProgressListener;
+import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
 
-/**
- * 26.2: GUI system reworked - GuiGraphics → GuiGraphicsExtractor, render → extractRenderState
- * Implemented with 26.2 GUI API
- */
 public class GunPackProgressScreen extends Screen implements ProgressListener {
     private @Nullable Component header;
     private @Nullable Component stage;
@@ -32,9 +31,9 @@ public class GunPackProgressScreen extends Screen implements ProgressListener {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
         if (this.stop) {
-            this.minecraft.gui.setScreen(null);
+            com.tacz.guns.client.compat.TaczClientAccess.setScreen(Minecraft.getInstance(), null);
         } else {
             this.extractBackground(gui, mouseX, mouseY, partialTick);
             // 【本轮修复：枪包加载进度界面的文字不显示】

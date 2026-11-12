@@ -14,6 +14,8 @@ public class RenderConfig {
     public static ForgeConfigSpec.BooleanValue HEAD_SHOT_DEBUG_HITBOX;
     /** 瞄准镜镜内裁剪（目镜掩码）总开关。默认<b>开启</b>。 */
     public static ForgeConfigSpec.BooleanValue SCOPE_MASK_ENABLE;
+    // 瑶光：强制第一人称使用原版皮肤手臂（跳过 OpenYSM 角色手臂）
+    public static ForgeConfigSpec.BooleanValue FORCE_VANILLA_FIRST_PERSON_ARMS;
     /** Iris 瞄具掩码注入策略。HAND_ONLY 只碰手部/枪械程序；ALL 旧行为（全注）；OFF 全关（光影下不裁剪，仅对照实验）。默认 HAND_ONLY。 */
     public enum IrisScopeMaskInjection {
         HAND_ONLY,
@@ -736,6 +738,9 @@ public class RenderConfig {
                         "Has no effect unless YSM is installed AND it calls the handshake;",
                         "the gun-state getters used by YSM's molang variables work either way.")
                 .define("YsmCompat", true);
+
+        builder.comment("If true, skip OpenYSM character hands and always draw vanilla skin arms.");
+        FORCE_VANILLA_FIRST_PERSON_ARMS = builder.define("ForceVanillaFirstPersonArms", false);
 
         builder.pop();
     }

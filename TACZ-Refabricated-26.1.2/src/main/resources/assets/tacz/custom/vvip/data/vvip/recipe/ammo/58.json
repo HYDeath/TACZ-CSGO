@@ -1,0 +1,28 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/copper"
+      },
+      "count": 87
+    },
+    {
+      "item": {
+        "tag": "tacz:gems/lapis"
+      }
+    },
+    {
+      "item": {
+        "tag": "tacz:gunpowder"
+      },
+      "count": 41
+    }
+  ],
+  "result": {
+    "type": "ammo",
+    "id": "vvip:58",
+    "count": 12
+  },
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
+}

@@ -1,132 +1,188 @@
 package com.tacz.guns.network;
 
 import cn.sh1rocu.tacz.api.extension.IEntityAdditionalSpawnData;
+import cn.sh1rocu.tacz.api.network.FabricPacket;
+import cn.sh1rocu.tacz.api.network.PacketType;
+import com.tacz.guns.compat.lrtactical.ClientMessageMeleeAttack;
+import com.tacz.guns.compat.lrtactical.ClientMessageThrow;
+import com.tacz.guns.compat.lrtactical.ClientMessageBombCancelPlant;
+import com.tacz.guns.compat.lrtactical.ClientMessageBombPlant;
+import com.tacz.guns.compat.lrtactical.ClientMessageBombDefuse;
+import com.tacz.guns.compat.lrtactical.ClientMessageBombCancelDefuse;
+import com.tacz.guns.compat.lrtactical.ServerMessageMeleeAttackAccepted;
 import com.tacz.guns.network.message.*;
 import com.tacz.guns.network.message.event.*;
 import com.tacz.guns.network.message.handshake.AcknowledgeC2SPacket;
 import com.tacz.guns.network.message.handshake.SyncedEntityDataMappingS2CPacket;
-import io.netty.buffer.Unpooled;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientLoginNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.*;
 import net.fabricmc.fabric.mixin.networking.client.accessor.ClientHandshakePacketListenerImplAccessor;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 
 public class NetworkHandler {
-    /**
-     * Register all payload types with the PayloadTypeRegistry.
-     * Must be called on both client and server (common init).
-     */
-    public static void registerPayloads() {
-        // C2S (serverbound play)
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerShoot.TYPE, ClientMessagePlayerShoot.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerReloadGun.TYPE, ClientMessagePlayerReloadGun.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerCancelReload.TYPE, ClientMessagePlayerCancelReload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerFireSelect.TYPE, ClientMessagePlayerFireSelect.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerAim.TYPE, ClientMessagePlayerAim.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerCrawl.TYPE, ClientMessagePlayerCrawl.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerDrawGun.TYPE, ClientMessagePlayerDrawGun.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessageCraft.TYPE, ClientMessageCraft.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerZoom.TYPE, ClientMessagePlayerZoom.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessageRefitGun.TYPE, ClientMessageRefitGun.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessageUnloadAttachment.TYPE, ClientMessageUnloadAttachment.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerBoltGun.TYPE, ClientMessagePlayerBoltGun.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessagePlayerMelee.TYPE, ClientMessagePlayerMelee.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessageSyncBaseTimestamp.TYPE, ClientMessageSyncBaseTimestamp.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ClientMessageLaserColor.TYPE, ClientMessageLaserColor.CODEC);
-        // S2C (clientbound play)
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageSound.TYPE, ServerMessageSound.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageCraft.TYPE, ServerMessageCraft.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageRefreshRefitScreen.TYPE, ServerMessageRefreshRefitScreen.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageSwapItem.TYPE, ServerMessageSwapItem.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageLevelUp.TYPE, ServerMessageLevelUp.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageGunHurt.TYPE, ServerMessageGunHurt.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageGunKill.TYPE, ServerMessageGunKill.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageUpdateEntityData.TYPE, ServerMessageUpdateEntityData.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageSyncGunPack.TYPE, ServerMessageSyncGunPack.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageGunDraw.TYPE, ServerMessageGunDraw.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageGunFire.TYPE, ServerMessageGunFire.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageGunFireSelect.TYPE, ServerMessageGunFireSelect.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageGunMelee.TYPE, ServerMessageGunMelee.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageGunReload.TYPE, ServerMessageGunReload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageGunShoot.TYPE, ServerMessageGunShoot.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ServerMessageSyncBaseTimestamp.TYPE, ServerMessageSyncBaseTimestamp.CODEC);
-        // Extra spawn data payload
-        IEntityAdditionalSpawnData.registerPayload();
+    @FunctionalInterface
+    public interface C2SHandler<T extends FabricPacket> {
+        void handle(T packet, ServerPlayer player, PacketSender responseSender);
+    }
+
+    @FunctionalInterface
+    public interface S2CHandler<T extends FabricPacket> {
+        void handle(T packet, LocalPlayer player, PacketSender responseSender);
+    }
+
+    private static final Map<net.minecraft.resources.Identifier, Long> CLIENT_RATE_LIMITS = new HashMap<>();
+    private static final long AIM_PACKET_MIN_INTERVAL_MS = 50L;
+    private static final long CRAWL_PACKET_MIN_INTERVAL_MS = 100L;
+
+    private static boolean allowClientPacket(net.minecraft.resources.Identifier id, long intervalMs) {
+        long now = System.currentTimeMillis();
+        synchronized (CLIENT_RATE_LIMITS) {
+            Long previous = CLIENT_RATE_LIMITS.get(id);
+            if (previous != null && now - previous < intervalMs) {
+                return false;
+            }
+            CLIENT_RATE_LIMITS.put(id, now);
+            return true;
+        }
+    }
+
+    private static <T extends FabricPacket> void registerC2S(PacketType<T> type, C2SHandler<T> handler) {
+        PayloadTypeRegistry.serverboundPlay().register(type.payloadType(), type.codec());
+        ServerPlayNetworking.registerGlobalReceiver(type.payloadType(),
+                (payload, context) -> handler.handle(payload, context.player(), context.responseSender()));
+    }
+
+    private static <T extends FabricPacket> void registerS2CType(PacketType<T> type) {
+        PayloadTypeRegistry.clientboundPlay().register(type.payloadType(), type.codec());
+    }
+
+    @Environment(EnvType.CLIENT)
+    private static <T extends FabricPacket> void registerS2CReceiver(PacketType<T> type, S2CHandler<T> handler) {
+        ClientPlayNetworking.registerGlobalReceiver(type.payloadType(),
+                (payload, context) -> handler.handle(payload, (LocalPlayer) context.player(), context.responseSender()));
     }
 
     public static void registerC2SPackets() {
-        registerPayloads();
+        registerC2S(ClientMessagePlayerShoot.TYPE, ClientMessagePlayerShoot::handle);
+        registerC2S(ClientMessagePlayerReloadGun.TYPE, ClientMessagePlayerReloadGun::handle);
+        registerC2S(ClientMessagePlayerCancelReload.TYPE, ClientMessagePlayerCancelReload::handle);
+        registerC2S(ClientMessagePlayerFireSelect.TYPE, ClientMessagePlayerFireSelect::handle);
+        registerC2S(ClientMessagePlayerAim.TYPE, ClientMessagePlayerAim::handle);
+        registerC2S(ClientMessagePlayerCrawl.TYPE, ClientMessagePlayerCrawl::handle);
+        registerC2S(ClientMessagePlayerDrawGun.TYPE, ClientMessagePlayerDrawGun::handle);
+        registerC2S(ClientMessageCraft.TYPE, ClientMessageCraft::handle);
+        registerC2S(ClientMessageCsgoAction.TYPE, ClientMessageCsgoAction::handle);
+        registerC2S(ClientMessagePlayerZoom.TYPE, ClientMessagePlayerZoom::handle);
+        registerC2S(ClientMessageRefitGun.TYPE, ClientMessageRefitGun::handle);
+        registerC2S(ClientMessageUnloadAttachment.TYPE, ClientMessageUnloadAttachment::handle);
+        registerC2S(ClientMessagePlayerBoltGun.TYPE, ClientMessagePlayerBoltGun::handle);
+        registerC2S(ClientMessagePlayerMelee.TYPE, ClientMessagePlayerMelee::handle);
+        registerC2S(ClientMessageMeleeAttack.TYPE, ClientMessageMeleeAttack::handle);
+        registerC2S(ClientMessageThrow.TYPE, ClientMessageThrow::handle);
+        registerC2S(ClientMessageBombPlant.TYPE, ClientMessageBombPlant::handle);
+        registerC2S(ClientMessageBombCancelPlant.TYPE, ClientMessageBombCancelPlant::handle);
+        registerC2S(ClientMessageBombDefuse.TYPE, ClientMessageBombDefuse::handle);
+        registerC2S(ClientMessageBombCancelDefuse.TYPE, ClientMessageBombCancelDefuse::handle);
+        registerC2S(ClientMessageCsgoWalk.TYPE, ClientMessageCsgoWalk::handle);
+        registerC2S(ClientMessageSyncBaseTimestamp.TYPE, ClientMessageSyncBaseTimestamp::handle);
+        registerC2S(ClientMessageLaserColor.TYPE, ClientMessageLaserColor::handle);
 
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerShoot.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerReloadGun.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerCancelReload.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerFireSelect.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerAim.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerCrawl.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerDrawGun.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessageCraft.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerZoom.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessageRefitGun.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessageUnloadAttachment.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerBoltGun.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessagePlayerMelee.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessageSyncBaseTimestamp.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ServerPlayNetworking.registerGlobalReceiver(ClientMessageLaserColor.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
+        // S2C 的 payload 编解码器必须在服务端也注册（发送侧），接收器仅客户端注册
+        registerS2CType(ServerMessageSound.TYPE);
+        registerS2CType(ServerMessageCraft.TYPE);
+        registerS2CType(ServerMessageRefreshRefitScreen.TYPE);
+        registerS2CType(ServerMessageOpenWorkbench.TYPE);
+        registerS2CType(ServerMessageCsgoSnapshot.TYPE);
+        registerS2CType(ServerMessageCsgoMatchHud.TYPE);
+        registerS2CType(ServerMessageBridgeBallisticTrail.TYPE);
+        registerS2CType(ServerMessageBridgeBlockImpacts.TYPE);
+        registerS2CType(ServerMessageBridgeThrowableState.TYPE);
+        registerS2CType(ServerMessageSmokeVolumeV1.TYPE);
+        registerS2CType(ServerMessageCs2FlashV1.TYPE);
+        registerS2CType(ServerMessageBombStateV1.TYPE);
+        registerS2CType(ServerMessageCorpseV1.TYPE);
+        registerS2CType(ServerMessageBombPlantState.TYPE);
+        registerS2CType(ServerMessageSwapItem.TYPE);
+        registerS2CType(ServerMessageLevelUp.TYPE);
+        registerS2CType(ServerMessageGunHurt.TYPE);
+        registerS2CType(ServerMessageGunKill.TYPE);
+        registerS2CType(ServerMessageUpdateEntityData.TYPE);
+        registerS2CType(ServerMessageSyncGunPack.TYPE);
+        registerS2CType(ServerMessageSyncGunPackChunk.TYPE);
+        registerS2CType(ServerMessageClientIndexReady.TYPE);
+        registerS2CType(ServerMessageMeleeAttackAccepted.TYPE);
+        registerS2CType(ServerMessageGunDraw.TYPE);
+        registerS2CType(ServerMessageGunFire.TYPE);
+        registerS2CType(ServerMessageGunFireSelect.TYPE);
+        registerS2CType(ServerMessageGunMelee.TYPE);
+        registerS2CType(ServerMessageGunReload.TYPE);
+        registerS2CType(ServerMessageGunShoot.TYPE);
+        registerS2CType(ServerMessageSyncBaseTimestamp.TYPE);
+        PayloadTypeRegistry.clientboundPlay().register(IEntityAdditionalSpawnData.ExtraDataPayload.TYPE, IEntityAdditionalSpawnData.ExtraDataPayload.STREAM_CODEC);
 
         HandshakeNetworking.register(AcknowledgeC2SPacket.ID, AcknowledgeC2SPacket.class);
-        HandshakeNetworking.register(SyncedEntityDataMappingS2CPacket.ID, SyncedEntityDataMappingS2CPacket.class, SyncedEntityDataMappingS2CPacket::new);
+        HandshakeNetworking.register(SyncedEntityDataMappingS2CPacket.TYPE, SyncedEntityDataMappingS2CPacket.class);
     }
 
     @Environment(EnvType.CLIENT)
     public static void registerS2CPackets() {
-        ClientPlayNetworking.registerGlobalReceiver(IEntityAdditionalSpawnData.EXTRA_DATA_TYPE, (payload, context) -> {
-            context.client().execute(() -> {
-                Entity entity = Objects.requireNonNull(context.client().level).getEntity(payload.entityId());
-                if (entity instanceof IEntityAdditionalSpawnData extra) {
-                    FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.wrappedBuffer(payload.data()));
-                    extra.readSpawnData(buf);
-                    buf.release();
-                }
-            });
+        ClientPlayNetworking.registerGlobalReceiver(IEntityAdditionalSpawnData.ExtraDataPayload.TYPE, (payload, context) -> {
+            Entity entity = Objects.requireNonNull(context.client().level).getEntity(payload.entityId());
+            if (entity instanceof IEntityAdditionalSpawnData extra) {
+                extra.readSpawnData(payload.toBuf());
+            }
         });
 
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageSound.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageCraft.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageRefreshRefitScreen.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageSwapItem.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageLevelUp.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageGunHurt.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageGunKill.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageUpdateEntityData.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageSyncGunPack.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageGunDraw.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageGunFire.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageGunFireSelect.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageGunMelee.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageGunReload.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageGunShoot.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
-        ClientPlayNetworking.registerGlobalReceiver(ServerMessageSyncBaseTimestamp.TYPE, (msg, ctx) -> msg.handle(ctx.player(), ctx.responseSender()));
+        registerS2CReceiver(ServerMessageSound.TYPE, ServerMessageSound::handle);
+        registerS2CReceiver(ServerMessageCraft.TYPE, ServerMessageCraft::handle);
+        registerS2CReceiver(ServerMessageRefreshRefitScreen.TYPE, ServerMessageRefreshRefitScreen::handle);
+        registerS2CReceiver(ServerMessageOpenWorkbench.TYPE, ServerMessageOpenWorkbench::handle);
+        registerS2CReceiver(ServerMessageCsgoSnapshot.TYPE, ServerMessageCsgoSnapshot::handle);
+        registerS2CReceiver(ServerMessageCsgoMatchHud.TYPE, ServerMessageCsgoMatchHud::handle);
+        registerS2CReceiver(ServerMessageBridgeBallisticTrail.TYPE, ServerMessageBridgeBallisticTrail::handle);
+        registerS2CReceiver(ServerMessageBridgeBlockImpacts.TYPE, ServerMessageBridgeBlockImpacts::handle);
+        registerS2CReceiver(ServerMessageBridgeThrowableState.TYPE, ServerMessageBridgeThrowableState::handle);
+        registerS2CReceiver(ServerMessageSmokeVolumeV1.TYPE, ServerMessageSmokeVolumeV1::handle);
+        registerS2CReceiver(ServerMessageCs2FlashV1.TYPE, ServerMessageCs2FlashV1::handle);
+        registerS2CReceiver(ServerMessageBombStateV1.TYPE, ServerMessageBombStateV1::handle);
+        registerS2CReceiver(ServerMessageCorpseV1.TYPE, ServerMessageCorpseV1::handle);
+        registerS2CReceiver(ServerMessageBombPlantState.TYPE, ServerMessageBombPlantState::handle);
+        registerS2CReceiver(ServerMessageSwapItem.TYPE, ServerMessageSwapItem::handle);
+        registerS2CReceiver(ServerMessageLevelUp.TYPE, ServerMessageLevelUp::handle);
+        registerS2CReceiver(ServerMessageGunHurt.TYPE, ServerMessageGunHurt::handle);
+        registerS2CReceiver(ServerMessageGunKill.TYPE, ServerMessageGunKill::handle);
+        registerS2CReceiver(ServerMessageUpdateEntityData.TYPE, ServerMessageUpdateEntityData::handle);
+        registerS2CReceiver(ServerMessageSyncGunPack.TYPE, ServerMessageSyncGunPack::handle);
+        registerS2CReceiver(ServerMessageSyncGunPackChunk.TYPE, ServerMessageSyncGunPackChunk::handle);
+        registerS2CReceiver(ServerMessageClientIndexReady.TYPE, ServerMessageClientIndexReady::handle);
+        registerS2CReceiver(ServerMessageMeleeAttackAccepted.TYPE, ServerMessageMeleeAttackAccepted::handle);
+        registerS2CReceiver(ServerMessageGunDraw.TYPE, ServerMessageGunDraw::handle);
+        registerS2CReceiver(ServerMessageGunFire.TYPE, ServerMessageGunFire::handle);
+        registerS2CReceiver(ServerMessageGunFireSelect.TYPE, ServerMessageGunFireSelect::handle);
+        registerS2CReceiver(ServerMessageGunMelee.TYPE, ServerMessageGunMelee::handle);
+        registerS2CReceiver(ServerMessageGunReload.TYPE, ServerMessageGunReload::handle);
+        registerS2CReceiver(ServerMessageGunShoot.TYPE, ServerMessageGunShoot::handle);
+        registerS2CReceiver(ServerMessageSyncBaseTimestamp.TYPE, ServerMessageSyncBaseTimestamp::handle);
     }
 
-    @SuppressWarnings("UnstableApiUsage")
     @Environment(EnvType.CLIENT)
-    static <T extends IHandshakeMessage> void registerHandshake(Identifier id, Function<FriendlyByteBuf, T> reader) {
-        ClientLoginNetworking.registerGlobalReceiver(id, (client, handler, buf, listenerAdder) -> {
-            T packet = reader.apply(buf);
+    static <T extends IHandshakeMessage> void registerHandshake(PacketType<T> type) {
+        ClientLoginNetworking.registerGlobalReceiver(type.getId(), (client, handler, buf, listenerAdder) -> {
+            T packet = type.read(buf);
             Connection connection = ((ClientHandshakePacketListenerImplAccessor) handler).getConnection();
             IHandshakeMessage.IResponsePacket responsePacket = packet.handle(connection, listenerAdder);
             FriendlyByteBuf response = FriendlyByteBufs.create();
@@ -138,37 +194,43 @@ public class NetworkHandler {
         });
     }
 
-    public static void sendToClientPlayer(CustomPacketPayload message, ServerPlayer player) {
-        ServerPlayNetworking.send(player, message);
+    public static <T extends FabricPacket> void sendToServer(T packet) {
+        ClientPlayNetworking.send(packet);
     }
 
-    /**
-     * 发送给所有监听此实体的玩家
-     */
-    public static void sendToTrackingEntityAndSelf(Entity centerEntity, CustomPacketPayload message) {
-        if (centerEntity instanceof ServerPlayer player) {
-            sendToClientPlayer(message, player);
+    public static <T extends FabricPacket> boolean sendToServerRateLimited(T packet, long intervalMs) {
+        if (!allowClientPacket(packet.getType().getId(), intervalMs)) {
+            return false;
         }
-        sendToTrackingEntity(message, centerEntity);
+        ClientPlayNetworking.send(packet);
+        return true;
     }
 
-    public static void sendToAllPlayers(CustomPacketPayload message, MinecraftServer server) {
-        for (ServerPlayer player : PlayerLookup.all(server)) {
-            ServerPlayNetworking.send(player, message);
+
+    public static <T extends FabricPacket> void sendToClientPlayer(T packet, ServerPlayer player) {
+        ServerPlayNetworking.send(player, packet);
+    }
+
+    public static <T extends FabricPacket> void sendToTrackingEntity(T packet, Entity entity) {
+        for (ServerPlayer player : PlayerLookup.tracking(entity)) {
+            ServerPlayNetworking.send(player, packet);
+        }
+        if (entity instanceof ServerPlayer serverPlayer) {
+            ServerPlayNetworking.send(serverPlayer, packet);
         }
     }
 
-    public static void sendToTrackingEntity(CustomPacketPayload message, final Entity centerEntity) {
-        for (ServerPlayer player : PlayerLookup.tracking(centerEntity)) {
-            ServerPlayNetworking.send(player, message);
-        }
-    }
-
-    public static void sendToDimension(CustomPacketPayload message, final Entity centerEntity) {
-        if (centerEntity.level() instanceof ServerLevel serverLevel) {
+    public static <T extends FabricPacket> void sendToDimension(T packet, Entity entity) {
+        if (entity.level() instanceof ServerLevel serverLevel) {
             for (ServerPlayer player : PlayerLookup.level(serverLevel)) {
-                ServerPlayNetworking.send(player, message);
+                ServerPlayNetworking.send(player, packet);
             }
+        }
+    }
+
+    public static <T extends FabricPacket> void sendToAllPlayers(T packet, MinecraftServer server) {
+        for (ServerPlayer player : PlayerLookup.all(server)) {
+            ServerPlayNetworking.send(player, packet);
         }
     }
 }

@@ -1,19 +1,27 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/iron",
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
       "count": 36
     },
     {
-      "item": "#c:ingots/gold",
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
       "count": 16
     },
     {
-      "item": "#c:gems/quartz",
+      "item": {
+        "tag": "tacz:gems/quartz"
+      },
       "count": 8
     },
     {
-      "item": "#c:gems/diamond",
+      "item": {
+        "tag": "tacz:gems/diamond"
+      },
       "count": 5
     }
   ],

@@ -1,0 +1,7 @@
+{
+  "name": "cs2_wt.gun.glock_18.name",
+  "display": "cs2_wt:glock_18_display",
+  "data": "cs2_wt:glock_18_data",
+  "tooltip": "cs2_wt.gun.glock_18.desc",
+  "type": "pistol"
+}

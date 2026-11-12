@@ -14,6 +14,8 @@ public class GunSmithTableResult {
     public static final String AMMO = "ammo";
     public static final String ATTACHMENT = "attachment";
     public static final String CUSTOM = "custom";
+    /** 瑶光：LR 投掷物兼容（C4 等）的工作台产物类型，见 RawGunTableResult#getThrowableStack。 */
+    public static final String THROWABLE = "throwable";
 
     private ItemStack result = ItemStack.EMPTY;
     private Identifier group = null;

@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/iron"
+      },
+      "count": 69
+    },
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 6
+    },
+    {
+      "item": {
+        "item": "minecraft:quartz"
+      },
+      "count": 75
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 50
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "cs2guns:usp_yeshou"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

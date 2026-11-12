@@ -3,6 +3,9 @@ package com.tacz.guns.client.resource;
 import cn.sh1rocu.tacz.TaCZFabric;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.client.animation.gltf.AnimationStructure;
 import com.tacz.guns.api.vmlib.LuaAnimationConstant;
@@ -20,24 +23,27 @@ import com.tacz.guns.client.resource.pojo.display.ammo.AmmoDisplay;
 import com.tacz.guns.client.resource.pojo.display.attachment.AttachmentDisplay;
 import com.tacz.guns.client.resource.pojo.display.block.BlockDisplay;
 import com.tacz.guns.client.resource.pojo.display.gun.GunDisplay;
+import com.tacz.guns.client.resource.pojo.display.throwable.ThrowableDisplay;
 import com.tacz.guns.client.resource.pojo.model.BedrockModelPOJO;
 import com.tacz.guns.client.resource.pojo.model.CubesItem;
 import com.tacz.guns.client.resource.serialize.AnimationKeyframesSerializer;
 import com.tacz.guns.client.resource.serialize.ItemStackSerializer;
 import com.tacz.guns.client.resource.serialize.SoundEffectKeyframesSerializer;
 import com.tacz.guns.client.resource.serialize.Vector3fSerializer;
+import com.tacz.guns.config.client.ResourceConfig;
 import com.tacz.guns.resource.CommonAssetsManager;
-import com.tacz.guns.resource.serialize.IdentifierSerializer;
 import com.tacz.guns.resource.manager.LazyJsonDataManager;
 import com.tacz.guns.resource.manager.ScriptManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
+import net.minecraft.client.resources.model.cuboid.ItemTransforms;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier;
-import net.minecraft.server.packs.resources.PreparableReloadListener.SharedState;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -58,25 +64,27 @@ import java.util.function.Consumer;
 @Environment(EnvType.CLIENT)
 public enum ClientAssetsManager {
     INSTANCE;
-    public static final Gson GSON = new GsonBuilder()
-            .setStrictness(com.google.gson.Strictness.LENIENT)
-            .registerTypeAdapter(Identifier.class, new IdentifierSerializer())
+    public static final Gson GSON = new GsonBuilder().registerTypeAdapter(Identifier.class, new com.tacz.guns.resource.serialize.IdentifierSerializer())
             .registerTypeAdapter(CubesItem.class, new CubesItem.Deserializer())
             .registerTypeAdapter(Vector3f.class, new Vector3fSerializer())
             .registerTypeAdapter(CommonTransformObject.class, new CommonTransformObject.Serializer())
             .registerTypeAdapter(ItemStack.class, new ItemStackSerializer())
             .registerTypeAdapter(AnimationKeyframes.class, new AnimationKeyframesSerializer())
             .registerTypeAdapter(SoundEffectKeyframes.class, new SoundEffectKeyframesSerializer())
+            .registerTypeAdapter(ItemTransforms.class, new ItemTransforms.Deserializer())
+            .registerTypeAdapter(ItemTransform.class, new ItemTransform.Deserializer())
             .create();
 
     // 枪械展示数据
     private DisplayManager<GunDisplay> gunDisplay;
+    private DisplayManager<GunDisplay> meleeDisplay;
     // 弹药展示数据
     private DisplayManager<AmmoDisplay> ammoDisplay;
     // 配件展示数据
     private DisplayManager<AttachmentDisplay> attachmentDisplay;
     // 方块展示数据
     private DisplayManager<BlockDisplay> blockDisplay;
+    private DisplayManager<ThrowableDisplay> throwableDisplay;
     // 原始基岩版模型
     private LazyJsonDataManager<BedrockModelPOJO> bedrockModel;
     // 基岩版模型动画
@@ -96,14 +104,29 @@ public enum ClientAssetsManager {
         if (listeners == null) {
             listeners = new ArrayList<>();
             gunDisplay = register(new DisplayManager<>(GunDisplay.class, GSON, "display/guns", "GunDisplayLoader"));
+            meleeDisplay = register(new DisplayManager<>(GunDisplay.class, GSON, "display/melee", "MeleeDisplayLoader") {
+                @Override
+                protected GunDisplay parseJson(JsonElement element) {
+                    if (!element.isJsonObject()) throw new JsonParseException("Expected melee display to be an object");
+                    JsonObject adapted = element.getAsJsonObject().deepCopy();
+                    if (adapted.has("slot_texture") && !adapted.has("slot")) {
+                        adapted.add("slot", adapted.get("slot_texture"));
+                    }
+                    if (adapted.has("transforms")) {
+                        GunMod.LOGGER.debug("LR melee display uses upstream transforms; TACZ positioning nodes remain authoritative");
+                    }
+                    return super.parseJson(adapted);
+                }
+            });
             ammoDisplay = register(new DisplayManager<>(AmmoDisplay.class, GSON, "display/ammo", "AmmoDisplayLoader"));
             attachmentDisplay = register(new DisplayManager<>(AttachmentDisplay.class, GSON, "display/attachments", "AttachmentDisplayLoader"));
             blockDisplay = register(new DisplayManager<>(BlockDisplay.class, GSON, "display/blocks", "BlockDisplayLoader"));
+            throwableDisplay = register(new DisplayManager<>(ThrowableDisplay.class, GSON, "display/throwable", "ThrowableDisplayLoader"));
 
             bedrockModel = register(new LazyJsonDataManager<>(BedrockModelPOJO.class, GSON, "geo_models", "BedrockModelLoader",
-                    id -> GunMod.MOD_ID.equals(id.getNamespace())));
+                    ClientAssetsManager::isAuditedModelNamespace));
             bedrockAnimation = register(new LazyJsonDataManager<>(BedrockAnimationFile.class, GSON, new FileToIdConverter("animations", ".animation.json"),
-                    "BedrockAnimationLoader", id -> GunMod.MOD_ID.equals(id.getNamespace())));
+                    "BedrockAnimationLoader", ClientAssetsManager::isAuditedModelNamespace));
             gltfAnimation = register(new GltfManager());
             scriptManager = register(new ScriptManager(new FileToIdConverter("scripts", ".lua"), libList));
             packInfo = register(new PackInfoManager());
@@ -116,8 +139,13 @@ public enum ClientAssetsManager {
                 }
 
                 @Override
-                public CompletableFuture<Void> reload(SharedState sharedState, Executor backgroundExecutor, PreparationBarrier barrier, Executor gameExecutor) {
-                    return barrier.wait(null).thenRunAsync(ClientIndexManager::reload, gameExecutor);
+                public CompletableFuture<Void> reload(net.minecraft.server.packs.resources.PreparableReloadListener.SharedState sharedState, Executor backgroundExecutor, PreparationBarrier barrier, Executor gameExecutor) {
+                    return barrier.wait(Void.TYPE).thenRunAsync(() -> {
+                        long started = com.tacz.guns.util.TaczPerf.start();
+                        ClientIndexManager.reload();
+                        LrTacticalCreativeRefresh.request();
+                        com.tacz.guns.util.TaczPerf.end("client-index-reload", started);
+                    }, gameExecutor);
                 }
             });
         }
@@ -129,13 +157,36 @@ public enum ClientAssetsManager {
         return listener;
     }
 
+    private static final Set<String> AUDITED_MODEL_NAMESPACES = Set.of(
+            GunMod.MOD_ID, "lrtactical", "cs2_wt", "vvip", "vvipx", "wemql_knife");
+
+    private static boolean isAuditedModelNamespace(Identifier id) {
+        if (id == null || !AUDITED_MODEL_NAMESPACES.contains(id.getNamespace())) {
+            return false;
+        }
+        try {
+            return ResourceConfig.ENABLE_EAGER_AUDITED_MODELS != null && ResourceConfig.ENABLE_EAGER_AUDITED_MODELS.get();
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
     @Nullable
     public GunDisplay getGunDisplay(Identifier id) {
         return gunDisplay.getData(id);
     }
 
+    @Nullable
+    public GunDisplay getMeleeDisplay(Identifier id) {
+        return meleeDisplay.getData(id);
+    }
+
     public Set<Map.Entry<Identifier, GunDisplay>> getGunDisplays() {
         return gunDisplay.getAllData().entrySet();
+    }
+
+    public Set<Map.Entry<Identifier, GunDisplay>> getMeleeDisplays() {
+        return meleeDisplay.getAllData().entrySet();
     }
 
     public Set<Identifier> getGunDisplayIds() {
@@ -155,6 +206,11 @@ public enum ClientAssetsManager {
     @Nullable
     public BlockDisplay getBlockDisplay(Identifier id) {
         return blockDisplay.getData(id);
+    }
+
+    @Nullable
+    public ThrowableDisplay getThrowableDisplay(Identifier id) {
+        return throwableDisplay.getData(id);
     }
 
     @Nullable

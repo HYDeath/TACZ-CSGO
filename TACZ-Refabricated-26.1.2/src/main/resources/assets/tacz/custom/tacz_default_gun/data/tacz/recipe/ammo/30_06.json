@@ -1,19 +1,24 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/copper",
-      "count": 20
+      "item": {
+        "tag": "tacz:ingots/copper"
+      },
+      "count": 72
     },
     {
-      "item": "#c:gunpowders",
-      "count": 6
+      "item": {
+        "tag": "tacz:gunpowder"
+      },
+      "count": 27
     }
   ],
   "result": {
     "type": "ammo",
     "group": "lc_specialized",
     "id": "tacz:30_06",
-    "count": 32
+    "count": 6
   },
-  "type": "tacz:gun_smith_table_crafting"
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
 }

@@ -14,6 +14,7 @@ import com.tacz.guns.resource.pojo.data.attachment.Modifier;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -91,9 +92,9 @@ public class RpmModifier implements IAttachmentModifier<Modifier, Integer> {
                 double eval = AttachmentPropertyManager.eval(value, 300);
                 int rpm = (int) Math.round(eval);
                 if (rpm > 300) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.rpm.increase").withStyle(style -> style.withColor(0x55FF55)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.rpm.increase").withStyle(ChatFormatting.GREEN));
                 } else if (rpm < 300) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.rpm.decrease").withStyle(style -> style.withColor(0xFF5555)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.rpm.decrease").withStyle(ChatFormatting.RED));
                 }
             }
         }

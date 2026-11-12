@@ -1,13 +1,15 @@
 package com.tacz.guns.client.init;
 
-import com.tacz.guns.GunMod;
 import com.tacz.guns.api.client.other.ThirdPersonManager;
 import com.tacz.guns.client.gui.overlay.GunHudOverlay;
 import com.tacz.guns.client.gui.overlay.HeatBarOverlay;
 import com.tacz.guns.client.gui.overlay.InteractKeyTextOverlay;
 import com.tacz.guns.client.gui.overlay.KillAmountOverlay;
-import com.tacz.guns.client.gui.overlay.ScopeMaskDebugOverlay;
 import com.tacz.guns.client.input.*;
+import com.tacz.guns.csgo.client.CsgoBuyKey;
+import com.tacz.guns.csgo.client.CsgoLobbyKey;
+import com.tacz.guns.csgo.client.CsgoMatchHudOverlay;
+import com.tacz.guns.csgo.client.CsgoWalkKey;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.tooltip.ClientAmmoBoxTooltip;
 import com.tacz.guns.client.tooltip.ClientAttachmentItemTooltip;
@@ -20,24 +22,34 @@ import com.tacz.guns.compat.immediatelyfast.ImmediatelyFastCompat;
 import com.tacz.guns.compat.playeranimator.PlayerAnimatorCompat;
 import com.tacz.guns.compat.shouldersurfing.ShoulderSurfingCompat;
 import com.tacz.guns.compat.zoomify.ZoomifyCompat;
+import com.tacz.guns.init.ModItems;
 import com.tacz.guns.inventory.tooltip.AmmoBoxTooltip;
 import com.tacz.guns.inventory.tooltip.AttachmentItemTooltip;
 import com.tacz.guns.inventory.tooltip.BlockItemTooltip;
 import com.tacz.guns.inventory.tooltip.GunTooltip;
+import com.tacz.guns.item.AmmoBoxItem;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
+
 import net.minecraft.server.packs.PackType;
 
 @Environment(EnvType.CLIENT)
 public class ClientSetupEvent {
+    private static boolean initialized;
+
     public static void init() {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
         registerKeyMappings();
         registerClientTooltips();
         registerGuiOverlays();
@@ -46,22 +58,29 @@ public class ClientSetupEvent {
     }
 
     public static void registerKeyMappings() {
-        // 注册键位 (26.2: MKB 不可用，直接注册 KeyMapping)
-        KeyMappingHelper.registerKeyMapping(InspectKey.INSPECT_KEY);
-        KeyMappingHelper.registerKeyMapping(ReloadKey.RELOAD_KEY);
-        KeyMappingHelper.registerKeyMapping(ShootKey.SHOOT_KEY);
-        KeyMappingHelper.registerKeyMapping(InteractKey.INTERACT_KEY);
-        KeyMappingHelper.registerKeyMapping(FireSelectKey.FIRE_SELECT_KEY);
-        KeyMappingHelper.registerKeyMapping(AimKey.AIM_KEY);
-        KeyMappingHelper.registerKeyMapping(CrawlKey.CRAWL_KEY);
-        KeyMappingHelper.registerKeyMapping(RefitKey.REFIT_KEY);
-        KeyMappingHelper.registerKeyMapping(ZoomKey.ZOOM_KEY);
-        KeyMappingHelper.registerKeyMapping(MeleeKey.MELEE_KEY);
-        KeyMappingHelper.registerKeyMapping(ConfigKey.OPEN_CONFIG_KEY);
+        // 注册键位
+        registerKeyBinding(InspectKey.INSPECT_KEY);
+        registerKeyBinding(ReloadKey.RELOAD_KEY);
+        registerKeyBinding(ShootKey.SHOOT_KEY);
+        registerKeyBinding(InteractKey.INTERACT_KEY);
+        registerKeyBinding(FireSelectKey.FIRE_SELECT_KEY);
+        registerKeyBinding(AimKey.AIM_KEY);
+        registerKeyBinding(CrawlKey.CRAWL_KEY);
+        registerKeyBinding(RefitKey.REFIT_KEY);
+        registerKeyBinding(ZoomKey.ZOOM_KEY);
+        registerKeyBinding(MeleeKey.MELEE_KEY);
+        registerKeyBinding(ConfigKey.OPEN_CONFIG_KEY);
+        registerKeyBinding(CsgoBuyKey.BUY_KEY);
+        registerKeyBinding(CsgoLobbyKey.OPEN_KEY);
+        registerKeyBinding(CsgoWalkKey.WALK_KEY);
+    }
+
+    private static void registerKeyBinding(KeyMapping keyMapping) {
+        KeyMappingHelper.registerKeyMapping(keyMapping);
     }
 
     public static void registerClientTooltips() {
-        // 注册文本提示 (26.2: TooltipComponentCallback → ClientTooltipComponentCallback)
+        // 注册文本提示
         ClientTooltipComponentCallback.EVENT.register(tooltip -> {
             if (tooltip instanceof GunTooltip gunTooltip) {
                 return new ClientGunTooltip(gunTooltip);
@@ -75,40 +94,45 @@ public class ClientSetupEvent {
             if (tooltip instanceof BlockItemTooltip blockItemTooltip) {
                 return new ClientBlockItemTooltip(blockItemTooltip);
             }
-            if (tooltip instanceof me.xjqsh.lrtactical.inventory.tooltip.ThrowableTooltip throwableTooltip) {
-                return new me.xjqsh.lrtactical.client.tooltip.ClientThrowableTooltip(throwableTooltip);
-            }
-            if (tooltip instanceof me.xjqsh.lrtactical.inventory.tooltip.MeleeTooltip meleeTooltip) {
-                return new me.xjqsh.lrtactical.client.tooltip.ClientMeleeTooltip(meleeTooltip);
-            }
-            if (tooltip instanceof me.xjqsh.lrtactical.inventory.tooltip.ConsumableTooltip consumableTooltip) {
-                return new me.xjqsh.lrtactical.client.tooltip.ClientConsumableTooltip(consumableTooltip);
-            }
             return null;
         });
     }
 
     public static void registerGuiOverlays() {
-        HudElementRegistry.addLast(id("gun_hud"), (graphics, deltaTracker) -> GunHudOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
-        HudElementRegistry.addLast(id("heat_bar"), (graphics, deltaTracker) -> HeatBarOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
-        HudElementRegistry.addLast(id("interact_key_text"), (graphics, deltaTracker) -> InteractKeyTextOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
-        HudElementRegistry.addLast(id("kill_amount"), (graphics, deltaTracker) -> KillAmountOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
-        // 【Step 1 调试】瞄具掩码预览，由 RenderConfig.SCOPE_MASK_DEBUG 控制，默认关闭。
-        HudElementRegistry.addLast(id("scope_mask_debug"), (graphics, deltaTracker) -> ScopeMaskDebugOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
-    }
-
-    private static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(GunMod.MOD_ID, path);
+        // 注册 HUD
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:csgo_match_hud"),
+                (graphics, delta) -> CsgoMatchHudOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:csgo_toast"),
+                (graphics, delta) -> com.tacz.guns.csgo.client.CsgoToastOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:gun_hud"),
+                (graphics, delta) -> GunHudOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:heat_bar"),
+                (graphics, delta) -> HeatBarOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:interact_key"),
+                (graphics, delta) -> InteractKeyTextOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:kill_amount"),
+                (graphics, delta) -> KillAmountOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.addLast(Identifier.parse("tacz:csgo_freecam"),
+                (graphics, delta) -> com.tacz.guns.csgo.client.CsgoFreecamOverlay.render(
+                        graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.addLast(Identifier.parse("tacz:cs2_flash"),
+                (graphics, delta) -> com.tacz.guns.client.bridge.Cs2FlashOverlay.render(
+                        graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.addLast(Identifier.parse("tacz:csgo_health"),
+                (graphics, delta) -> com.tacz.guns.csgo.client.CsgoHealthHudOverlay.render(
+                        graphics, delta.getGameTimeDeltaPartialTick(true)));
     }
 
     public static void onClientSetup() {
         // 注册自己的的硬编码第三人称动画
         ThirdPersonManager.registerDefault();
 
-        // 26.2 已解决: ColorProviderRegistry.ITEM 与 ItemProperties 均已移除。
-        // 弹药箱染色改由 items/ammo_box.json 模型里的 minecraft:dye tint 完成；
-        // 变体选择改由 minecraft:select + tacz:ammo_statue 属性完成
-        // （属性实现见 AmmoBoxStatueProperty，注册点在 TaCZFabricClient）。
+        // 注册颜色
+        // 26.1.2: ColorProviderRegistry 已移除；弹药箱染色 tint 待迁移到数据驱动 item model tint source
+
+        // 注册变种
+        // noinspection deprecation
+        // 26.1.2: ItemProperties 已被数据驱动 item model properties 取代, 弹药箱变种改由资源包 select property 定义
 
         // 初始化自己的枪包下载器
 //       ClientGunPackDownloadManager.init();

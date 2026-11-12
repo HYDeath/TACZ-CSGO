@@ -5,11 +5,12 @@ import com.tacz.guns.GunMod;
 import com.tacz.guns.block.TargetBlock;
 import com.tacz.guns.config.common.OtherConfig;
 import com.tacz.guns.init.ModBlocks;
-import com.tacz.guns.init.ModSounds;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -265,9 +266,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
             }
         }
         if (this.name != null) {
-            output.putString(CUSTOM_NAME_TAG, net.minecraft.network.chat.ComponentSerialization.CODEC
-                    .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, this.name)
-                    .result().map(Object::toString).orElse(""));
+            output.store(CUSTOM_NAME_TAG, ComponentSerialization.CODEC, this.name);
         }
     }
 
@@ -292,8 +291,8 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
     }
 
     @Override
-    public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider provider) {
-        return saveWithoutMetadata(provider);
+    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
     }
 
     public void refresh() {
@@ -304,8 +303,11 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
         }
     }
 
-    // In Minecraft 26.2+, getRenderBoundingBox() is handled differently
-    // Rendering bounds are now typically managed through BlockEntityRenderers
+    // TODO
+//    @Override
+//    public AABB getRenderBoundingBox() {
+//        return new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 2, 2));
+//    }
 
     public void hit(Level level, BlockState state, BlockHitResult hit, boolean isUpperBlock) {
         if (this.level != null && state.getValue(STAND)) {
@@ -322,7 +324,7 @@ public class TargetBlockEntity extends BlockEntity implements Nameable {
             // 当声音大于 1 时，距离为 = 16 * volume
             float volume = OtherConfig.TARGET_SOUND_DISTANCE.get() / 16.0f;
             volume = Math.max(volume, 0);
-            level.playSound(null, blockPos, ModSounds.TARGET_HIT, SoundSource.BLOCKS, volume, this.level.getRandom().nextFloat() * 0.1F + 0.9F);
+            level.playSound(null, blockPos, com.tacz.guns.init.ModSounds.TARGET_HIT, net.minecraft.sounds.SoundSource.BLOCKS, volume, this.level.getRandom().nextFloat() * 0.1F + 0.9F);
         }
     }
 }

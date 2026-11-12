@@ -1,23 +1,30 @@
 {
   "materials": [
     {
-      "item": "#c:ingots/copper",
-      "count": 15
+      "item": {
+        "tag": "tacz:ingots/copper"
+      },
+      "count": 54
     },
     {
-      "item": "#c:gunpowders",
-      "count": 6
+      "item": {
+        "tag": "tacz:gunpowder"
+      },
+      "count": 27
     },
     {
-      "item": "#c:nuggets/iron",
-      "count": 18
+      "item": {
+        "tag": "tacz:nuggets/iron"
+      },
+      "count": 54
     }
   ],
   "result": {
     "type": "ammo",
     "group": "shotgun_shells",
     "id": "tacz:12g",
-    "count": 18
+    "count": 3
   },
-  "type": "tacz:gun_smith_table_crafting"
+  "type": "tacz:gun_smith_table_crafting",
+  "yaoguang_ammo_cost_scaled": true
 }

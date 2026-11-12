@@ -3,6 +3,7 @@ package com.tacz.guns.api;
 import com.tacz.guns.api.client.other.IThirdPersonAnimation;
 import com.tacz.guns.api.client.other.ThirdPersonManager;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.compat.lrtactical.MeleeCompatItem;
 import com.tacz.guns.client.resource.ClientIndexManager;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientAmmoIndex;
@@ -31,11 +32,15 @@ public final class TimelessAPI {
     public static Optional<GunDisplayInstance> getGunDisplay(ItemStack stack) {
         if (stack.getItem() instanceof IGun iGun) {
             Identifier gunId = iGun.getGunId(stack);
+            if (stack.getItem() instanceof MeleeCompatItem) {
+                return Optional.ofNullable(ClientIndexManager.getOrCreateMeleeDisplay(iGun.getGunDisplayId(stack)));
+            }
             if (getCommonGunIndex(gunId).isEmpty()) {
                 return Optional.empty();
             }
             Identifier displayId = iGun.getGunDisplayId(stack);
-            if (displayId.equals(DefaultAssets.DEFAULT_GUN_DISPLAY_ID)) {
+            if (displayId.equals(DefaultAssets.DEFAULT_GUN_DISPLAY_ID)
+                    || displayId.equals(gunId)) {
                 return getClientGunIndex(gunId).map(ClientGunIndex::getDefaultDisplay);
             } else {
                 return getGunDisplay(displayId, gunId);
@@ -55,7 +60,7 @@ public final class TimelessAPI {
             return getClientGunIndex(fallbackGunId).map(ClientGunIndex::getDefaultDisplay);
         }
 
-        GunDisplayInstance instance = ClientIndexManager.getOrCreateGunDisplay(displayId);
+        GunDisplayInstance instance = ClientIndexManager.GUN_DISPLAY.get(displayId);
         if (instance == null) {
             return getClientGunIndex(fallbackGunId).map(ClientGunIndex::getDefaultDisplay);
         }

@@ -1,31 +1,14 @@
 package com.tacz.guns.util.math;
 
-import com.tacz.guns.util.TaczThreads;
-
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-
+/**
+ * 二阶弹簧。原先每个实例占一条 {@code sleep(6)} 后台循环；现在在调用 {@link #get()} / {@link #update(float)}
+ * 的线程上按经过时间积分，手感参数保持不变。
+ */
 public class SecondOrderDynamics {
-    /**
-     * 每个实例占用一个线程跑 {@link #update()} 死循环，所以池容量必须 >= 实例数。
-     *
-     * <p><b>必须是 daemon 池</b>：{@code update()} 是 {@code while (!stop)} 死循环，
-     * 而 {@code stop()} 全仓从未被调用；同时有 5 个常驻实例。
-     * 原先用的 {@code Thread::new} 会<b>继承创建者线程</b>的 daemon 属性
-     * —— 静态初始化块由谁先触发就随谁，等于把「关闭游戏会不会崩」交给运气。
-     * 一旦摊上非 daemon，这 5 个线程就会卡住 JVM 退出，
-     * 15 秒后 {@code ClientShutdownWatchdog} 发一份崩溃报告。
-     * 详见 {@link TaczThreads}。
-     */
-    public static final ScheduledExecutorService executorService =
-            Executors.newScheduledThreadPool(15, TaczThreads.daemonFactory("tacz-dynamics"));
-
-    static {
-        for (int i = 0; i < 15; i++) {
-            executorService.execute(() -> {
-            });
-        }
-    }
+    private static final float STEP_SECONDS = 0.05f;
+    private static final float STEP_INTERVAL = 0.006f;
+    /** 约 2.4 秒的模拟时长。长时间没读取后再读，弹簧也能收敛到旧线程版本会到达的位置。 */
+    private static final int MAX_STEPS = 400;
 
     private final float k1;
     private final float k2;
@@ -34,10 +17,9 @@ public class SecondOrderDynamics {
     private float py;
     private float pyd;
     private float px;
-
     private float target;
-
-    private boolean stop = false;
+    private long lastNs;
+    private boolean stopped;
 
     /**
      * @param f  Natural frequency
@@ -52,22 +34,25 @@ public class SecondOrderDynamics {
 
         py = px = x0;
         pyd = 0;
-
         target = x0;
-
-        executorService.execute(this::update);
     }
 
-    /**
-     * @return processed y value
-     */
     public float update(float x) {
         target = x;
         return get();
     }
 
+    public float snap(float x) {
+        target = x;
+        px = x;
+        py = x;
+        pyd = 0;
+        lastNs = 0L;
+        return x;
+    }
+
     public float get() {
-        // 修正罕见的 NAN 错误
+        advance();
         if (Float.isNaN(py)) {
             py = 0;
         }
@@ -78,32 +63,41 @@ public class SecondOrderDynamics {
     }
 
     public void stop() {
-        this.stop = true;
+        this.stopped = true;
     }
 
-    private void update() {
-        while (!stop) {
-            // 修正罕见的 NAN 错误
-            if (Float.isNaN(py)) {
-                py = 0;
-            }
-            if (Float.isNaN(pyd)) {
-                pyd = 0;
-            }
-
-            float t = 0.05f;
-            float xd = (target - px) / t;
-            float y = py + t * pyd;
-
-            pyd = pyd + t * (px + k3 * xd - py - k1 * pyd) / k2;
-            px = target;
-            py = y;
-
-            try {
-                Thread.sleep(6);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+    private void advance() {
+        if (stopped) {
+            return;
         }
+        long now = System.nanoTime();
+        if (lastNs == 0L) {
+            lastNs = now;
+            return;
+        }
+        float elapsed = (now - lastNs) / 1_000_000_000f;
+        lastNs = now;
+        if (elapsed <= 0f) {
+            return;
+        }
+        int steps = Math.min(MAX_STEPS, Math.max(1, Math.round(elapsed / STEP_INTERVAL)));
+        for (int i = 0; i < steps; i++) {
+            step();
+        }
+    }
+
+    private void step() {
+        if (Float.isNaN(py)) {
+            py = 0;
+        }
+        if (Float.isNaN(pyd)) {
+            pyd = 0;
+        }
+        float t = STEP_SECONDS;
+        float xd = (target - px) / t;
+        float y = py + t * pyd;
+        pyd = pyd + t * (px + k3 * xd - py - k1 * pyd) / k2;
+        px = target;
+        py = y;
     }
 }

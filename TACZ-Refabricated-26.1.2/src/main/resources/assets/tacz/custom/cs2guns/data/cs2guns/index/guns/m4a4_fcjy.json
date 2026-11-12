@@ -1,0 +1,9 @@
+{
+"name": "cs2guns.gun.m4a4_fcjy.name",
+"display": "cs2guns:m4a4_fcjy_display",
+"data": "cs2guns:cs_m4a4_data",
+"tooltip": "cs2guns.gun.m4a4_fcjy.desc",
+"type": "rifle",
+"item_type": "modern_kinetic",
+"sort": 13
+}

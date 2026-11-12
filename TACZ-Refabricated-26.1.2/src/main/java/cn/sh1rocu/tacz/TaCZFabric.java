@@ -2,11 +2,9 @@ package cn.sh1rocu.tacz;
 
 import cn.sh1rocu.tacz.api.event.*;
 import cn.sh1rocu.tacz.util.forge.EnumArgument;
-import cn.sh1rocu.tacz.util.forge.PartialNBTIngredient;
-import cn.sh1rocu.tacz.util.forge.StrictNBTIngredient;
-import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredientSerializer;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.event.server.AmmoHitBlockEvent;
+import com.tacz.guns.compat.lrtactical.MeleeCombatServer;
 import com.tacz.guns.config.ClientConfig;
 import com.tacz.guns.config.CommonConfig;
 import com.tacz.guns.config.PreLoadConfig;
@@ -19,7 +17,6 @@ import com.tacz.guns.init.CommandRegistry;
 import com.tacz.guns.init.CommonRegistry;
 import com.tacz.guns.init.CompatRegistry;
 import com.tacz.guns.resource.CommonAssetsManager;
-import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
@@ -39,6 +36,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 
+import cn.sh1rocu.tacz.util.forge.PartialNBTIngredient;
+import cn.sh1rocu.tacz.util.forge.StrictNBTIngredient;
+import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredientSerializer;
+import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 public class TaCZFabric implements ModInitializer {
     public static final Identifier HIGHEST = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "event_highest_priority");
     public static final Identifier HIGH = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "event_high_priority");
@@ -73,13 +74,6 @@ public class TaCZFabric implements ModInitializer {
         ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.CLIENT, ClientConfig.init());
 
         GunMod.setup();
-
-        // 附属模块 LRTactical（非官方 26.2 移植）的注册入口。
-        //
-        // 必须显式调用：Fabric 无 DeferredRegister 自动注册机制，
-        // 注册动作写在各 ModXxx 的静态字段里，而 Java 类加载是惰性的 ——
-        // 没有调用方，这些类永不加载，物品/实体也就永不注册。
-        me.xjqsh.lrtactical.EquipmentMod.init();
 
         CommandRegistry.onServerStaring();
         CompatRegistry.onEnqueue();
@@ -167,7 +161,10 @@ public class TaCZFabric implements ModInitializer {
 
         AddReloadListenerEvent.CALLBACK.register(CommonAssetsManager::onReload);
         CommonLifecycleEvents.TAGS_LOADED.register(CommonAssetsManager::onReload);
-        ServerLifecycleEvents.SERVER_STOPPED.register(CommonAssetsManager::onServerStopped);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            CommonAssetsManager.onServerStopped(server);
+            MeleeCombatServer.clearAll();
+        });
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register(CommonAssetsManager::OnDatapackSync);
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> CommonRegistry.onLoadComplete());
@@ -180,17 +177,27 @@ public class TaCZFabric implements ModInitializer {
 
         PlayerTickEvent.END.register(HitboxHelperEvent::onPlayerTick);
         PlayerEvent.LOGGED_OUT.register(HitboxHelperEvent::onPlayerLoggedOut);
+        PlayerEvent.LOGGED_OUT.register(event -> {
+            if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                MeleeCombatServer.clear(player);
+            }
+        });
 
         LivingKnockBackEvent.CALLBACK.register(KnockbackChange::onKnockback);
 
         // （loading/reloading 回调已在 ConfigRegistry.register 之前挂好，见上方时序注释。）
 
         ServerPlayerEvents.AFTER_RESPAWN.register(PlayerRespawnEvent::onPlayerRespawn);
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            MeleeCombatServer.clear(oldPlayer);
+            MeleeCombatServer.clear(newPlayer);
+        });
 
         AttackBlockCallback.EVENT.register(PreventGunClick::onLeftClickBlock);
 
         ServerTickEvents.START_SERVER_TICK.register(ServerTickEvent::onServerTick);
         ServerTickEvents.END_SERVER_TICK.register(ServerTickEvent::onServerTick);
+        ServerTickEvents.END_SERVER_TICK.register(MeleeCombatServer::tick);
 
         EntityJoinLevelEvent.CALLBACK.register(SyncBaseTimestamp::onPlayerJoinWorld);
 

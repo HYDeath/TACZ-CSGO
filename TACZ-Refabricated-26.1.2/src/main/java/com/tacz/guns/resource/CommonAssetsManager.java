@@ -4,6 +4,12 @@ import cn.sh1rocu.tacz.TaCZFabric;
 import cn.sh1rocu.tacz.api.event.AddReloadListenerEvent;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.Gson;
+import com.tacz.guns.GunMod;
+import com.tacz.guns.compat.lrtactical.MeleeCompatData;
+import com.tacz.guns.compat.lrtactical.MeleeCombatServer;
+import com.tacz.guns.compat.lrtactical.MeleeCompatManager;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatData;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatManager;
 import com.google.gson.GsonBuilder;
 import com.tacz.guns.api.vmlib.LuaGunLogicConstant;
 import com.tacz.guns.api.vmlib.LuaLibrary;
@@ -65,6 +71,9 @@ public class CommonAssetsManager implements ICommonResourceProvider {
             .registerTypeAdapter(CommonAttachmentIndex.class, new CommonAttachmentIndexSerializer())
             .registerTypeAdapter(CommonBlockIndex.class, new CommonBlockIndexSerializer())
             .registerTypeAdapter(TabConfig.class, new TabConfig.Deserializer())
+            .registerTypeAdapter(MeleeCompatData.Attributes.class, new MeleeCompatData.Attributes.Deserializer())
+            .registerTypeAdapter(MeleeCompatData.AttackSet.class, new MeleeCompatData.AttackSet.Deserializer())
+            .registerTypeAdapter(MeleeCompatData.Hitbox.class, new MeleeCompatData.Hitbox.Deserializer())
             .create();
 
     private final List<INetworkCacheReloadListener> listeners = new ArrayList<>();
@@ -106,6 +115,9 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         // 与其他模组的配方（实测原版 1585 条），不按 "type" 过滤会全部灌进
         // TableRecipe 的解析器刷屏，并被原样打进同步包。详见该类的注释。
         tableRecipe = register(new TableRecipeManager());
+        // 瑶光：LR 近战 / 投掷物兼容数据（compat/lrtactical）
+        register(MeleeCompatManager.INSTANCE);
+        register(ThrowableCompatManager.INSTANCE);
 
         listeners.forEach(register);
         register.accept((sharedState, backgroundExecutor, barrier, gameExecutor) -> {
@@ -225,6 +237,26 @@ public class CommonAssetsManager implements ICommonResourceProvider {
     @Override
     public Set<Map.Entry<Identifier, TableRecipe>> getAllTableRecipes() {
         return tableRecipe == null ? java.util.Collections.emptySet() : tableRecipe.getAllData().entrySet();
+    }
+
+    @Nullable
+    public MeleeCompatData getMeleeIndex(Identifier meleeId) {
+        return MeleeCompatManager.INSTANCE.get(meleeId).orElse(null);
+    }
+
+    @Nullable
+    public ThrowableCompatData getThrowableIndex(Identifier throwableId) {
+        return ThrowableCompatManager.INSTANCE.get(throwableId).orElse(null);
+    }
+
+    @Override
+    public Set<Map.Entry<Identifier, MeleeCompatData>> getAllMelees() {
+        return MeleeCompatManager.INSTANCE.getAllData().entrySet();
+    }
+
+    @Override
+    public Set<Map.Entry<Identifier, ThrowableCompatData>> getAllThrowables() {
+        return ThrowableCompatManager.INSTANCE.getAllData().entrySet();
     }
 
     public Set<Map.Entry<Identifier, CommonBlockIndex>> getAllBlocks() {
@@ -406,12 +438,36 @@ public class CommonAssetsManager implements ICommonResourceProvider {
         if (getInstance() == null) {
             return;
         }
+        // 瑶光：单人（内存连接）两端共享同一份数据，跳过整包同步，只发就绪信号
+        if (isMemoryConnection(player)) {
+            NetworkHandler.sendToClientPlayer(new com.tacz.guns.network.message.ServerMessageClientIndexReady(), player);
+            com.tacz.guns.util.TaczPerf.log("skip full gunpack sync on memory connection");
+            return;
+        }
+        long started = com.tacz.guns.util.TaczPerf.start();
         ServerMessageSyncGunPack message = new ServerMessageSyncGunPack(getInstance().getNetworkCache());
         NetworkHandler.sendToClientPlayer(message, player);
+        com.tacz.guns.util.TaczPerf.end("sync-gunpack", started);
+    }
+
+    private static boolean isMemoryConnection(ServerPlayer player) {
+        if (player.connection == null) {
+            return false;
+        }
+        try {
+            var field = net.minecraft.server.network.ServerCommonPacketListenerImpl.class.getDeclaredField("connection");
+            field.setAccessible(true);
+            Object connection = field.get(player.connection);
+            return connection instanceof net.minecraft.network.Connection link && link.isMemoryConnection();
+        } catch (ReflectiveOperationException error) {
+            GunMod.LOGGER.warn("Unable to detect memory connection", error);
+            return false;
+        }
 
     }
 
     public static void reloadAllPack() {
+        MeleeCombatServer.clearAll();
         var server = TaCZFabric.getServer();
         if (server == null) {
             return;

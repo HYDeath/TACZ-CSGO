@@ -96,7 +96,9 @@ public class InteractKeyTextOverlay {
                                         BlockHitResult blockHitResult, LocalPlayer player, Minecraft mc) {
         BlockPos blockPos = blockHitResult.getBlockPos();
         BlockState block = player.level().getBlockState(blockPos);
-        if (!InteractKeyConfigRead.canInteractBlock(block)) {
+        // 瑶光：Bridge 服务端的代理工作台（服务端方块不是 TACZ 工作台，但右键会打开工作台）
+        boolean proxyWorkbench = InteractKey.isProxyWorkbench(player, blockPos);
+        if (!InteractKeyConfigRead.canInteractBlock(block) && !proxyWorkbench) {
             return;
         }
         boolean mainHandHoldGun = IGun.mainHandHoldGun(player);
@@ -106,7 +108,7 @@ public class InteractKeyTextOverlay {
             // 持枪：用 TACZ 的交互键
             renderText(graphics, width, height, mc.font,
                     InteractKey.INTERACT_KEY.getTranslatedKeyMessage().getString(), willFilterByHand);
-        } else if (hasGunSmithTableFilterItem) {
+        } else if (hasGunSmithTableFilterItem || proxyWorkbench) {
             // 未持枪但手里有枪/配件/弹药：走原版使用键（右键开工作台）
             renderText(graphics, width, height, mc.font,
                     mc.options.keyUse.getTranslatedKeyMessage().getString(), willFilterByHand);

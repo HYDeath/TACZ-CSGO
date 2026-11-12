@@ -1,7 +1,6 @@
 package com.tacz.guns.item;
 
-import cn.sh1rocu.tacz.api.extension.IItem;
-import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
+import com.tacz.guns.GunMod;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAmmo;
@@ -13,29 +12,86 @@ import com.tacz.guns.init.ModItems;
 import com.tacz.guns.inventory.tooltip.AmmoBoxTooltip;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.TooltipDisplay;
-import java.util.Optional;
-import java.util.function.Consumer;
+import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.level.Level;
 
-public class AmmoBoxItem extends Item implements AmmoBoxItemDataAccessor, IItem {
+import javax.annotation.Nullable;
+import java.util.List;
+import java.util.Optional;
+
+public class AmmoBoxItem extends Item implements AmmoBoxItemDataAccessor {
+    public static final Identifier PROPERTY_NAME = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ammo_statue");
 
     public static final int IRON_LEVEL = 0;
     public static final int GOLD_LEVEL = 1;
     public static final int DIAMOND_LEVEL = 2;
 
+    private static final String DISPLAY_TAG = "display";
+    private static final String COLOR_TAG = "color";
+
+    private static final int OPEN = 0;
+    private static final int CLOSE = 1;
+
+    private static final int CREATIVE_INDEX = 6;
+    private static final int ALL_TYPE_CREATIVE_INDEX = 8;
+
     public AmmoBoxItem(Properties properties) {
         super(properties.stacksTo(1));
+    }
+
+    @Environment(EnvType.CLIENT)
+    public static int getColor(ItemStack stack, int tintIndex) {
+        return tintIndex > 0 ? -1 : getTagColor(stack);
+    }
+
+    @Environment(EnvType.CLIENT)
+    public static float getStatue(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int seed) {
+        int openStatue = OPEN;
+        int ammoLevel = IRON_LEVEL;
+        if (stack.getItem() instanceof IAmmoBox iAmmoBox) {
+            if (iAmmoBox.isAllTypeCreative(stack)) {
+                return ALL_TYPE_CREATIVE_INDEX;
+            }
+            openStatue = getOpenStatue(stack, iAmmoBox);
+            if (iAmmoBox.isCreative(stack)) {
+                return openStatue + CREATIVE_INDEX;
+            }
+            ammoLevel = getLevelStatue(stack, iAmmoBox);
+        }
+        return openStatue + 2 * ammoLevel;
+    }
+
+    private static int getOpenStatue(ItemStack stack, IAmmoBox iAmmoBox) {
+        boolean idIsEmpty = iAmmoBox.getAmmoId(stack).equals(DefaultAssets.EMPTY_AMMO_ID);
+        boolean countIsZero = iAmmoBox.getAmmoCount(stack) <= 0;
+        if (idIsEmpty || countIsZero) {
+            return OPEN;
+        }
+        return CLOSE;
+    }
+
+    private static int getLevelStatue(ItemStack stack, IAmmoBox iAmmoBox) {
+        return iAmmoBox.getAmmoLevel(stack);
+    }
+
+    private static int getTagColor(ItemStack stack) {
+        return DyedItemColor.getOrDefault(stack, 0x727d6b);
     }
 
     @Override
@@ -154,18 +210,18 @@ public class AmmoBoxItem extends Item implements AmmoBoxItemDataAccessor, IItem 
     @Override
     public Component getName(ItemStack stack) {
         if (isAllTypeCreative(stack)) {
-            return Component.translatable("item.tacz.ammo_box.all_type_creative").withStyle(style -> style.withColor(0xAA00AA));
+            return Component.translatable("item.tacz.ammo_box.all_type_creative").withStyle(ChatFormatting.DARK_PURPLE);
         }
         if (isCreative(stack)) {
-            return Component.translatable("item.tacz.ammo_box.creative").withStyle(style -> style.withColor(0xAA00AA));
+            return Component.translatable("item.tacz.ammo_box.creative").withStyle(ChatFormatting.DARK_PURPLE);
         }
         int ammoLevel = getAmmoLevel(stack);
         switch (ammoLevel) {
             case GOLD_LEVEL -> {
-                return Component.translatable("item.tacz.ammo_box.gold").withStyle(style -> style.withColor(0xFFFF55));
+                return Component.translatable("item.tacz.ammo_box.gold").withStyle(ChatFormatting.YELLOW);
             }
             case DIAMOND_LEVEL -> {
-                return Component.translatable("item.tacz.ammo_box.diamond").withStyle(style -> style.withColor(0x55FFFF));
+                return Component.translatable("item.tacz.ammo_box.diamond").withStyle(ChatFormatting.AQUA);
             }
             default -> {
                 return Component.translatable("item.tacz.ammo_box.iron");
@@ -217,38 +273,18 @@ public class AmmoBoxItem extends Item implements AmmoBoxItemDataAccessor, IItem 
         return Optional.of(new AmmoBoxTooltip(stack, ammoStack, ammoCount));
     }
 
-    /**
-     * 弹药盒<b>不使用</b>自定义渲染器 —— 它走原版模型渲染。
-     *
-     * <p>外观变体由 {@code assets/tacz/items/ammo_box.json} 里的
-     * {@code minecraft:select} + {@code tacz:ammo_statue} 属性
-     * （见 {@code AmmoBoxStatueProperty}）在 9 个
-     * {@code models/item/ammo_box/*.json} 之间切换，染色由模型里的
-     * {@code minecraft:dye} tint 完成。这与上游 1.21.1 的做法一致 ——
-     * 上游同样没有弹药盒渲染器，只有 {@code ItemProperties.register} + overrides。
-     *
-     * <p>此前这里返回过 {@code AmmoBoxItemRenderer}，它把 128×128 的
-     * <b>3D 模型 UV 展开图</b>当平面图标贴在 16×16 四边形上，
-     * 导致物品栏与模型贴图全是错乱色块。该类已随本次修改删除。
-     */
     @Override
-    @Environment(EnvType.CLIENT)
-    public BuiltinItemRendererRegistry.DynamicItemRenderer getCustomRenderer() {
-        return null;
-    }
-
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> adder, TooltipFlag isAdvanced) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay tooltipDisplay, java.util.function.Consumer<Component> components, TooltipFlag isAdvanced) {
         if (isAllTypeCreative(stack)) {
-            adder.accept(Component.translatable("tooltip.tacz.ammo_box.usage.all_type_creative").withStyle(style -> style.withColor(0xFFAA00)));
+            components.accept(Component.translatable("tooltip.tacz.ammo_box.usage.all_type_creative").withStyle(ChatFormatting.GOLD));
             return;
         }
         if (isCreative(stack)) {
-            adder.accept(Component.translatable("tooltip.tacz.ammo_box.usage.creative.1").withStyle(style -> style.withColor(0xFFFF55)));
-            adder.accept(Component.translatable("tooltip.tacz.ammo_box.usage.creative.2").withStyle(style -> style.withColor(0xFFFF55)));
+            components.accept(Component.translatable("tooltip.tacz.ammo_box.usage.creative.1").withStyle(ChatFormatting.YELLOW));
+            components.accept(Component.translatable("tooltip.tacz.ammo_box.usage.creative.2").withStyle(ChatFormatting.YELLOW));
             return;
         }
-        adder.accept(Component.translatable("tooltip.tacz.ammo_box.usage.deposit").withStyle(style -> style.withColor(0xAAAAAA)));
-        adder.accept(Component.translatable("tooltip.tacz.ammo_box.usage.remove").withStyle(style -> style.withColor(0xAAAAAA)));
+        components.accept(Component.translatable("tooltip.tacz.ammo_box.usage.deposit").withStyle(ChatFormatting.GRAY));
+        components.accept(Component.translatable("tooltip.tacz.ammo_box.usage.remove").withStyle(ChatFormatting.GRAY));
     }
 }

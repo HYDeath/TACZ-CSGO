@@ -338,5 +338,19 @@
   "tooltip.tacz.page.previous": "上一页",
   "tooltip.tacz.refit.unload": "卸载",
   "tooltip.tacz.attachment.laser.color": "镭射颜色: %s",
-  "tacz.resources.modresources": "永恒枪械工坊：Zero 枪包资源集"
+  "tacz.resources.modresources": "永恒枪械工坊：Zero 枪包资源集",
+  "gui.tacz.gun_refit.attachment.empty": "背包中没有可安装的此类配件",
+  "item.lrtactical.melee": "战术近战武器",
+  "itemGroup.tab.tacz.lrtactical": "LR Tactical",
+  "item.lrtactical.throwable": "战术投掷物",
+  "item.lrtactical.c4": "C4",
+  "item.lrtactical.c4_destroy": "C4-破坏",
+  "item.lrtactical.m67": "M67 手雷",
+  "item.lrtactical.rgn": "RGN 手雷",
+  "item.lrtactical.flash_grenade": "闪光弹",
+  "item.lrtactical.smoke_grenade": "M18 烟雾弹",
+  "key.category.tacz.category": "永恒枪械工坊：Zero",
+  "key.tacz.csgo_buy.desc": "CSGO 购买菜单",
+  "key.tacz.csgo_lobby.desc": "CSGO 竞技大厅",
+  "key.tacz.csgo_walk.desc": "CSGO 静步"
 }

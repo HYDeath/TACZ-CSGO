@@ -2,6 +2,8 @@ package com.tacz.guns.client.event;
 
 import cn.sh1rocu.simplebedrockmodel.api.event.RenderTickEvent;
 import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
+import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
 import net.fabricmc.api.EnvType;
@@ -13,36 +15,40 @@ import net.minecraft.world.item.ItemStack;
 
 @Environment(EnvType.CLIENT)
 public class TickAnimationEvent {
+
     public static void tickAnimation(Minecraft client) {
         LocalPlayer player = client.player;
         if (player == null) {
             return;
         }
         ItemStack mainHandItem = player.getMainHandItem();
+        IGun gun = IGun.getIGunOrNull(mainHandItem);
+        if (gun == null) {
+            return;
+        }
         TimelessAPI.getGunDisplay(mainHandItem).ifPresent(gunIndex -> {
             var animationStateMachine = gunIndex.getAnimationStateMachine();
             if (animationStateMachine == null) {
                 return;
             }
-            // 群组服切世界导致的特殊 BUG 处理，正常情况不会遇到此问题
-            if (player.input == null) {
-                animationStateMachine.trigger(GunAnimationConstant.INPUT_IDLE);
-                return;
-            }
-            boolean moving = player.input.getMoveVector().length() > 0.01;
-            boolean aiming = com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator.fromLocalPlayer(player).isAim();
-            if (!aiming && !player.isMovingSlowly() && player.isSprinting()) {
-                // 如果玩家正在移动，播放移动动画，否则播放 idle 动画。
-                // 26.2 注意：瞄准/使用物品等状态可能让 LocalPlayer#isMovingSlowly 为 true。
-                // 上游 1.21.1 的状态机仍是在 WALK 状态内部再按 aimingProgress 选择 walk_aiming，
-                // 因此这里不能因为“正在慢速移动”就直接发 IDLE；否则 ADS 移动永远进不了
-                // walk_aiming 分支，视觉幅度会像普通持枪移动/待机在参与混合。
-                animationStateMachine.trigger(GunAnimationConstant.INPUT_RUN);
+            String movementInput;
+            // 瑶光：换弹锁动作期间强制 idle（不叠移动动画）；input==null 为群组服切世界的特殊情况
+            boolean reloadBlocking = IClientPlayerGunOperator.fromLocalPlayer(player)
+                    .getDataHolder().isReloadBlockingActions();
+            boolean moving = player.input != null && player.input.getMoveVector().length() > 0.01;
+            boolean aiming = IClientPlayerGunOperator.fromLocalPlayer(player).isAim();
+            if (reloadBlocking || player.input == null) {
+                movementInput = GunAnimationConstant.INPUT_IDLE;
+            } else if (!aiming && !player.isMovingSlowly() && player.isSprinting()) {
+                // 26.2 注意：瞄准/使用物品等状态可能让 LocalPlayer#isMovingSlowly 为 true；
+                // ADS 移动必须进 WALK（状态机内部再按 aimingProgress 选 walk_aiming），不能直接发 IDLE。
+                movementInput = GunAnimationConstant.INPUT_RUN;
             } else if (moving && (aiming || !player.isMovingSlowly())) {
-                animationStateMachine.trigger(GunAnimationConstant.INPUT_WALK);
+                movementInput = GunAnimationConstant.INPUT_WALK;
             } else {
-                animationStateMachine.trigger(GunAnimationConstant.INPUT_IDLE);
+                movementInput = GunAnimationConstant.INPUT_IDLE;
             }
+            animationStateMachine.trigger(movementInput);
         });
     }
 

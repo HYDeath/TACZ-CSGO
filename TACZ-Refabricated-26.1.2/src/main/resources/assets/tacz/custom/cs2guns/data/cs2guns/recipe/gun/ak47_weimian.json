@@ -1,0 +1,33 @@
+{
+  "materials": [
+    {
+      "item": {
+        "tag": "tacz:ingots/gold"
+      },
+      "count": 204
+    },
+    {
+      "item": {
+        "item": "minecraft:netherite_ingot"
+      },
+      "count": 165
+    },
+    {
+      "item": {
+        "tag": "minecraft:logs"
+      },
+      "count": 24
+    },
+    {
+      "item": {
+        "item": "minecraft:dragon_head"
+      },
+      "count": 3
+    }
+  ],
+  "result": {
+    "type": "gun",
+    "id": "cs2guns:ak47_weimian"
+  },
+  "type": "tacz:gun_smith_table_crafting"
+}

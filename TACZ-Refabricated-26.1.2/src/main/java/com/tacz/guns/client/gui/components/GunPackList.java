@@ -1,6 +1,9 @@
 package com.tacz.guns.client.gui.components;
 
+import net.minecraft.client.renderer.RenderPipelines;
+
 import com.google.common.collect.ImmutableList;
+import com.tacz.guns.GunMod;
 import com.tacz.guns.client.gui.GunSmithTableScreen;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.PackInfo;
@@ -16,7 +19,6 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -131,40 +133,36 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
         parent.setIndexPage(0);
     }
 
-    protected int scrollBarX() {
-        return this.getRight() - 2;
+    protected int getScrollbarPosition() {
+        return this.getRowRight() - 2;
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
-        this.extractListBackground(pGuiGraphics);
+    protected void extractListBackground(GuiGraphicsExtractor pGuiGraphics) {
         pGuiGraphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), 0x80000000);
-        int i = this.scrollBarX();
-        int j = i + 6;
+    }
 
-        this.enableScissor(pGuiGraphics);
-        this.extractListItems(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
+    @Override
+    protected void extractScrollbar(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY) {
+        int i = this.getScrollbarPosition();
+        int j = i + 6;
 
         int i2 = this.maxScrollAmount();
         if (i2 > 0) {
-            int j2 = (int) ((float) ((this.getBottom() - this.getY()) * (this.getBottom() - this.getY())) / (float) this.contentHeight());
-            j2 = Mth.clamp(j2, 32, this.getBottom() - this.getY() - 8);
-            int k1 = (int) this.scrollAmount() * (this.getBottom() - this.getY() - j2) / i2 + this.getY();
+            int height = this.getHeight();
+            int j2 = (int) ((float) (height * height) / (float) (this.contentHeight() + height));
+            j2 = Mth.clamp(j2, 32, height - 8);
+            int k1 = (int) this.scrollAmount() * (height - j2) / i2 + this.getY();
             if (k1 < this.getY()) {
                 k1 = this.getY();
             }
             pGuiGraphics.fill(i, k1, j, k1 + j2, -8355712);
             pGuiGraphics.fill(i, k1, j - 1, k1 + j2 - 1, -4144960);
         }
-        this.extractListSeparators(pGuiGraphics);
-    }
-
-    public int getRowLeft() {
-        return this.getX() + 4;
     }
 
     public int getRowWidth() {
-        return this.width;
+        return this.getWidth();
     }
 
     public static class Entry extends ContainerObjectSelectionList.Entry<Entry> {
@@ -181,8 +179,8 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
 
         @Override
         public void extractContent(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, boolean pHovering, float pPartialTick) {
-            this.widget.setX(this.getX());
-            this.widget.setY(this.getY());
+            this.widget.setX(this.getContentX());
+            this.widget.setY(this.getContentY());
             this.widget.extractRenderState(pGuiGraphics, pMouseX, pMouseY, pPartialTick);
         }
 
@@ -256,7 +254,6 @@ public class GunPackList extends ContainerObjectSelectionList<GunPackList.Entry>
                     pNarrationElementOutput.add(NarratedElementType.USAGE, Component.translatable("narration.checkbox.usage.hovered"));
                 }
             }
-
         }
 
         @Override

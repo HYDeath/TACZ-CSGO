@@ -173,7 +173,10 @@ public class InventoryEvent {
                 IClientPlayerGunOperator.fromLocalPlayer(player).draw(oldHotbarSelectItem);
             }
         } else {
-            if (!ItemStack.matches(oldHotbarSelectItem, currentItem)) {
+            // 对于 VanillaProxy 等非 IAnimationItem 但仍属于 IGun 的物品（如 minecraft:paper 代理枪），
+            // 仅比较 GunId，忽略弹药数等会随射击而变化的 CustomData 字段，
+            // 防止服务端每次发 ContainerSetSlot 更新弹药时触发 draw() 循环。
+            if (!isSame(oldHotbarSelectItem, currentItem)) {
                 IClientPlayerGunOperator.fromLocalPlayer(player).draw(oldHotbarSelectItem);
             }
         }

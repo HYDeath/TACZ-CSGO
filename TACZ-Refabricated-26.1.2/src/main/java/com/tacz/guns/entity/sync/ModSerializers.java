@@ -35,7 +35,7 @@ public class ModSerializers {
             CompoundTag compound = (CompoundTag) nbt;
             try {
                 ReloadState.StateType stateType = ReloadState.StateType.valueOf(compound.getStringOr("StateType", ""));
-                long countDown = compound.getLongOr("CountDown", 0);
+                long countDown = compound.getLongOr("CountDown", 0L);
                 ReloadState reloadState = new ReloadState();
                 reloadState.setStateType(stateType);
                 reloadState.setCountDown(countDown);

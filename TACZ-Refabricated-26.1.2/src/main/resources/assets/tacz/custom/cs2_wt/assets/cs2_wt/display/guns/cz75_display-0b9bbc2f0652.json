@@ -1,0 +1,50 @@
+{
+  "model": "cs2_wt:gun/cz75_geo",
+  "texture": "cs2_wt:gun/uv/cz75",
+  "lod": {
+    "model": "tacz:gun/lod/glock_17",
+    "texture": "tacz:gun/lod/glock_17"
+  },
+  "iron_zoom": 1.0,
+  "hud": "cs2_wt:gun/hud/glock_18",
+  "slot": "cs2_wt:gun/slot/glock_18",
+  "animation": "cs2_wt:cz75",
+  "default_animation": "cs2_wt:default",
+  "player_animator_3rd": "tacz:rifle_default.player_animation",
+  "transform": {
+    "scale": {
+      "thirdperson": [0.6, 0.6, 0.6],
+      "ground": [0.6, 0.6, 0.6],
+      "fixed": [1.2, 1.2, 1.2]
+    }
+  },
+  "shell": {
+    "initial_velocity": [8.0, 5.0, -0.5],
+    "random_velocity": [2.5, 1.5, 0.25],
+    "acceleration": [0.0, -20, 0.0],
+    "angular_velocity": [360, -720, 90],
+    "living_time": 1.0
+  },
+  "muzzle_flash": {
+    "texture": "tacz:flash/common_muzzle_flash",
+    "scale": 0.4
+  },
+  "sounds": {
+    "shoot": "cs2_wt:gun/cz75/cz75_01",
+    "shoot_3p": "cs2_wt:gun/cz75/cz75_01",
+    "head_hit": "cs2_wt:gun/headshot_armor_e1",
+    "kill": "cs2_wt:gun/kill_doof_01"
+  },
+  "offhand_show": {
+    "pos": [4, 13, -1],
+    "rotate": [-90, -35, 90],
+    "scale": [0.5, 0.5, 0.5]
+  },
+  "hotbar_show": {
+    "0": {
+      "pos": [-5, 13, -1],
+      "rotate": [-90, -35, 90],
+      "scale": [0.5, 0.5, 0.5]
+    }
+  }
+}

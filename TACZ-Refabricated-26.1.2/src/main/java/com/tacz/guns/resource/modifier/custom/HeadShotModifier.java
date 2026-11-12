@@ -18,6 +18,7 @@ import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.resource.pojo.data.gun.GunFireModeAdjustData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -115,9 +116,9 @@ public class HeadShotModifier implements IAttachmentModifier<Modifier, Float> {
             if (value != null) {
                 double eval = AttachmentPropertyManager.eval(value, 2);
                 if (eval > 2) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.head_shot.increase").withStyle(style -> style.withColor(0x55FF55)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.head_shot.increase").withStyle(ChatFormatting.GREEN));
                 } else if (eval < 2) {
-                    components.add(Component.translatable("tooltip.tacz.attachment.head_shot.decrease").withStyle(style -> style.withColor(0xFF5555)));
+                    components.add(Component.translatable("tooltip.tacz.attachment.head_shot.decrease").withStyle(ChatFormatting.RED));
                 }
             }
         }

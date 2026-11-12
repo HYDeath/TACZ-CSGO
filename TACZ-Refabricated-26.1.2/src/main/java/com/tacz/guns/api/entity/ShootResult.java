@@ -64,5 +64,9 @@ public enum ShootResult {
     /**
      * 武器过热
      */
-    OVERHEATED
+    OVERHEATED,
+    /**
+     * 耐久耗尽，无法开火
+     */
+    NO_DURABILITY
 }

@@ -1,0 +1,11 @@
+{
+  "slot": "vvipx:attachment/slot/scope_huanshen",
+  "model": "vvipx:attachment/scope_huanshen_geo",
+  "texture": "vvipx:attachment/uv/scope_huanshen",
+  "zoom": [
+    4.0,
+    20.0
+  ],
+  "scope": true,
+  "fov": 20.0
+}

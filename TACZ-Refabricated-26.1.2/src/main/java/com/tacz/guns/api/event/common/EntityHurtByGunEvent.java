@@ -5,10 +5,12 @@ import cn.sh1rocu.tacz.api.event.BaseEvent;
 import cn.sh1rocu.tacz.api.event.ICancellableEvent;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
+import com.tacz.guns.api.entity.GunHitZone;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.ApiStatus.Obsolete;
@@ -30,6 +32,9 @@ public class EntityHurtByGunEvent extends BaseEvent implements KubeJSGunEventPos
     protected DamageSource apPartDamageSource;
     protected boolean isHeadShot;
     protected float headshotMultiplier;
+    protected GunHitZone hitZone;
+    protected @Nullable Vec3 hitPosition;
+    protected double travelDistance;
     protected final LogicalSide logicalSide;
 
     public static final Event<PreCallBack> PRE = EventFactory.createArrayBacked(PreCallBack.class, callbacks -> event -> {
@@ -61,12 +66,27 @@ public class EntityHurtByGunEvent extends BaseEvent implements KubeJSGunEventPos
         this.hurtEntity = hurtEntity;
         this.attacker = attacker;
         this.gunId = gunId;
+        this.gunDisplayId = gunDisplayId;
         this.baseAmount = baseAmount;
         this.nonApPartDamageSource = Optional.ofNullable(sources).map(Pair::getLeft).orElse(null);
         this.apPartDamageSource = Optional.ofNullable(sources).map(Pair::getRight).orElse(null);
         this.isHeadShot = isHeadShot;
         this.headshotMultiplier = headshotMultiplier;
+        this.hitZone = isHeadShot ? GunHitZone.HEAD : GunHitZone.CHEST_ARMS;
+        this.hitPosition = null;
+        this.travelDistance = Double.NaN;
         this.logicalSide = logicalSide;
+    }
+
+    protected EntityHurtByGunEvent(Entity bullet, @Nullable Entity hurtEntity, @Nullable LivingEntity attacker,
+                                   Identifier gunId, Identifier gunDisplayId,
+                                   float baseAmount, @Nullable Pair<DamageSource, DamageSource> sources, boolean isHeadShot,
+                                   float headshotMultiplier, GunHitZone hitZone, @Nullable Vec3 hitPosition,
+                                   double travelDistance, LogicalSide logicalSide) {
+        this(bullet, hurtEntity, attacker, gunId, gunDisplayId, baseAmount, sources, isHeadShot, headshotMultiplier, logicalSide);
+        this.hitZone = hitZone;
+        this.hitPosition = hitPosition;
+        this.travelDistance = travelDistance;
     }
 
     /**
@@ -80,6 +100,17 @@ public class EntityHurtByGunEvent extends BaseEvent implements KubeJSGunEventPos
                    boolean isHeadShot, float headshotMultiplier, LogicalSide logicalSide) {
             super(bullet, hurtEntity, attacker, gunId, gunDisplayId, amount, sources, isHeadShot, headshotMultiplier, logicalSide);
             this.headshotMultiplier = headshotMultiplier;
+            postEventToKubeJS(this);
+        }
+
+        @ApiStatus.Internal
+        public Pre(Entity bullet, @Nullable Entity hurtEntity, @Nullable LivingEntity attacker,
+                   Identifier gunId, Identifier gunDisplayId,
+                   float amount, @Nullable Pair<DamageSource, DamageSource> sources,
+                   boolean isHeadShot, float headshotMultiplier, GunHitZone hitZone,
+                   @Nullable Vec3 hitPosition, double travelDistance, LogicalSide logicalSide) {
+            super(bullet, hurtEntity, attacker, gunId, gunDisplayId, amount, sources, isHeadShot,
+                    headshotMultiplier, hitZone, hitPosition, travelDistance, logicalSide);
             postEventToKubeJS(this);
         }
 
@@ -112,10 +143,20 @@ public class EntityHurtByGunEvent extends BaseEvent implements KubeJSGunEventPos
 
         public final void setHeadshot(boolean headshot) {
             this.isHeadShot = headshot;
+            if (headshot) {
+                this.hitZone = GunHitZone.HEAD;
+            } else if (this.hitZone == GunHitZone.HEAD) {
+                this.hitZone = GunHitZone.CHEST_ARMS;
+            }
         }
 
         public final void setHeadshotMultiplier(float headshotMultiplier) {
             this.headshotMultiplier = headshotMultiplier;
+        }
+
+        public final void setHitZone(GunHitZone hitZone) {
+            this.hitZone = hitZone;
+            this.isHeadShot = hitZone == GunHitZone.HEAD;
         }
     }
 
@@ -131,6 +172,16 @@ public class EntityHurtByGunEvent extends BaseEvent implements KubeJSGunEventPos
                     float amount, @Nullable Pair<DamageSource, DamageSource> sources,
                     boolean isHeadShot, float headshotMultiplier, LogicalSide logicalSide) {
             super(bullet, hurtEntity, attacker, gunId, gunDisplayId, amount, sources, isHeadShot, headshotMultiplier, logicalSide);
+            postEventToKubeJS(this);
+        }
+        @ApiStatus.Internal
+        public Post(Entity bullet, @Nullable Entity hurtEntity, @Nullable LivingEntity attacker,
+                    Identifier gunId, Identifier gunDisplayId,
+                    float amount, @Nullable Pair<DamageSource, DamageSource> sources,
+                    boolean isHeadShot, float headshotMultiplier, GunHitZone hitZone,
+                    @Nullable Vec3 hitPosition, double travelDistance, LogicalSide logicalSide) {
+            super(bullet, hurtEntity, attacker, gunId, gunDisplayId, amount, sources, isHeadShot,
+                    headshotMultiplier, hitZone, hitPosition, travelDistance, logicalSide);
             postEventToKubeJS(this);
         }
     }
@@ -159,7 +210,7 @@ public class EntityHurtByGunEvent extends BaseEvent implements KubeJSGunEventPos
 
     @Obsolete
     public float getAmount() {
-        return baseAmount * headshotMultiplier;
+        return baseAmount;
     }
 
     public float getBaseAmount() {
@@ -179,6 +230,19 @@ public class EntityHurtByGunEvent extends BaseEvent implements KubeJSGunEventPos
 
     public boolean isHeadShot() {
         return isHeadShot;
+    }
+
+    public GunHitZone getHitZone() {
+        return hitZone;
+    }
+
+    @Nullable
+    public Vec3 getHitPosition() {
+        return hitPosition;
+    }
+
+    public double getTravelDistance() {
+        return travelDistance;
     }
 
     public LogicalSide getLogicalSide() {

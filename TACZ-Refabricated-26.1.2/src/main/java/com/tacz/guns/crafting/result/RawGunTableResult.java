@@ -1,19 +1,21 @@
 package com.tacz.guns.crafting.result;
 
+import cn.sh1rocu.tacz.util.ItemNbt;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatItem;
+import com.tacz.guns.init.ModItems;
+import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
 import com.tacz.guns.resource.pojo.data.recipe.GunResult;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -53,23 +55,25 @@ public class RawGunTableResult {
             case GunSmithTableResult.GUN -> raw.getGunStack();
             case GunSmithTableResult.AMMO -> raw.getAmmoStack();
             case GunSmithTableResult.ATTACHMENT -> raw.getAttachmentStack();
+            case GunSmithTableResult.THROWABLE -> raw.getThrowableStack();
             default -> new GunSmithTableResult(ItemStack.EMPTY, TabConfig.TAB_EMPTY);
         };
         if (raw.nbt != null) {
-            ItemStack resultStack = result.getResult();
-            CustomData.update(DataComponents.CUSTOM_DATA, resultStack, itemTag -> {
-                for (String key : raw.nbt.keySet()) {
-                    Tag tag = raw.nbt.get(key);
-                    if (tag != null) {
-                        itemTag.put(key, tag);
-                    }
+            CompoundTag itemTag = ItemNbt.getOrCreateTag(result.getResult());
+            for (String key : raw.nbt.keySet()) {
+                Tag tag = raw.nbt.get(key);
+                if (tag != null) {
+                    itemTag.put(key, tag);
                 }
-            });
+            }
         }
         return result;
     }
 
     private GunSmithTableResult getGunStack() {
+        if (CommonAssetsManager.get().getMeleeIndex(id) != null) {
+            return new GunSmithTableResult(GunItemBuilder.create().setCount(count).setId(id).build(), TabConfig.TAB_MISC);
+        }
         int ammoCount;
         EnumMap<AttachmentType, Identifier> attachments;
         if (extraData != null) {
@@ -99,6 +103,13 @@ public class RawGunTableResult {
 
     private GunSmithTableResult getAmmoStack() {
         return new GunSmithTableResult(AmmoItemBuilder.create().setCount(count).setId(id).build(), TabConfig.TAB_AMMO);
+    }
+
+    private GunSmithTableResult getThrowableStack() {
+        if (!ThrowableCompatItem.C4_ID.equals(id) || count != 1) {
+            return new GunSmithTableResult(ItemStack.EMPTY, TabConfig.TAB_EMPTY);
+        }
+        return new GunSmithTableResult(ModItems.LRTACTICAL_THROWABLE.createStack(id), TabConfig.TAB_MISC);
     }
 
     private GunSmithTableResult getAttachmentStack() {

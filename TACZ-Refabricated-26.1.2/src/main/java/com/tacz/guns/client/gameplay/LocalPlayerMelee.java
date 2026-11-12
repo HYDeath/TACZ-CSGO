@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gameplay;
 
+import cn.sh1rocu.tacz.compat.YsmActionBridge;
 import cn.sh1rocu.tacz.api.LogicalSide;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
@@ -24,13 +25,23 @@ public class LocalPlayerMelee {
     public static final String MELEE_STOCK_ANIMATION = "melee_stock";
     private final LocalPlayerDataHolder data;
     private final LocalPlayer player;
+    private final LocalPlayerReload reload;
 
-    public LocalPlayerMelee(LocalPlayerDataHolder data, LocalPlayer player) {
+    public LocalPlayerMelee(LocalPlayerDataHolder data, LocalPlayer player, LocalPlayerReload reload) {
         this.data = data;
         this.player = player;
+        this.reload = reload;
     }
 
     public void melee() {
+        // 问题5：换弹途中按近战应打断换弹（与原生一致），而不是继续播换弹动画/声音、
+        // 服务端还照常补弹。这里先取消进行中的换弹（停本地动画+声音、清客户端换弹窗口、
+        // 通知 Bridge 作废换弹会话），并释放换弹造成的状态锁，使本次近战得以执行。
+        if (reload != null && data.isReloadBlockingActions()) {
+            reload.cancelReload();
+            data.clientStateLock = false;
+            data.lockedCondition = null;
+        }
         // 检查状态锁
         if (data.clientStateLock) {
             return;
@@ -61,6 +72,9 @@ public class LocalPlayerMelee {
         }
 
         TimelessAPI.getClientGunIndex(gunId).ifPresent(index -> {
+            if (index.getGunData() == null || index.getGunData().getMeleeData() == null) {
+                return;
+            }
             GunDefaultMeleeData defaultMeleeData = index.getGunData().getMeleeData().getDefaultMeleeData();
             if (defaultMeleeData == null) {
                 return;
@@ -88,6 +102,7 @@ public class LocalPlayerMelee {
             SoundPlayManager.playMeleeBayonetSound(player, display);
             // 发送执行近战的数据包，通知服务器
             ClientPlayNetworking.send(new ClientMessagePlayerMelee());
+            YsmActionBridge.mark(player, "melee", 900L);
             // 动画状态机转移状态
             AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
             if (animationStateMachine != null) {
@@ -101,6 +116,7 @@ public class LocalPlayerMelee {
             SoundPlayManager.playMeleeStockSound(player, display);
             // 发送执行近战的数据包，通知服务器
             ClientPlayNetworking.send(new ClientMessagePlayerMelee());
+            YsmActionBridge.mark(player, "melee", 900L);
             // 动画状态机转移状态
             AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
             if (animationStateMachine != null) {
@@ -115,6 +131,7 @@ public class LocalPlayerMelee {
             SoundPlayManager.playMeleePushSound(player, display);
             // 发送执行近战的数据包，通知服务器
             ClientPlayNetworking.send(new ClientMessagePlayerMelee());
+            YsmActionBridge.mark(player, "melee", 900L);
             // 动画状态机转移状态
             AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
             if (animationStateMachine != null) {

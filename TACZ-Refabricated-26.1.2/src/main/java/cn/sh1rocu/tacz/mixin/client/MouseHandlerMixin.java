@@ -17,9 +17,9 @@ public abstract class MouseHandlerMixin {
     @Final
     private Minecraft minecraft;
 
-    @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
-    private void tacz$onMouseButtonPre(long windowPointer, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
-        InputEvent.MouseButton.Pre event = new InputEvent.MouseButton.Pre(buttonInfo.button(), action, buttonInfo.modifiers());
+    @Inject(method = "onButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;"), cancellable = true)
+    private void tacz$onMouseButtonPre(long windowPointer, MouseButtonInfo mouseButtonInfo, int action, CallbackInfo ci) {
+        InputEvent.MouseButton.Pre event = new InputEvent.MouseButton.Pre(mouseButtonInfo.button(), action, mouseButtonInfo.modifiers());
         InputEvent.MouseButton.Pre.EVENT.invoker().onMousePre(event);
 
         if (event.isCanceled()) {
@@ -28,9 +28,9 @@ public abstract class MouseHandlerMixin {
     }
 
     @Inject(method = "onButton", at = @At("TAIL"))
-    private void tacz$onMouseButtonPost(long windowPointer, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+    private void tacz$onMouseButtonPost(long windowPointer, MouseButtonInfo mouseButtonInfo, int action, CallbackInfo ci) {
         if (windowPointer == this.minecraft.getWindow().handle()) {
-            InputEvent.MouseButton.Post event = new InputEvent.MouseButton.Post(buttonInfo.button(), action, buttonInfo.modifiers());
+            InputEvent.MouseButton.Post event = new InputEvent.MouseButton.Post(mouseButtonInfo.button(), action, mouseButtonInfo.modifiers());
             InputEvent.MouseButton.Post.EVENT.invoker().onMousePost(event);
         }
     }

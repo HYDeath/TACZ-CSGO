@@ -1,0 +1,9 @@
+{
+    "name": "vvip.gun.pl.name",
+    "display": "vvip:pl_display",
+    "data": "vvip:pl_data",
+    "tooltip": "vvip.gun.pl.desc",
+    "type": "mg",
+    "item_type": "modern_kinetic",
+    "sort": 17
+}

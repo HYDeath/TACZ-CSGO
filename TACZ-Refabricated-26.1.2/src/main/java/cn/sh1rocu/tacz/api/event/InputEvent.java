@@ -103,6 +103,14 @@ public abstract class InputEvent extends BaseEvent {
             return this.action;
         }
 
+        public boolean isPress() {
+            return this.action == 1;
+        }
+
+        public boolean isRelease() {
+            return this.action == 0;
+        }
+
         public int getModifiers() {
             return this.modifiers;
         }
@@ -130,6 +138,14 @@ public abstract class InputEvent extends BaseEvent {
 
         public int getAction() {
             return this.action;
+        }
+
+        public boolean isPress() {
+            return this.action == 1;
+        }
+
+        public boolean isRelease() {
+            return this.action == 0;
         }
 
         public int getModifiers() {

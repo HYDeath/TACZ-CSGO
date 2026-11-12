@@ -1,0 +1,9 @@
+{
+  "name": "bluearchive.gun.ayane.name",
+  "tooltip": "bluearchive.gun.ayane.tooltip",
+  "display": "bluearchive:ayane_display",
+  "data": "bluearchive:ayane_data",
+  "type": "pistol",
+  "item_type": "modern_kinetic",
+  "sort": 991
+}

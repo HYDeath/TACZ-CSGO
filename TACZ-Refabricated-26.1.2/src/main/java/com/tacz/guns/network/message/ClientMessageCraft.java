@@ -2,17 +2,15 @@ package com.tacz.guns.network.message;
 
 import com.tacz.guns.GunMod;
 import com.tacz.guns.inventory.GunSmithTableMenu;
+import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import cn.sh1rocu.tacz.api.network.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
-public class ClientMessageCraft implements CustomPacketPayload {
-    public static final Identifier PACKET_ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_craft");
-    public static final CustomPacketPayload.Type<ClientMessageCraft> TYPE = new CustomPacketPayload.Type<>(PACKET_ID);
-    public static final StreamCodec<FriendlyByteBuf, ClientMessageCraft> CODEC = StreamCodec.ofMember(ClientMessageCraft::write, ClientMessageCraft::new);
+public class ClientMessageCraft implements FabricPacket {
+    public static final PacketType<ClientMessageCraft> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_craft"), ClientMessageCraft::new);
 
     private final Identifier recipeId;
     private final int menuId;
@@ -26,13 +24,14 @@ public class ClientMessageCraft implements CustomPacketPayload {
         this.menuId = menuId;
     }
 
-        public void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeIdentifier(recipeId);
         buf.writeVarInt(menuId);
     }
 
     @Override
-    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+    public PacketType<?> getType() {
         return TYPE;
     }
 
