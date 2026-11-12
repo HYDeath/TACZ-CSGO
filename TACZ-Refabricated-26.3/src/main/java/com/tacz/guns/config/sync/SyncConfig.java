@@ -1,7 +1,7 @@
 package com.tacz.guns.config.sync;
 
 import com.google.common.collect.Lists;
-import cn.sh1rocu.tacz.compat.forgeconfig.common.ForgeConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.List;
 

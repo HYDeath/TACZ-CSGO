@@ -1,6 +1,6 @@
 package com.tacz.guns.config.client;
 
-import cn.sh1rocu.tacz.compat.forgeconfig.common.ForgeConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 public class ZoomConfig {
     public static ForgeConfigSpec.DoubleValue SCREEN_DISTANCE_COEFFICIENT;

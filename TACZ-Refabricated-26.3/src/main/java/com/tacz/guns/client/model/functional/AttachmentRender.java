@@ -8,13 +8,8 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.client.model.BedrockAttachmentModel;
 import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.model.IFunctionalSubmitter;
-import com.tacz.guns.client.render.scope.ScopeRenderTypes;
 import com.tacz.guns.client.renderer.item.AttachmentItemRenderer;
-import com.tacz.guns.client.util.TaczClientDiagnostics;
 import com.tacz.guns.util.RenderDistance;
-import com.tacz.guns.util.RenderHelper;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -23,10 +18,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.tuple.Pair;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
-import java.util.EnumMap;
 
 public class AttachmentRender implements IFunctionalSubmitter {
     private final BedrockGunModel bedrockGunModel;
@@ -37,14 +29,8 @@ public class AttachmentRender implements IFunctionalSubmitter {
         this.type = type;
     }
 
-    /**
-     * 快照/收集器路径：第一人称瞄具的深度光圈裁剪渲染入口。
-     *
-     * <p>由 {@link BedrockGunModel#render} 在第一人称、且存在有效 collector 时对瞄具调用；
-     * 走 {@link BedrockAttachmentModel#submit} 的多批次有序提交（aperture/body/cleanup/reticle）。
-     * 其余情况（三人称/物品栏/非瞄具配件）仍走 {@link #renderAttachment} 立即模式，
-     * 保持 YSM 手部 / Folia 渲染链路不变。</p>
-     */
+
+
     public static void submitAttachment(ItemStack attachmentItem,
                                         ItemStack gunItem,
                                         PoseStack poseStack,
@@ -57,7 +43,7 @@ public class AttachmentRender implements IFunctionalSubmitter {
             return;
         }
         Identifier attachmentId = iAttachment.getAttachmentId(attachmentItem);
-        TimelessAPI.getClientAttachmentIndex(attachmentId).ifPresent(attachmentIndex -> {
+        TimelessAPI.getClientAttachmentIndex(attachmentId).ifPresentOrElse(attachmentIndex -> {
             BedrockAttachmentModel model = attachmentIndex.getAttachmentModel();
             Identifier texture = attachmentIndex.getModelTexture();
             if (model != null && texture != null) {
@@ -66,56 +52,25 @@ public class AttachmentRender implements IFunctionalSubmitter {
                     model = lodModel.getLeft();
                     texture = lodModel.getRight();
                 }
-                RenderType renderType = RenderTypes.entityCutout(texture);
-                renderType = ScopeRenderTypes.clipForViewmodel(renderType, texture,
-                        transformType != null && transformType.firstPerson());
+                // 多传一个 texture：瞄具镜身可能要换成「被目镜掩码裁剪」的 RenderType，
+                // 而那需要按贴图构造。model 内部会自行判断要不要用（见 resolveBodyRenderType）。
+                RenderType bodyType = RenderTypes.entityCutout(texture);
+                // 【镜内裁切 · 非瞄具配件】「透视瞄具」成立的条件是目镜投影内一切视模像素
+                // 都 discard（颜色+深度都不写），否则镜片里看得见护木/激光盒等穿过镜面。
+                // 瞄具自身的镜身裁剪在 BedrockAttachmentModel 内部处理；这里给其余配件
+                // （握把/枪口/激光盒…）接上同一张掩码。不满足条件时原样返回 entityCutout。
+                bodyType = com.tacz.guns.client.render.scope.ScopeBodyRenderTypes.clipForViewmodel(
+                        bodyType, texture, transformType.firstPerson());
                 model.submit(attachmentItem, gunItem, poseStack, transformType, collector,
-                        renderType, texture, light, overlay);
+                        bodyType, texture, light, overlay);
             }
-        });
-    }
-
-    public static void renderAttachment(ItemStack attachmentItem, ItemStack gunItem, PoseStack poseStack, ItemDisplayContext transformType, int light, int overlay) {
-        poseStack.translate(0, -1.5, 0);
-        if (attachmentItem.getItem() instanceof IAttachment iAttachment) {
-            Identifier attachmentId = iAttachment.getAttachmentId(attachmentItem);
-            TimelessAPI.getClientAttachmentIndex(attachmentId).ifPresentOrElse(attachmentIndex -> {
-                BedrockAttachmentModel model = attachmentIndex.getAttachmentModel();
-                Identifier texture = attachmentIndex.getModelTexture();
-                if (model != null && texture != null) {
-                    TaczClientDiagnostics.infoEvery("attachment-render", attachmentId + ":ok", 1000,
-                            "render attachment={} gun={} ctx={} model={} texture={}",
-                            attachmentId, gunItem, transformType, model.getClass().getSimpleName(), texture);
-                    // 调用低模
-                    Pair<BedrockAttachmentModel, Identifier> lodModel = attachmentIndex.getLodModel();
-                    // 有低模、在高模渲染范围外、不是第一人称
-                    if (lodModel != null && !RenderDistance.inRenderHighPolyModelDistance(poseStack) && !transformType.firstPerson()) {
-                        model = lodModel.getLeft();
-                        texture = lodModel.getRight();
-                    }
-                    RenderType renderType = RenderTypes.entityCutout(texture);
-                    model.render(attachmentItem, gunItem, poseStack, transformType, renderType, light, overlay);
-                } else {
-                    TaczClientDiagnostics.warnEvery("attachment-render", attachmentId + ":asset-missing", 3000,
-                            "skip attachment={} model={} texture={}", attachmentId, model != null, texture);
-                    renderMissingAttachment(poseStack, light, overlay);
-                }
-            }, () -> {
-                TaczClientDiagnostics.warnEvery("attachment-render", attachmentId + ":index-missing", 3000,
-                        "missing client attachment index for {}", attachmentId);
-                renderMissingAttachment(poseStack, light, overlay);
-            });
-        } else {
-            TaczClientDiagnostics.warnEvery("attachment-render", attachmentItem.getItem() + ":not-attachment", 3000,
-                    "skip non-attachment item={} stack={}", attachmentItem.getItem(), attachmentItem);
-        }
-    }
-
-    private static void renderMissingAttachment(PoseStack poseStack, int light, int overlay) {
-        MultiBufferSource bufferSource = com.tacz.guns.client.compat.TaczClientAccess.bufferSource();
-        VertexConsumer buffer = bufferSource.getBuffer(RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation()));
-        AttachmentItemRenderer.SLOT_ATTACHMENT_MODEL.renderToBuffer(poseStack, buffer, light, overlay,
-                1.0F, 1.0F, 1.0F, 1.0F);
+        }, () -> collector.submitCustomGeometry(
+                poseStack,
+                RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation()),
+                (pose, buffer) -> AttachmentItemRenderer.SLOT_ATTACHMENT_MODEL.renderToBuffer(
+                        poseStack, buffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F
+                )
+        ));
     }
 
     @Override
@@ -134,12 +89,28 @@ public class AttachmentRender implements IFunctionalSubmitter {
             PoseStack taskPose = new PoseStack();
             taskPose.last().pose().set(frozenPose.last().pose());
             taskPose.last().normal().set(frozenPose.last().normal());
-            submitAttachment(frozenAttachment, frozenGun, taskPose,
-                    displayContext, collector, light, overlay);
+            submitAttachment(frozenAttachment, frozenGun, taskPose, displayContext, collector, light, overlay);
         });
     }
 
+    /**
+     * 【r44】legacy VertexConsumer 路径，在 26.2 <b>已无实际作用</b>，故清空实现。
+     *
+     * <p>它原先经 {@code bedrockGunModel.delegateRender(...)} 把配件渲染排到枪械模型之后。
+     * 但 26.2 的 {@code BedrockModel#submit}（现行路径）里，{@code delegateRenderers}
+     * 是被<b>直接清空、从不执行</b>的（该方法自带注释说明：legacy delegate renderer
+     * 无法安全地从 VertexConsumer 回调里提交嵌套 RenderType）。
+     * 唯一还会消费 delegate 的 {@code renderInto(...)} 属于旧 render 链，
+     * 而该链的入口 {@code BedrockGunModel#render} 已随本轮清理一并删除。</p>
+     *
+     * <p>配件的实际渲染走 {@link #submitAttachment}，由 {@code IFunctionalCollectorRenderer}
+     * 的 {@code submit(...)} 驱动 —— 见本类上方那个方法。</p>
+     *
+     * <p>保留空实现是因为本方法是 {@code IFunctionalRenderer} 的接口约定，
+     * 直接删掉会破坏实现关系。</p>
+     */
     @Override
     public void render(PoseStack poseStack, VertexConsumer vertexBuffer, ItemDisplayContext transformType, int light, int overlay) {
+        // no-op：见上方 javadoc。配件渲染统一走 submitAttachment。
     }
 }

@@ -1,7 +1,8 @@
 package com.tacz.guns.config;
 
+import cn.sh1rocu.tacz.compat.meshloader.config.MeshyConfig;
 import com.tacz.guns.config.client.*;
-import cn.sh1rocu.tacz.compat.forgeconfig.common.ForgeConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 public class ClientConfig {
     public static ForgeConfigSpec init() {
@@ -11,6 +12,7 @@ public class ClientConfig {
         ResourceConfig.init(builder);
         SoundConfig.init(builder);
         ZoomConfig.init(builder);
+        MeshyConfig.init(builder);
         return builder.build();
     }
 }

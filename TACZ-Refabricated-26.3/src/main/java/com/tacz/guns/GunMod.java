@@ -1,7 +1,6 @@
 package com.tacz.guns;
 
 import com.tacz.guns.api.resource.ResourceManager;
-import com.tacz.guns.compat.kubejs.TimelessKubeJSPlugin;
 import com.tacz.guns.cs2data.Cs2WeaponRegistry;
 import com.tacz.guns.init.*;
 import com.tacz.guns.resource.GunPackLoader;
@@ -45,9 +44,7 @@ public class GunMod {
         ModParticles.init();
         ModAttributes.init();
         ModPainting.init();
-        if (FabricLoader.getInstance().isModLoaded("kubejs")) {
-            TimelessKubeJSPlugin.onItemRegister();
-        }
+        // KubeJS 兼容：目标模组无 26.3 Fabric 构建，compat/kubejs 已在 build.gradle 排除（同上游）。
 
         com.tacz.guns.util.TaczPerf.startup();
         registerDefaultExtraGunPack();

@@ -1,8 +1,6 @@
 package com.tacz.guns.compat.iris.newly;
 
-/**
- * Iris 新版本的可选反射桥；26.1.2 使用 ShadowRenderingState 查询 shadow pass。
- */
+/** Iris 1.7+ reflection bridge; no hard Iris dependency is loaded when absent. */
 public final class IrisCompatNewly {
     public static boolean isRenderShadow() {
         try {

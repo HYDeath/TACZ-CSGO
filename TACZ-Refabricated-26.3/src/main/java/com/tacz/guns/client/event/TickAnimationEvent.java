@@ -8,7 +8,7 @@ import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -32,14 +32,18 @@ public class TickAnimationEvent {
                 return;
             }
             String movementInput;
+            // 瑶光：换弹锁动作期间强制 idle（不叠移动动画）；input==null 为群组服切世界的特殊情况
             boolean reloadBlocking = IClientPlayerGunOperator.fromLocalPlayer(player)
                     .getDataHolder().isReloadBlockingActions();
+            boolean moving = player.input != null && player.input.getMoveVector().length() > 0.01;
+            boolean aiming = IClientPlayerGunOperator.fromLocalPlayer(player).isAim();
             if (reloadBlocking || player.input == null) {
                 movementInput = GunAnimationConstant.INPUT_IDLE;
-            } else if (!player.isMovingSlowly() && player.isSprinting()
-                    && player.input.getMoveVector().length() > 0.01) {
+            } else if (!aiming && !player.isMovingSlowly() && player.isSprinting()) {
+                // 26.2 注意：瞄准/使用物品等状态可能让 LocalPlayer#isMovingSlowly 为 true；
+                // ADS 移动必须进 WALK（状态机内部再按 aimingProgress 选 walk_aiming），不能直接发 IDLE。
                 movementInput = GunAnimationConstant.INPUT_RUN;
-            } else if (!player.isMovingSlowly() && player.input.getMoveVector().length() > 0.01) {
+            } else if (moving && (aiming || !player.isMovingSlowly())) {
                 movementInput = GunAnimationConstant.INPUT_WALK;
             } else {
                 movementInput = GunAnimationConstant.INPUT_IDLE;

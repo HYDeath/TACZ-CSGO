@@ -1,17 +1,15 @@
 package com.tacz.guns.client.renderer.item;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.tacz.guns.client.animation.statemachine.ItemAnimationStateContext;
 import com.tacz.guns.client.model.BedrockAnimatedModel;
-import com.tacz.guns.client.model.SlotModel;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.display.throwable.ThrowableDisplay;
 import com.tacz.guns.client.resource.pojo.model.BedrockVersion;
 import com.tacz.guns.compat.lrtactical.C4Variants;
 import com.tacz.guns.compat.lrtactical.ThrowableCompatItem;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.resources.Identifier;
@@ -20,7 +18,6 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockAnimatedModel, ItemAnimationStateContext> {
-    private static final SlotModel SLOT_MODEL = new SlotModel();
 
     @Override
     public ItemAnimationStateContext initContext(ItemStack stack, Player player, float partialTick) {
@@ -70,7 +67,7 @@ public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockA
      * 与 AmmoItemRenderer / GunItemRendererWrapper 的 GUI 处理保持一致。
      */
     @Override
-    public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, MultiBufferSource bufferSource,
+    public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                              int light, int overlay) {
         if (ctx.firstPerson()) {
             return;
@@ -81,15 +78,7 @@ public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockA
             Identifier slot = display != null && display.getSlotTexture() != null
                     ? display.getSlotTexture()
                     : MissingTextureAtlasSprite.getLocation();
-            if (SlotIconRenderer.submitIfGui(poseStack, ctx, slot, light, overlay)) {
-                return;
-            }
-            poseStack.pushPose();
-            poseStack.translate(0.5, 1.5, 0.5);
-            poseStack.rotate(Axis.ZN.rotationDegrees(180));
-            VertexConsumer buffer = bufferSource.getBuffer(RenderTypes.entityTranslucent(slot));
-            SLOT_MODEL.renderToBuffer(poseStack, buffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
-            poseStack.popPose();
+            SlotIconRenderer.submit(poseStack, collector, slot, light, overlay);
             return;
         }
         // 3D 上下文（第三人称/地面/头部等）：定位骨已在 getModel() 里统一隐藏，这里直接内联渲染。
@@ -99,7 +88,7 @@ public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockA
         poseStack.translate(0.5, 1.5f, 0.5);
         // 基岩版模型上下颠倒，翻转过来
         poseStack.rotate(Axis.ZP.rotationDegrees(180f));
-        model.render(poseStack, ctx, RenderTypes.entityCutout(getTextureLocation(stack)), light, overlay);
+        model.submit(poseStack, ctx, collector, RenderTypes.entityCutout(getTextureLocation(stack)), light, overlay);
         poseStack.popPose();
     }
 

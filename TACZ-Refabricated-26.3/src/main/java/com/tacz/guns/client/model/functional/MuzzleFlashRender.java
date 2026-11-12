@@ -10,20 +10,13 @@ import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.model.IFunctionalSubmitter;
 import com.tacz.guns.client.model.SlotModel;
 import com.tacz.guns.client.model.bedrock.BedrockModel;
-import com.tacz.guns.client.render.scope.ScopeRenderTypes;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.pojo.display.gun.MuzzleFlash;
-import com.tacz.guns.client.util.TaczClientDiagnostics;
 import com.tacz.guns.compat.iris.IrisCompat;
 import com.tacz.guns.resource.modifier.custom.SilenceModifier;
-import com.tacz.guns.util.RenderHelper;
 import it.unimi.dsi.fastutil.Pair;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +29,8 @@ public class MuzzleFlashRender implements IFunctionalSubmitter {
      * 50ms 显示时间
      */
     private static final long TIME_RANGE = 50;
+    /** 【FlashDebug 探针】上次日志输出的墙上时钟（1s 节流，挂 ScopeMaskDebug 总开关）。 */
+    private static long flashDebugLastLogMs = 0L;
     public static boolean isSelf = false;
     private static long shootTimeStamp = -1;
     private static boolean muzzleFlashStartMark = false;
@@ -50,195 +45,80 @@ public class MuzzleFlashRender implements IFunctionalSubmitter {
     }
 
     public static void onShoot() {
+        // 记录开火时间戳
         shootTimeStamp = System.currentTimeMillis();
+        // 记录枪口火焰启动标记
         muzzleFlashStartMark = true;
+        // 随机给予枪口火焰的旋转
         muzzleFlashRandomRotate = (float) (Math.random() * 360);
-        TaczClientDiagnostics.infoEvery("muzzle-flash", "on-shoot", 500,
-                "onShoot timestamp={}", shootTimeStamp);
     }
 
-    private static void renderMissingFlash(BedrockGunModel model, PoseStack poseStack, ItemDisplayContext transformType, int light, int overlay) {
-        SubmitNodeCollector collector = RenderHelper.getCurrentHandSubmitNodeCollector();
-        RenderType renderType = RenderTypes.entityTranslucent(MissingTextureAtlasSprite.getLocation());
-        if (collector != null) {
-            submitFlashGeometry(collector, poseStack, renderType, 0.35f, -1.0f, light, overlay);
-            return;
-        }
-        if (!transformType.firstPerson()) {
-            MultiBufferSource.BufferSource source = com.tacz.guns.client.compat.TaczClientAccess.bufferSource();
-            renderFlashGeometry(poseStack, source.getBuffer(renderType), 0.35f, -1.0f, light, overlay);
-            if (!IrisCompat.endBatch(source)) {
-                source.endBatch();
-            }
-        }
-    }
-
-    public static void renderFirstPerson(PoseStack poseStack, BedrockGunModel bedrockModel, ItemStack currentGunItem, int light, int overlay) {
-        if (IrisCompat.isRenderShadow() || !RenderHelper.hasCurrentSubmitNodeCollector()) {
-            return;
-        }
-        long time = System.currentTimeMillis() - shootTimeStamp;
-        if (time > TIME_RANGE) {
-            return;
-        }
-        var muzzlePath = bedrockModel.getMuzzleFlashPosPath();
-        if (muzzlePath == null) {
-            TaczClientDiagnostics.warnEvery("muzzle-flash", "missing-node", 3000,
-                    "using root fallback for first-person flash: gun={}", currentGunItem);
-            renderIfNotSilenced(currentGunItem, bedrockModel, poseStack, time, light, overlay, false);
-            return;
-        }
-        PoseStack muzzlePose = new PoseStack();
-        muzzlePose.last().normal().set(poseStack.last().normal());
-        muzzlePose.last().pose().set(poseStack.last().pose());
-        for (var part : muzzlePath) {
-            part.translateAndRotateAndScale(muzzlePose);
-        }
-        renderIfNotSilenced(currentGunItem, bedrockModel, muzzlePose, time, light, overlay, false);
-    }
-
-    private static void renderMuzzleFlash(GunDisplayInstance display, PoseStack poseStack, BedrockGunModel bedrockModel, long time, int light, int overlay, boolean deferOnLegacy) {
+    private static void renderMuzzleFlash(GunDisplayInstance display, PoseStack poseStack, BedrockModel bedrockModel, long time) {
         MuzzleFlash muzzleFlash = display.getMuzzleFlash();
-        if (muzzleFlash == null || muzzleFlash.getTexture() == null) {
-            TaczClientDiagnostics.warnEvery("muzzle-flash", String.valueOf(display.getModelTexture()), 3000,
-                    "missing muzzle flash texture for display texture={}", display.getModelTexture());
-            renderMissingFlash(bedrockModel, poseStack, ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, light, overlay);
+        if (muzzleFlash == null) {
             return;
         }
-        // 每一帧都刷新枪口矩阵，避免移动时火光停在开火瞬间位置（相对枪口漂移）
-        // 与 1.20.1 意图一致：火光应附着在 muzzle_flash 节点当前 pose 上
-        muzzleFlashNormal = new Matrix3f(poseStack.last().normal());
-        muzzleFlashPose = new Matrix4f(poseStack.last().pose());
-        muzzleFlashStartMark = false;
-        if (RenderHelper.hasCurrentSubmitNodeCollector() || !deferOnLegacy) {
-            doRender(light, overlay, muzzleFlash, time);
-        } else {
-            bedrockModel.delegateRender((poseStack1, vertexConsumer1, transformType1, delegateLight, delegateOverlay) -> doRender(delegateLight, delegateOverlay, muzzleFlash, time));
+        if (muzzleFlashStartMark) {
+            muzzleFlashNormal = new Matrix3f(poseStack.last().normal());
+            muzzleFlashPose = new Matrix4f(poseStack.last().pose());
         }
+        bedrockModel.delegateRender((poseStack1, vertexConsumer1, transformType1, light, overlay) -> doRender(light, overlay, muzzleFlash, time));
     }
 
     private static void doRender(int light, int overlay, MuzzleFlash muzzleFlash, long time) {
-        if (muzzleFlashNormal == null || muzzleFlashPose == null) {
-            return;
+        if (muzzleFlashNormal != null && muzzleFlashPose != null) {
+            float scale = 0.5f * muzzleFlash.getScale();
+            float scaleTime = TIME_RANGE / 2.0f;
+            scale = time < scaleTime ? (scale * (time / scaleTime)) : scale;
+            muzzleFlashStartMark = false;
+            // 【2026-08-11 核实】枪口火光的正式实现在 extract()（submitCustomGeometry
+            // 双层提交，含镜内掩码裁剪），在役正常。本 doRender 属于旧即时渲染链
+            // （render → renderMuzzleFlash → delegateRender → 本方法），整条旧链在 26.2
+            // 无调用方（BedrockModel.renderInto 零调用），保持空实现；勿在此续写。
         }
-        float scale = 0.5f * muzzleFlash.getScale();
-        float scaleTime = TIME_RANGE / 2.0f;
-        scale = time < scaleTime ? scale * (time / scaleTime) : scale;
-
-        PoseStack poseStack = new PoseStack();
-        poseStack.last().normal().mul(muzzleFlashNormal);
-        poseStack.last().pose().mul(muzzleFlashPose);
-        SubmitNodeCollector collector = RenderHelper.getCurrentHandSubmitNodeCollector();
-        if (collector != null) {
-            boolean clipToScopeExterior = ScopeRenderTypes.hasScheduledViewmodelAperture();
-            RenderType backgroundType = clipToScopeExterior
-                    ? ScopeRenderTypes.flashTranslucentClipped(muzzleFlash.getTexture())
-                    : RenderTypes.entityTranslucent(muzzleFlash.getTexture());
-            RenderType glowType = clipToScopeExterior
-                    ? ScopeRenderTypes.flashSwirlClipped(muzzleFlash.getTexture())
-                    : RenderTypes.energySwirl(muzzleFlash.getTexture(), 1, 1);
-            TaczClientDiagnostics.infoEvery("muzzle-flash", String.valueOf(muzzleFlash.getTexture()), 1000,
-                    "submit collector texture={} scale={} light={} overlay={}", muzzleFlash.getTexture(), scale, light, overlay);
-            submitFlashGeometry(collector, poseStack, backgroundType, scale, -1.0f, light, overlay);
-            submitFlashGeometry(collector, poseStack, glowType, scale / 2.0f, -0.9f, light, overlay);
-            return;
-        }
-
-        MultiBufferSource.BufferSource bufferSource = com.tacz.guns.client.compat.TaczClientAccess.bufferSource();
-        TaczClientDiagnostics.infoEvery("muzzle-flash", String.valueOf(muzzleFlash.getTexture()) + ":fallback", 1000,
-                "submit fallback texture={} scale={} light={} overlay={}", muzzleFlash.getTexture(), scale, light, overlay);
-        renderFlashGeometry(poseStack, bufferSource.getBuffer(RenderTypes.entityTranslucent(muzzleFlash.getTexture())),
-                scale, -1.0f, light, overlay);
-        renderFlashGeometry(poseStack, bufferSource.getBuffer(RenderTypes.energySwirl(muzzleFlash.getTexture(), 1, 1)),
-                scale / 2.0f, -0.9f, light, overlay);
-        if (!IrisCompat.endBatch(bufferSource)) {
-            bufferSource.endBatch();
-        }
-    }
-
-    private static void submitFlashGeometry(SubmitNodeCollector collector, PoseStack poseStack, RenderType renderType,
-                                            float scale, float yOffset, int light, int overlay) {
-        PoseStack snapshot = new PoseStack();
-        snapshot.last().normal().set(poseStack.last().normal());
-        snapshot.last().pose().set(poseStack.last().pose());
-        collector.submitCustomGeometry(snapshot, renderType,
-                (pose, buffer) -> renderFlashGeometry(snapshot, buffer, scale, yOffset, light, overlay));
-    }
-
-    private static void renderFlashGeometry(PoseStack poseStack, VertexConsumer buffer, float scale, float yOffset,
-                                            int light, int overlay) {
-        poseStack.pushPose();
-        poseStack.scale(scale, scale, scale);
-        poseStack.rotate(Axis.ZP.rotationDegrees(muzzleFlashRandomRotate));
-        poseStack.translate(0, yOffset, 0);
-        MUZZLE_FLASH_MODEL.renderToBuffer(poseStack, buffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
-        poseStack.popPose();
-    }
-
-    private static void renderIfNotSilenced(ItemStack currentGunItem, BedrockGunModel bedrockGunModel,
-                                            PoseStack poseStack, long time, int light, int overlay,
-                                            boolean deferOnLegacy) {
-        TimelessAPI.getGunDisplay(currentGunItem).ifPresent(display -> {
-            ItemStack muzzleAttachment = bedrockGunModel.getCurrentAttachmentItem().get(AttachmentType.MUZZLE);
-            IAttachment iAttachment = IAttachment.getIAttachmentOrNull(muzzleAttachment);
-            if (iAttachment == null) {
-                renderMuzzleFlash(display, poseStack, bedrockGunModel, time, light, overlay, deferOnLegacy);
-                return;
-            }
-            Identifier attachmentId = iAttachment.getAttachmentId(muzzleAttachment);
-            TimelessAPI.getCommonAttachmentIndex(attachmentId).ifPresentOrElse(index -> {
-                var modifier = index.getData().getModifier();
-                if (!(modifier.get(SilenceModifier.ID) != null
-                        && modifier.get(SilenceModifier.ID).getValue() instanceof Pair<?, ?> pair
-                        && ((Pair<Integer, Boolean>) pair).right())) {
-                    renderMuzzleFlash(display, poseStack, bedrockGunModel, time, light, overlay, deferOnLegacy);
-                } else {
-                    TaczClientDiagnostics.infoEvery("muzzle-flash", String.valueOf(attachmentId) + ":silenced", 1000,
-                            "skip silenced muzzle attachment={}", attachmentId);
-                }
-            }, () -> renderMuzzleFlash(display, poseStack, bedrockGunModel, time, light, overlay, deferOnLegacy));
-        });
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public void extract(ExtractionContext context) {
-        if (IrisCompat.isRenderShadow()
-                || (!isSelf && context.displayContext() != null && context.displayContext().firstPerson())) {
+        // 【RecoilDebug 隔离】第 27.4 轮：运行时关闭枪口火光，用于定位斜向"后坐力固定侧偏"的视觉载体
+        if (com.tacz.guns.config.client.RenderConfig.DEBUG_DISABLE_MUZZLE_FLASH != null
+                && com.tacz.guns.config.client.RenderConfig.DEBUG_DISABLE_MUZZLE_FLASH.get()) {
             return;
         }
+        if (IrisCompat.isRenderShadow() || !isSelf) {
+            return;
+        }
+        // 曾在此调 IrisCompat.assignCommonEntityPipelinesToHandIfNeeded()（vanilla 管线归 HAND）。
+        // 在 Iris 26.2 上那是 no-op（管线已预注册、assignPipeline 抛 already assigned），
+        // 只留下日志噪音；已移除，见 IrisCompat#assignCommonEntityPipelinesToHandIfNeeded。
         long time = System.currentTimeMillis() - shootTimeStamp;
         if (time < 0 || time > TIME_RANGE) {
             return;
         }
+
         ItemStack currentGunItem = bedrockGunModel.getCurrentGunItem();
         GunDisplayInstance display = TimelessAPI.getGunDisplay(currentGunItem).orElse(null);
         if (display == null || display.getMuzzleFlash() == null) {
             return;
         }
+
         ItemStack muzzleAttachment = bedrockGunModel.getCurrentAttachmentItem().get(AttachmentType.MUZZLE);
-        IAttachment attachment = IAttachment.getIAttachmentOrNull(muzzleAttachment);
-        if (attachment != null) {
-            var index = TimelessAPI.getCommonAttachmentIndex(attachment.getAttachmentId(muzzleAttachment)).orElse(null);
+        IAttachment iAttachment = IAttachment.getIAttachmentOrNull(muzzleAttachment);
+        if (iAttachment != null) {
+            var index = TimelessAPI.getCommonAttachmentIndex(iAttachment.getAttachmentId(muzzleAttachment)).orElse(null);
             if (index != null) {
                 var modifier = index.getData().getModifier();
                 if (modifier.containsKey(SilenceModifier.ID)
                         && modifier.get(SilenceModifier.ID).getValue() instanceof Pair<?, ?> pair
                         && ((Pair<Integer, Boolean>) pair).right()) {
-                    TaczClientDiagnostics.infoEvery("muzzle-flash", String.valueOf(attachment.getAttachmentId(muzzleAttachment)) + ":silenced", 1000,
-                            "skip silenced muzzle attachment={}", attachment.getAttachmentId(muzzleAttachment));
                     return;
                 }
             }
         }
 
-        MuzzleFlash flash = display.getMuzzleFlash();
-        if (flash.getTexture() == null) {
-            TaczClientDiagnostics.warnEvery("muzzle-flash", String.valueOf(display.getModelTexture()), 3000,
-                    "missing muzzle flash texture for display texture={}", display.getModelTexture());
-            return;
-        }
-        float scale = 0.5f * flash.getScale();
+        MuzzleFlash muzzleFlash = display.getMuzzleFlash();
+        float scale = 0.5f * muzzleFlash.getScale();
         float scaleTime = TIME_RANGE / 2.0f;
         if (time < scaleTime) {
             scale *= time / scaleTime;
@@ -250,36 +130,62 @@ public class MuzzleFlashRender implements IFunctionalSubmitter {
         int overlay = context.overlay();
         muzzleFlashStartMark = false;
 
-        boolean clip = context.displayContext() != null && context.displayContext().firstPerson()
-                && ScopeRenderTypes.hasScheduledViewmodelAperture();
-        RenderType backgroundType = clip ? ScopeRenderTypes.flashTranslucentClipped(flash.getTexture())
-                : RenderTypes.entityTranslucent(flash.getTexture());
-        RenderType glowType = clip ? ScopeRenderTypes.flashSwirlClipped(flash.getTexture())
-                : RenderTypes.energySwirl(flash.getTexture(), 1, 1);
-        TaczClientDiagnostics.infoEvery("muzzle-flash", String.valueOf(flash.getTexture()), 1000,
-                "submit collector texture={} scale={} light={} overlay={}", flash.getTexture(), scale, light, overlay);
+        // 【镜内裁切 · 枪口火光大面片层】开火后坐瞬间枪身下沉，火光会短暂探进目镜口径，
+        // 在镜片里糊一块亮斑。透视口径契约要求口径内一切视模像素都不出现，
+        // 故掩码就绪时把大面片换成裁剪版渲染类型（blend/深度/着色与 vanilla
+        // entityTranslucent 逐状态一致，仅多一步掩码 discard）。
+        // 辉光涡旋层（energySwirl）因其 26.2 shader 被折叠进共享实现、未逆向确认，
+        // 本轮不动 —— 残余至多是镜内仍见缩半的柔光，不属于回归风险。
+        // （本 extract 在枪模 functional 遍历中被调用，时序晚于瞄具登记掩码，故此刻
+        //   读 ScopeBodyRenderTypes.maskReadyForViewmodel 即可拿到当帧结果。）
+        boolean flashMaskReady = com.tacz.guns.client.render.scope.ScopeBodyRenderTypes
+                .maskReadyForViewmodel(context.displayContext() != null && context.displayContext().firstPerson());
+        // 【FlashDebug 探针】用户实测「枪身/配件已裁、火光仍在镜内」——时序桌面推演机制上
+        // 成立，需要现场确认是哪个分量把开关打掉了。挂在 ScopeMaskDebug 下（同属掩码诊断），
+        // 火光窗口内 1 秒节流，常态零噪音。
+        if (com.tacz.guns.config.client.RenderConfig.SCOPE_MASK_DEBUG.get()
+                && System.currentTimeMillis() - flashDebugLastLogMs > 1000L) {
+            flashDebugLastLogMs = System.currentTimeMillis();
+            com.tacz.guns.GunMod.LOGGER.info("[TACZ FlashDebug] ready={} ctx={} enable={} irisUnsafe={} geomEmpty={} targetOk={}",
+                    flashMaskReady,
+                    context.displayContext(),
+                    com.tacz.guns.config.client.RenderConfig.SCOPE_MASK_ENABLE.get(),
+                    IrisCompat.shouldDisableScopeMaskUnderShaderPack(),
+                    com.tacz.guns.client.render.scope.ScopeMaskGeometry.isEmpty(),
+                    com.tacz.guns.client.render.scope.ScopeMaskTextureHandle.syncToMaskTarget());
+        }
+        RenderType flashQuadType = flashMaskReady
+                ? com.tacz.guns.client.render.scope.ScopeBodyRenderTypes.flashTranslucent(muzzleFlash.getTexture())
+                : RenderTypes.entityTranslucent(muzzleFlash.getTexture());
+
         context.add(collector -> {
-            PoseStack backgroundPose = copyPose(frozenPose);
+            PoseStack backgroundPose = new PoseStack();
+            backgroundPose.last().pose().set(frozenPose.last().pose());
+            backgroundPose.last().normal().set(frozenPose.last().normal());
             backgroundPose.scale(frozenScale, frozenScale, frozenScale);
             backgroundPose.rotate(Axis.ZP.rotationDegrees(frozenRotation));
             backgroundPose.translate(0, -1, 0);
-            collector.submitCustomGeometry(backgroundPose, backgroundType,
-                    (pose, buffer) -> MUZZLE_FLASH_MODEL.renderToBuffer(backgroundPose, buffer, light, overlay, 1, 1, 1, 1));
+            collector.submitCustomGeometry(backgroundPose, flashQuadType,
+                    (pose, buffer) -> MUZZLE_FLASH_MODEL.renderToBuffer(
+                            backgroundPose, buffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F));
 
-            PoseStack glowPose = copyPose(frozenPose);
+            PoseStack glowPose = new PoseStack();
+            glowPose.last().pose().set(frozenPose.last().pose());
+            glowPose.last().normal().set(frozenPose.last().normal());
             glowPose.scale(frozenScale / 2, frozenScale / 2, frozenScale / 2);
             glowPose.rotate(Axis.ZP.rotationDegrees(frozenRotation));
             glowPose.translate(0, -0.9, 0);
+            // 【辉光层的正式收口】LayerAssignment 裁决实验结论：镜内火团一直来自这层，
+            // 大面片从未失手。26.2 把 swirl 折叠回通用 entity shader（core/entity +
+            // APPLY_TEXTURE_MATRIX），我们的 scope_body 就是它的逐字节拷贝，于是直接
+            // 立一条 mask 版 swirl 管线（ADDITIVE 观感不变 + 镜内 discard）。
+            RenderType glowType = flashMaskReady
+                    ? com.tacz.guns.client.render.scope.ScopeBodyRenderTypes.flashSwirlClipped(muzzleFlash.getTexture())
+                    : RenderTypes.energySwirl(muzzleFlash.getTexture(), 1, 1);
             collector.submitCustomGeometry(glowPose, glowType,
-                    (pose, buffer) -> MUZZLE_FLASH_MODEL.renderToBuffer(glowPose, buffer, light, overlay, 1, 1, 1, 1));
+                    (pose, buffer) -> MUZZLE_FLASH_MODEL.renderToBuffer(
+                            glowPose, buffer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F));
         });
-    }
-
-    private static PoseStack copyPose(PoseStack source) {
-        PoseStack copy = new PoseStack();
-        copy.last().pose().set(source.last().pose());
-        copy.last().normal().set(source.last().normal());
-        return copy;
     }
 
     @Override
@@ -288,13 +194,33 @@ public class MuzzleFlashRender implements IFunctionalSubmitter {
         if (IrisCompat.isRenderShadow()) {
             return;
         }
-        if (!isSelf && transformType.firstPerson()) {
+        if (!isSelf) {
             return;
         }
         long time = System.currentTimeMillis() - shootTimeStamp;
         if (time > TIME_RANGE) {
             return;
         }
-        renderIfNotSilenced(bedrockGunModel.getCurrentGunItem(), bedrockGunModel, poseStack, time, light, overlay, true);
+        ItemStack currentGunItem = bedrockGunModel.getCurrentGunItem();
+
+        TimelessAPI.getGunDisplay(currentGunItem).ifPresent(display -> {
+            ItemStack muzzleAttachment = bedrockGunModel.getCurrentAttachmentItem().get(AttachmentType.MUZZLE);
+            IAttachment iAttachment = IAttachment.getIAttachmentOrNull(muzzleAttachment);
+            if (iAttachment != null) {
+                Identifier attachmentId = iAttachment.getAttachmentId(muzzleAttachment);
+                TimelessAPI.getCommonAttachmentIndex(attachmentId).ifPresent(index -> {
+                    var modifier = index.getData().getModifier();
+                    if (modifier.containsKey(SilenceModifier.ID) && modifier.get(SilenceModifier.ID).getValue() instanceof Pair<?, ?> pair) {
+                        // 如果安装了消音器，则不渲染枪口火光
+                        if (((Pair<Integer, Boolean>) pair).right()) {
+                            return;
+                        }
+                    }
+                    renderMuzzleFlash(display, poseStack, bedrockGunModel, time);
+                });
+            } else {
+                renderMuzzleFlash(display, poseStack, bedrockGunModel, time);
+            }
+        });
     }
 }

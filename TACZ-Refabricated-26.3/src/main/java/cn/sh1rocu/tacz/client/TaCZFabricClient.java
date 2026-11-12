@@ -2,7 +2,6 @@ package cn.sh1rocu.tacz.client;
 
 import cn.sh1rocu.simplebedrockmodel.api.event.ViewportEvent;
 import cn.sh1rocu.simplebedrockmodel.api.event.RenderTickEvent;
-import cn.sh1rocu.simplebedrockmodel.api.event.RenderHandEvent;
 import cn.sh1rocu.tacz.api.event.*;
 import cn.sh1rocu.tacz.api.extension.IItem;
 import com.tacz.guns.client.bridge.BridgeAuthorityClient;
@@ -20,6 +19,7 @@ import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
 import com.tacz.guns.api.event.common.EntityKillByGunEvent;
 import com.tacz.guns.api.event.common.GunFireEvent;
 import com.tacz.guns.client.animation.screen.RefitTransform;
+import com.tacz.guns.client.compat.RecipeViewerReloadBridge;
 import com.tacz.guns.client.event.*;
 import com.tacz.guns.client.init.ClientSetupEvent;
 import com.tacz.guns.client.init.ModContainerScreen;
@@ -35,7 +35,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import com.tacz.guns.csgo.client.CsgoBuyClientState;
 import com.tacz.guns.csgo.client.CsgoBuyKey;
 import com.tacz.guns.csgo.client.CsgoBuyScreen;
@@ -44,14 +44,26 @@ import com.tacz.guns.csgo.client.CsgoLobbyScreen;
 import com.tacz.guns.csgo.client.CsgoAdminScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 
+import com.tacz.guns.client.renderer.block.GunSmithTableRenderer;
+import com.tacz.guns.client.renderer.block.StatueRenderer;
+import com.tacz.guns.client.renderer.block.TargetRenderer;
+import com.tacz.guns.client.renderer.feature.TaczFeatureRenderers;
+import com.tacz.guns.client.renderer.item.AmmoBoxStatueProperty;
+import com.tacz.guns.client.renderer.item.TaczDynamicItemModel;
+import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
+import com.tacz.guns.init.ModBlocks;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 public class TaCZFabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
         com.tacz.guns.client.util.TaczHangWatchdog.start();
         com.tacz.guns.util.TaczPerf.startup();
-        // 瞄具深度光圈渲染管线必须在首次 ShaderManager 资源重载前注册。
-        com.tacz.guns.client.render.scope.ScopeRenderTypes.init();
+        // 26.2 client item JSONs use the custom tacz:dynamic_item ItemModel type.
+        TaczDynamicItemModel.registerType();
+        // 弹药盒外观变体属性（tacz:ammo_statue），供 items/ammo_box.json 的 select 使用。
+        // 必须在客户端物品 JSON 解码之前注册，否则 select 会因为找不到属性类型而报错。
+        SelectItemModelProperties.ID_MAPPER.put(AmmoBoxStatueProperty.ID, AmmoBoxStatueProperty.TYPE);
         NetworkHandler.registerS2CPackets();
         com.tacz.guns.csgo.CsgoClientHooks.ARENA_SPEED =
                 com.tacz.guns.csgo.client.CsgoArenaWeaponSpeed::apply;
@@ -59,8 +71,30 @@ public class TaCZFabricClient implements ClientModInitializer {
         ModContainerScreen.registerScreens();
         ModEntitiesRender.registerEntityRenderers();
         ParticleFactories.registerParticles();
-        BuiltInRegistries.ITEM.stream().filter(item -> item instanceof IItem).forEach(clientEx ->
-                BuiltinItemRendererRegistry.INSTANCE.register(clientEx, ((IItem) clientEx).getCustomRenderer()));
+        // All three blocks return RenderShape.INVISIBLE, so registration is mandatory:
+        // without these renderers, placed tables/targets/statues are functional but invisible.
+        BlockEntityRendererRegistry.register(ModBlocks.GUN_SMITH_TABLE_BE, GunSmithTableRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlocks.TARGET_BE, TargetRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlocks.STATUE_BE, StatueRenderer::new);
+        // getCustomRenderer() 允许返回 null —— 表示「该物品走原版模型渲染」。
+        // 弹药盒就是这种情况（改用 items/ammo_box.json 的 select + 9 个变体模型）。
+        // 若把 null 塞进注册表，TaczSpecialRenderer 会拿到 null 渲染器而什么都不画。
+        BuiltInRegistries.ITEM.stream().filter(item -> item instanceof IItem).forEach(clientEx -> {
+            BuiltinItemRendererRegistry.DynamicItemRenderer renderer = ((IItem) clientEx).getCustomRenderer();
+            if (renderer != null) {
+                BuiltinItemRendererRegistry.INSTANCE.register(clientEx, renderer);
+            }
+        });
+        // 26.2 Feature Rendering: 注册 TACZ 自定义 FeatureRenderers
+        TaczFeatureRenderers.register();
+        // 内置 TacZ Mesh Loader：注册 model_type=mesh 与 geo 解析缓存失效监听器
+        cn.sh1rocu.tacz.compat.meshloader.TaczMeshyIntegration.onClientSetup();
+        // 枪械工作台左侧「旋转预览模型」的 PIP 渲染器。
+        // 26.2 的 GUI 是 extract→绘制两段式，1.21.1 那套直接改 RenderSystem 模型视图矩阵
+        // 再 renderStatic 的做法已不存在；带自定义变换的 GUI 3D 绘制只能走 PictureInPictureRenderer。
+        // 不注册的话，GunSmithTableScreen 提交的 GunPreviewRenderState 找不到渲染器 -> 预览框空白。
+        net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry.register(
+                ctx -> new com.tacz.guns.client.gui.preview.GunPreviewRenderer());
         subscribeEvents();
         net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) -> dispatcher.register(
@@ -126,15 +160,23 @@ public class TaCZFabricClient implements ClientModInitializer {
         // (i.e. no s2c_sync_gunpack received → CommonNetworkCache stays empty → gun tabs hidden).
         ClientPlayConnectionEvents.JOIN.register(ClientGunPackFallback::onClientJoin);
 
-        RenderHandEvent.EVENT.register(FirstPersonRenderEvent::onRenderHand);
 
         RenderItemInHandBobEvent.VIEW.register(FirstPersonRenderGunEvent::cancelItemInHandViewBobbing);
-        RenderLevelBobEvent.VIEW.register(FirstPersonRenderGunEvent::cancelLevelViewBobbing);
-        RenderLevelBobEvent.HURT.register(FirstPersonRenderGunEvent::cancelLevelHurtBobbing);
         GunFireEvent.CALLBACK.register(FirstPersonRenderGunEvent::onGunFire);
 
         ClientTickEvents.START_CLIENT_TICK.register(client -> InventoryEvent.onPlayerChangeSelect(client, false));
         ClientTickEvents.END_CLIENT_TICK.register(client -> InventoryEvent.onPlayerChangeSelect(client, true));
+        // Remote gun-pack sync may finish after JEI/REI's initial registration pass.
+        ClientTickEvents.END_CLIENT_TICK.register(RecipeViewerReloadBridge::tick);
+        // YSM（yes_steve_model）的第一人称渲染归属握手按 tick 失效：外部渲染器漏掉
+        // setExternalGunRender(false) 时最多多抑制一帧视模，不会永久看不到枪。
+        ClientTickEvents.END_CLIENT_TICK.register(
+                client -> com.tacz.guns.compat.ysm.YsmCompat.clearExternalGunRender());
+        // 瞄具自定义管线预热（2026-09-20 光影开镜 NPE 崩溃一案）：
+        // 首用时按需编译会让 vanilla 缓存 miss 撞上 Iris 不做 null 检查的
+        // redirectIrisProgram 处理器，因此把 compile 提前到 tick 循环里。
+        ClientTickEvents.END_CLIENT_TICK.register(
+                com.tacz.guns.client.render.scope.ScopePipelinePrewarm::tick);
         SwapItemWithOffHand.CALLBACK.register(InventoryEvent::onPlayerSwapMainHand);
         ClientPlayerNetworkEvent.LOGGING_OUT.register(InventoryEvent::onPlayerLoggedOut);
 
@@ -144,6 +186,7 @@ public class TaCZFabricClient implements ClientModInitializer {
 
         ClientPlayerNetworkEvent.CLONE.register(RefreshClonePlayerDataEvent::onClientPlayerClone);
         ClientTickEvents.START_CLIENT_TICK.register(RefreshClonePlayerDataEvent::onClientTick);
+
 
         TextureStitchEvent.POST.register(ReloadResourceEvent::onTextureStitchEventPost);
 

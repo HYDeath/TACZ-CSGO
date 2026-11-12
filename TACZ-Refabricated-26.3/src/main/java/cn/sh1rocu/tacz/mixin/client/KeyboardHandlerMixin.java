@@ -22,7 +22,7 @@ public class KeyboardHandlerMixin {
         // 用 HEAD 而非 TAIL：vanilla keyPress 内部有多处提前 return（窗口不匹配/GUI 屏幕拦截等），
         // TAIL 在这些分支下不会触发，导致部分按键（如趴下键松开）事件丢失
         if (window == this.minecraft.getWindow().handle()) {
-            InputEvent.Key.EVENT.invoker().onKey(new InputEvent.Key(event.key(), 0, action, event.modifiers()));
+            InputEvent.Key.EVENT.invoker().onKey(new InputEvent.Key(event.key(), event.keycode(), action, event.modifiers()));
         }
     }
 }

@@ -9,8 +9,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * 单方块的枪械工作台
  */
 public class GunSmithTableBlockA extends AbstractGunSmithTableBlock {
-    public GunSmithTableBlockA(Properties properties) {
-        super(properties);
+    public GunSmithTableBlockA(Properties props) {
+        super(props);
     }
 
     @Override

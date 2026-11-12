@@ -9,7 +9,7 @@ import com.tacz.guns.api.item.nbt.GunItemDataAccessor;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
 import cn.sh1rocu.tacz.util.ItemNbt;
 import cn.sh1rocu.tacz.api.extension.IItem;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.nbt.CompoundTag;

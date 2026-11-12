@@ -1,9 +1,7 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "tacz:rods/wooden"
-      },
+      "item": "#c:rods/wooden",
       "count": 8
     },
     {
@@ -17,12 +15,13 @@
     "type": "custom",
     "group": "tacz:misc",
     "item": {
-      "item": "minecraft:painting",
-      "nbt": {
-        "display": {
-          "Name": "{\"translate\":\"item.tacz.painting.blood_strike_1\"}"
+      "id": "minecraft:painting",
+      "components": {
+        "minecraft:item_name": {
+          "translate": "item.tacz.painting.blood_strike_1"
         },
-        "EntityTag": {
+        "minecraft:entity_data": {
+          "id": "minecraft:painting",
           "variant": "tacz:blood_strike_1"
         }
       },

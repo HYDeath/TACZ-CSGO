@@ -41,15 +41,17 @@ import java.util.Map;
  */
 @Environment(EnvType.CLIENT)
 public class ClientGunPackFallback {
-    private static final Map<Identifier, GunSmithTableRecipe> LOCAL_RECIPES = new LinkedHashMap<>();
+    /**
+     * 本地枪包里读到的工作台配方（暂存）。读完后发布到 {@code CommonNetworkCache.tableRecipe} ——
+     * 与上游 26.3 的 {@code DataType.RECIPES} 同步通道同一份数据，工作台界面 / JEI / REI 统一从那里读。
+     */
+    private static final Map<Identifier, com.tacz.guns.resource.pojo.data.recipe.TableRecipe> LOCAL_RECIPES = new LinkedHashMap<>();
 
-    public static Map<Identifier, GunSmithTableRecipe> getLocalRecipes() {
-        return Map.copyOf(LOCAL_RECIPES);
+    private static void publishLocalRecipes() {
+        LOCAL_RECIPES.forEach(CommonNetworkCache.INSTANCE.tableRecipe::putIfAbsent);
     }
 
-    public static GunSmithTableRecipe getLocalRecipe(Identifier id) {
-        return LOCAL_RECIPES.get(id);
-    }
+
 
     public static void onClientJoin(
             ClientPacketListener handler,
@@ -73,7 +75,7 @@ public class ClientGunPackFallback {
             // 工作台配方列表属于"表现层"（客户端职责），craft 校验才是服务端权威
             // （WorkbenchCraftHandler 依据 workbench_recipes.yml，与本地渲染同源于 gunpack，天然同步）。
             // 因此这里与枪械索引是否已加载解耦，只要配方为空就补齐本地配方。
-            if (LOCAL_RECIPES.isEmpty()) {
+            if (CommonNetworkCache.INSTANCE.tableRecipe.isEmpty()) {
                 ensureLocalRecipes(taczDir);
             }
             return; // 服务器已发送 s2c_sync_gunpack，优先使用服务端数据
@@ -116,6 +118,7 @@ public class ClientGunPackFallback {
             return;
         }
 
+        publishLocalRecipes();
         GunMod.LOGGER.info("[ClientGunPackFallback] Loaded {} gun indices and {} workbench recipes from local gunpacks.",
                 CommonNetworkCache.INSTANCE.gunIndex.size(), LOCAL_RECIPES.size());
 
@@ -152,6 +155,7 @@ public class ClientGunPackFallback {
         } catch (IOException e) {
             GunMod.LOGGER.warn("[ClientGunPackFallback] Failed to scan tacz/ for recipes: {}", e.getMessage());
         }
+        publishLocalRecipes();
         GunMod.LOGGER.info("[ClientGunPackFallback] Recipe-only backfill loaded {} workbench recipe(s).",
                 LOCAL_RECIPES.size());
     }
@@ -230,16 +234,8 @@ public class ClientGunPackFallback {
                                     com.tacz.guns.resource.pojo.data.recipe.TableRecipe.class);
                             if (tableRecipe == null || tableRecipe.getMaterials() == null
                                     || tableRecipe.getResult() == null) return;
-                            GunSmithTableRecipe recipe = new GunSmithTableRecipe(id, tableRecipe);
-                            // 绝不能在这里 init()：本方法在 collectNamespace(Step2) 内执行，
-                            // 早于 fromNetwork(Step3) 灌入枪械/配件索引。GunSmithTableResult.init()
-                            // 是一次性的（首次调用后 raw=null，见 GunSmithTableResult.init），
-                            // 若此刻 init()，GUN/ATTACHMENT 产物会因索引尚未加载而解析成 EMPTY 并
-                            // 被 getOutput().isEmpty() 过滤掉，且之后 GunSmithTableScreen.addRecipe
-                            // 再 init() 也不会重算 —— 配方永久为空（问题3）。
-                            // 因此这里只收集未初始化的配方，把首次 init() 留给开台时的 addRecipe，
-                            // 届时 CommonAssetsManager 已就绪，产物能正确解析。
-                            LOCAL_RECIPES.putIfAbsent(id, recipe);
+                            // 只暂存 POJO；GunSmithTableRecipe 由 TimelessAPI 按需构造并 init（届时索引已就绪）。
+                            LOCAL_RECIPES.putIfAbsent(id, tableRecipe);
                         } catch (Exception e) {
                             GunMod.LOGGER.warn("[ClientGunPackFallback] Skipping recipe {}: {}",
                                     file, e.getMessage());

@@ -2,7 +2,7 @@ package com.tacz.guns.compat.lrtactical;
 
 import cn.sh1rocu.tacz.api.extension.IItem;
 import cn.sh1rocu.tacz.util.ItemNbt;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import com.tacz.guns.client.renderer.item.ThrowableItemRenderer;
 import com.tacz.guns.resource.CommonAssetsManager;
 import net.minecraft.core.component.DataComponents;

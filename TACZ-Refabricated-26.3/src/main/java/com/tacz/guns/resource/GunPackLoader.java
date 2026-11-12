@@ -13,6 +13,8 @@ import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.version.VersionPredicate;
+import net.minecraft.SharedConstants;
+import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.FilePackResources;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -49,11 +51,20 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 public enum GunPackLoader implements RepositorySource {
     INSTANCE;
     private static final Marker MARKER = MarkerFactory.getMarker("GunPackFinder");
+    /**
+     * 26.3 起 {@code Pack.ResourcesSupplier#openResources} 需要一个 {@link Pack.Metadata}。
+     * 枪包的 zip 走的是"直接打开主 pack"这条路，不读 pack.mcmeta、也不使用 overlay，
+     * 所以这里给一个空描述、标记为兼容、无附加 feature flag、无 overlay 的占位值。
+     * 它只影响 {@code openResources} 内部要不要再去叠加 overlay 子 pack（我们不需要）。
+     */
+    private static final Pack.Metadata EMPTY_PACK_METADATA = new Pack.Metadata(
+            Component.empty(), PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of());
     public PackType packType;
     private boolean firstLoad = true;
     private Path loadedGameDir;
@@ -140,8 +151,10 @@ public enum GunPackLoader implements RepositorySource {
 
         for (GunPack gunPack : gunPacks) {
             PackResources packResources;
+            // title 用枪包的目录名 / 文件名：GunPackLangCompat 等兼容层的日志靠它指出"是哪个包"
+            Component packTitle = Component.literal(String.valueOf(gunPack.path.getFileName()));
             if (Files.isDirectory(gunPack.path)) {
-                packResources = new PathPackResources(gunPack.name, false, gunPack.path) {
+                packResources = new PathPackResources(gunPack.name, packTitle, false, gunPack.path) {
                     @Override
                     @NotNull
                     protected Path resolve(String... paths) {
@@ -153,24 +166,34 @@ public enum GunPackLoader implements RepositorySource {
                     }
                 };
             } else {
-                // 26.1.2: FilePackResources 构造器私有化，改用 FileResourcesSupplier
-                PackLocationInfo zipLocation = new PackLocationInfo(gunPack.name, Component.literal(gunPack.name), PackSource.DEFAULT, Optional.empty());
-                Pack.Metadata zipMeta = new Pack.Metadata(Component.literal(gunPack.name), PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of());
+                // 26.3: Pack.ResourcesSupplier 的 openPrimary/openFull 换成了
+                // openMetadata(location) / openResources(location, metadata)，后者返回 Stream。
+                // 这里要的就是"主 pack 本体"，取 openResources 的第一个元素即可
+                // （overlay 由 metadata.overlays() 驱动，枪包不使用）。
+                PackLocationInfo zipLocation = new PackLocationInfo(gunPack.name, packTitle, PackSource.DEFAULT, Optional.empty());
                 packResources = new FilePackResources.FileResourcesSupplier(gunPack.path)
-                        .openResources(zipLocation, zipMeta)
+                        .openResources(zipLocation, EMPTY_PACK_METADATA)
                         .findFirst()
-                        .orElseThrow();
+                        .orElse(null);
+                if (packResources == null) {
+                    GunMod.LOGGER.warn(MARKER, "Failed to open gun pack archive {}, skipped.", gunPack.path);
+                    continue;
+                }
             }
             extensionPacks.add(packResources);
         }
 
-        // 26.1.2: Pack.readMetaAndCreate 签名改为 (PackLocationInfo, ResourcesSupplier, PackType, PackSelectionConfig)
-        PackLocationInfo locationInfo = new PackLocationInfo("tacz_resources", Component.literal("TACZ Resources"), PackSource.BUILT_IN, Optional.empty());
-        PackMetadataSection metadataSection = new PackMetadataSection(Component.translatable("tacz.resources.modresources"),
-                new InclusiveRange<>(PackFormat.of(0), PackFormat.of(Integer.MAX_VALUE)));
-        Pack.ResourcesSupplier supplier = new Pack.ResourcesSupplier() {
-            private DelegatingPackResources createPack(PackLocationInfo location) {
-                return new DelegatingPackResources(location.id(), false, metadataSection, extensionPacks) {
+
+        PackLocationInfo location = new PackLocationInfo("tacz_resources", Component.literal("TACZ Resources"), PackSource.BUILT_IN, Optional.empty());
+        // 26.3: ResourcesSupplier 从 openPrimary/openFull 改成 openMetadata/openResources。
+        // openMetadata 只用来读 pack.mcmeta（返回 PackMetadataResources），
+        // openResources 返回真正参与资源查找的 pack 流。两者都交给同一个
+        // DelegatingPackResources 实例工厂，行为与 26.2 的 openPrimary 一致。
+        Pack.ResourcesSupplier resourcesSupplier = new Pack.ResourcesSupplier() {
+            private PackResources open(PackLocationInfo locationInfo) {
+                return new DelegatingPackResources(locationInfo.id(), false, new PackMetadataSection(Component.translatable("tacz.resources.modresources"),
+                        new InclusiveRange<>(SharedConstants.getCurrentVersion().packVersion(packType))), extensionPacks) {
+                    @Override
                     public IoSupplier<InputStream> getRootResource(String... paths) {
                         if (paths.length == 1 && paths[0].equals("pack.png")) {
                             Path logoPath = getModIcon("tacz");
@@ -184,16 +207,16 @@ public enum GunPackLoader implements RepositorySource {
             }
 
             @Override
-            public PackMetadataResources openMetadata(PackLocationInfo location) {
-                return createPack(location);
+            public PackMetadataResources openMetadata(PackLocationInfo locationInfo) {
+                return open(locationInfo);
             }
 
             @Override
-            public Stream<PackResources> openResources(PackLocationInfo location, Pack.Metadata metadata) {
-                return Stream.of(createPack(location));
+            public Stream<PackResources> openResources(PackLocationInfo locationInfo, Pack.Metadata metadata) {
+                return Stream.of(open(locationInfo));
             }
         };
-        return Pack.readMetaAndCreate(locationInfo, supplier, packType,
+        return Pack.readMetaAndCreate(location, resourcesSupplier, packType,
                 new PackSelectionConfig(true, Pack.Position.BOTTOM, false));
     }
 
@@ -337,6 +360,12 @@ public enum GunPackLoader implements RepositorySource {
 
     private static boolean modVersionMatch(String modId, String version) throws VersionParsingException {
         VersionPredicate versionRange = VersionPredicate.parse(version);
+        if ("lrtactical".equals(modId)) {
+            // LRTactical is bundled into this 26.2 test build, not shipped as a separate Fabric mod jar.
+            // Gun packs copied from the original add-on still declare a dependency on mod id "lrtactical";
+            // satisfy that check with the upstream LRTactical version we ported from.
+            return versionRange.test(Version.parse("0.3.0"));
+        }
         return FabricLoader.getInstance().getModContainer(modId).map(mod -> {
             Version modVersion = mod.getMetadata().getVersion();
             return versionRange.test(modVersion);

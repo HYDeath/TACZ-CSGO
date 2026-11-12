@@ -7,7 +7,6 @@ import com.tacz.guns.client.renderer.item.ThrowableItemRenderer;
 import com.tacz.guns.entity.ThrowableCompatEntity;
 import com.tacz.guns.init.ModItems;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -61,9 +60,7 @@ public final class ThrowableCompatRenderer extends EntityRenderer<ThrowableCompa
             poseStack.rotate(Axis.ZP.rotationDegrees(state.spin * 18.0F));
             poseStack.translate(0, 1.5f, 0);
             poseStack.rotate(Axis.ZP.rotationDegrees(180f));
-            MultiBufferSource.BufferSource buffers = com.tacz.guns.client.compat.TaczClientAccess.bufferSource();
-            model.render(poseStack, ItemDisplayContext.GROUND, RenderTypes.entityCutout(texture), state.lightCoords, OverlayTexture.NO_OVERLAY);
-            buffers.endBatch();
+            model.submit(poseStack, ItemDisplayContext.GROUND, collector, RenderTypes.entityCutout(texture), state.lightCoords, OverlayTexture.NO_OVERLAY);
         } finally {
             model.cleanAnimationTransform();
             poseStack.popPose();

@@ -7,21 +7,16 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeBookCategories;
 import net.minecraft.world.item.crafting.RecipeBookCategory;
-import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-public class GunSmithTableRecipe implements Recipe<RecipeInput> {
-    /**
-     * 26.1.2 序列化阶段拿不到 ResourceKey，先写占位符，
-     * 在 RecipeManager 加载完成后由 {@link #bindId(Identifier)} 用 holder.id() 回填。
-     */
-    private Identifier id;
+public class GunSmithTableRecipe implements Recipe<SingleRecipeInput> {
+    private final Identifier id;
     private final GunSmithTableResult result;
     private final List<GunSmithTableIngredient> inputs;
 
@@ -35,43 +30,49 @@ public class GunSmithTableRecipe implements Recipe<RecipeInput> {
         this(id, tableRecipe.getResult(), tableRecipe.getMaterials());
     }
 
-    /** 用 RecipeHolder 的真实 id 覆盖占位符，供 GUI / 合成协议使用。 */
-    public void bindId(Identifier id) {
-        if (id != null) {
-            this.id = id;
-        }
-    }
-
     @Override
-    @Deprecated
-    public boolean matches(RecipeInput input, Level level) {
+    public boolean matches(SingleRecipeInput input, Level level) {
         return false;
     }
 
     @Override
-    @Deprecated
-    public ItemStack assemble(RecipeInput input) {
+    public ItemStack assemble(SingleRecipeInput input) {
         return ItemStack.EMPTY;
     }
 
-    public ItemStack getResultItem() {
-        return this.result.getResult().copy();
+    @Override
+    public boolean showNotification() {
+        return false;
     }
 
-    public Identifier getId() {
-        return this.id;
+    /**
+     * 枪械工作台配方只由 {@link com.tacz.guns.inventory.GunSmithTableMenu} 消费，不进原版
+     * 3×3 合成格。26.2 的 {@code RecipeManager#finalizeRecipeLoading} 对每条配方做
+     * {@code !recipe.isSpecial() && recipe.placementInfo().isImpossibleToPlace()} 判定，
+     * 命中即打一行 {@code "Recipe … can't be placed due to empty ingredients"} WARN ——
+     * 本类返回 {@link PlacementInfo#NOT_PLACEABLE}，所以此前每条 tacz:/lrtactical: 配方
+     * 都会刷一行（默认枪包约 250 行）。标成 special 后 RecipeManager 跳过这条 placement
+     * 检查；工作台自己的材料校验与合成不经过 placementInfo，行为不变。
+     * 与 1.21.11 分支 {@code 1d8174db} 同源。
+     */
+    @Override
+    public boolean isSpecial() {
+        return true;
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public RecipeSerializer<GunSmithTableRecipe> getSerializer() {
-        return (RecipeSerializer<GunSmithTableRecipe>) ModRecipe.GUN_SMITH_TABLE_RECIPE_SERIALIZER;
+    public String group() {
+        return "";
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public RecipeType<GunSmithTableRecipe> getType() {
-        return (RecipeType<GunSmithTableRecipe>) ModRecipe.GUN_SMITH_TABLE_CRAFTING;
+    public RecipeSerializer<? extends Recipe<SingleRecipeInput>> getSerializer() {
+        return (RecipeSerializer) ModRecipe.GUN_SMITH_TABLE_RECIPE_SERIALIZER;
+    }
+
+    @Override
+    public RecipeType<? extends Recipe<SingleRecipeInput>> getType() {
+        return (RecipeType) ModRecipe.GUN_SMITH_TABLE_CRAFTING;
     }
 
     @Override
@@ -81,17 +82,7 @@ public class GunSmithTableRecipe implements Recipe<RecipeInput> {
 
     @Override
     public RecipeBookCategory recipeBookCategory() {
-        return RecipeBookCategories.CRAFTING_MISC;
-    }
-
-    @Override
-    public boolean showNotification() {
-        return false;
-    }
-
-    @Override
-    public String group() {
-        return "";
+        return new RecipeBookCategory();
     }
 
     public ItemStack getOutput() {
@@ -112,5 +103,9 @@ public class GunSmithTableRecipe implements Recipe<RecipeInput> {
 
     public Identifier getTab() {
         return result.getGroup();
+    }
+
+    public Identifier getId() {
+        return this.id;
     }
 }

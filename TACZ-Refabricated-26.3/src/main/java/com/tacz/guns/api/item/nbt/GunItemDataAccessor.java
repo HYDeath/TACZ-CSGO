@@ -29,6 +29,18 @@ public interface GunItemDataAccessor extends IGun {
     String GUN_HAS_BULLET_IN_BARREL = "HasBulletInBarrel";
     String GUN_CURRENT_AMMO_COUNT_TAG = "GunCurrentAmmoCount";
     String GUN_ATTACHMENT_BASE = "Attachment";
+    /**
+     * 第 16 轮：26.2 的 ItemStack NBT 布局为 {@code {id, count, components:{...}}}。
+     * 已安装配件自身的数据存在 components 下的 minecraft:custom_data 里。
+     * 旧代码沿用 1.20.x 的 {@code "tag"} 子键，在 26.2 上恒查不到。
+     */
+    String COMPONENTS_TAG = "components";
+    /** {@code DataComponents.CUSTOM_DATA.toString()} 的值，已实测确认。 */
+    String CUSTOM_DATA_KEY = "minecraft:custom_data";
+    /**
+     * Reserved by upstream's unfinished weapon-level API. Current upstream and this
+     * port only read it; no production code writes XP or applies level bonuses.
+     */
     String GUN_EXP_TAG = "GunLevelExp";
     String GUN_DUMMY_AMMO = "DummyAmmo";
     String GUN_MAX_DUMMY_AMMO = "MaxDummyAmmo";

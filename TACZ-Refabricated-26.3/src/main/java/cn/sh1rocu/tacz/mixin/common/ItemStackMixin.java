@@ -15,7 +15,8 @@ public interface ItemStackMixin {
             return original;
         }
         if (stack.getItem() instanceof IItem item) {
-            return item.tacz$getMaxStackSize(stack);
+            int override = item.tacz$getMaxStackSize(stack);
+            return override > 0 ? override : original;
         }
         return original;
     }

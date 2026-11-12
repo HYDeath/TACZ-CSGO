@@ -71,7 +71,7 @@ public final class CsgoWalkKey {
             super("key.tacz.csgo_walk.desc",
                     InputConstants.getKey("key.keyboard.left.control").getType(),
                     InputConstants.getKey("key.keyboard.left.control").getValue(),
-                    com.tacz.guns.client.input.TaczKeyCategory.CATEGORY);
+                    com.tacz.guns.client.input.TaCZKeyCategory.TACZ);
         }
 
         public InputConstants.Key boundKey() {

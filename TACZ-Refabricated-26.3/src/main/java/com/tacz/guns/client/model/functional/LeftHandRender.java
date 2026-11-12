@@ -7,6 +7,7 @@ import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.model.IFunctionalSubmitter;
 import com.tacz.guns.util.RenderHelper;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix3f;
@@ -21,15 +22,22 @@ public class LeftHandRender implements IFunctionalSubmitter {
 
     @Override
     public void extract(ExtractionContext context) {
-        if (!context.displayContext().firstPerson() || !bedrockGunModel.getRenderHand()
-                || Minecraft.getInstance().player == null) {
+        if (!context.displayContext().firstPerson() || !bedrockGunModel.getRenderHand()) {
+            return;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
             return;
         }
         PoseStack frozenPose = context.poseStack();
         frozenPose.rotate(Axis.ZP.rotationDegrees(180f));
         int light = context.light();
-        context.add(collector -> RenderHelper.renderFirstPersonArm(
-                Minecraft.getInstance().player, HumanoidArm.LEFT, frozenPose, collector, light));
+        context.add(collector -> {
+            PoseStack taskPose = new PoseStack();
+            taskPose.last().pose().set(frozenPose.last().pose());
+            taskPose.last().normal().set(frozenPose.last().normal());
+            RenderHelper.renderFirstPersonArm(player, HumanoidArm.LEFT, taskPose, collector, light);
+        });
     }
 
     @Override
@@ -46,7 +54,6 @@ public class LeftHandRender implements IFunctionalSubmitter {
                 PoseStack poseStack2 = new PoseStack();
                 poseStack2.last().normal().mul(normal);
                 poseStack2.last().pose().mul(pose);
-                // endBatch 收口到 FirstPersonRenderEvent 最外层统一调用，避免打断后续 delegate 渲染器(枪口火光/抛壳等)的批次
                 RenderHelper.renderFirstPersonArm(Minecraft.getInstance().player, HumanoidArm.LEFT, poseStack2, light1);
             });
         }

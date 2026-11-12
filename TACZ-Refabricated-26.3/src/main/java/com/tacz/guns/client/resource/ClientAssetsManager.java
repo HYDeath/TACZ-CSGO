@@ -142,7 +142,6 @@ public enum ClientAssetsManager {
                 public CompletableFuture<Void> reload(net.minecraft.server.packs.resources.PreparableReloadListener.SharedState sharedState, Executor backgroundExecutor, PreparationBarrier barrier, Executor gameExecutor) {
                     return barrier.wait(Void.TYPE).thenRunAsync(() -> {
                         long started = com.tacz.guns.util.TaczPerf.start();
-                        com.tacz.guns.client.render.scope.ScopeDepthCopyState.invalidateUniformCache();
                         ClientIndexManager.reload();
                         LrTacticalCreativeRefresh.request();
                         com.tacz.guns.util.TaczPerf.end("client-index-reload", started);

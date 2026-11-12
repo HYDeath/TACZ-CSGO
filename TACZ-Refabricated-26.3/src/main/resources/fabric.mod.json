@@ -1,11 +1,19 @@
 {
   "schemaVersion": 1,
   "id": "tacz",
+  "provides": [
+    "taczmeshloader"
+  ],
   "version": "${version}",
-  "name": "Timeless & Classics Guns: Zero Refabricated",
-  "description": "An unofficial Fabric port of Timeless & Classics Guns: Zero",
+  "name": "Timeless & Classics Guns: Zero Refabricated (瑶光 CSGO)",
+  "description": "An unofficial Fabric port of Timeless & Classics Guns: Zero for Minecraft 26.3, based on q14433686-arch/TaCZ_Refabricated_Unofficial 26.3 (TACZ 1.1.8 line) with the 瑶光 CSGO gameplay layer. Not affiliated with or endorsed by the TACZ Dev Team.",
   "authors": [
     "Sh1roCu"
+  ],
+  "contributors": [
+    "TACZ Dev Team (upstream Timeless & Classics Guns: Zero)",
+    "q14433686-arch (TaCZ Refabricated Unofficial 26.x port)",
+    "VellEagle (TacZ Mesh Loader, ported portions)"
   ],
   "contact": {},
   "license": "GPL3 / CC BY-NC-ND 4.0",
@@ -17,6 +25,18 @@
     ],
     "main": [
       "cn.sh1rocu.tacz.TaCZFabric"
+    ],
+    "modmenu": [
+      "cn.sh1rocu.tacz.compat.modmenu.ModMenuApiImpl"
+    ],
+    "jei_mod_plugin": [
+      "com.tacz.guns.compat.jei.GunModPlugin"
+    ],
+    "rei_client": [
+      "cn.sh1rocu.tacz.compat.rei.REIClientPlugin"
+    ],
+    "rei_common": [
+      "cn.sh1rocu.tacz.compat.rei.REIPlugin"
     ]
   },
   "custom": {
@@ -30,17 +50,20 @@
     "tacz.mixins.json",
     "tacz.fabric.mixins.json",
     "tacz.iris.mixins.json",
+    "tacz.voxy.mixins.json",
+    "tacz.carryon.mixins.json",
+    "tacz.mesh.mixins.json",
     "tacz.xaero.mixins.json"
   ],
   "accessWidener": "tacz.accesswidener",
-  "jars": [
-    {
-      "file": "META-INF/jars/simplebedrockmodel-fabric-mc26.3-2.4.6-fabric26.3-port.jar"
-    }
-  ],
   "depends": {
     "fabricloader": ">=${loader_version}",
     "fabric-api": "*",
-    "minecraft": "~26.3"
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "forgeconfigapiport": ">=26.3.0"
+  },
+  "suggests": {
+    "carryon": ">=2.11.0"
   }
 }

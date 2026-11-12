@@ -1,7 +1,6 @@
 package com.tacz.guns.resource.pojo.data.block;
 
 import cn.sh1rocu.tacz.util.forge.CraftingHelper;
-import com.google.common.base.Suppliers;
 import com.google.gson.*;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.DefaultAssets;
@@ -20,12 +19,13 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * 26.1.2: 物品默认组件（DataComponentMap）在数据包加载阶段尚未绑定，
- * 此时构建任何 ItemStack 都会抛 NullPointerException: Components not bound yet。
- * 而 TabConfig 恰好在数据包加载期被反序列化，因此 icon 不能在反序列化时立即构建，
- * 必须延迟到 GUI 真正取用时（组件已绑定）。这里用 memoize 的 Supplier 持有 icon。
+ * 26.2 修复：icon 改为懒加载 Supplier。
+ * 原因：MC 26.2 中 new ItemStack(item, count) 需要 item 的 Holder.Reference.components 已 bind。
+ * 枪包创造标签 icon 在资源重载(apply)阶段解析，此时组件尚未 bind，直接构造会抛
+ * "Components not bound yet" 导致服务端/客户端进世界崩溃。
+ * 现在解析阶段只捕获原始 JSON，ItemStack 构造推迟到 GUI 运行时（届时组件已 bind）。
  */
-public record TabConfig(Identifier id, String name, Supplier<ItemStack> iconSupplier) {
+public record TabConfig(Identifier id, String name, Supplier<ItemStack> icon) {
     public static final Identifier TAB_AMMO = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ammo");
 
     public static final Identifier TAB_PISTOL = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "pistol");
@@ -46,40 +46,23 @@ public record TabConfig(Identifier id, String name, Supplier<ItemStack> iconSupp
     public static final Identifier TAB_MISC = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "misc");
     public static final Identifier TAB_EMPTY = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "empty");
 
-    public TabConfig(Identifier id, String name, Supplier<ItemStack> iconSupplier) {
-        this.id = id;
-        this.name = name;
-        this.iconSupplier = Suppliers.memoize(iconSupplier::get);
-    }
-
-    public ItemStack icon() {
-        ItemStack stack = iconSupplier.get();
-        return stack == null ? ItemStack.EMPTY : stack;
-    }
-
-    public static List<TabConfig> defaultTabs() {
-        return DefaultTabsHolder.DEFAULT_TABS;
-    }
-
-    private static final class DefaultTabsHolder {
-        static final List<TabConfig> DEFAULT_TABS = List.of(
-                new TabConfig(TabConfig.TAB_AMMO, "tacz.type.ammo.name", () -> AmmoItemBuilder.create().setId(DefaultAssets.DEFAULT_AMMO_ID).build()),
-                new TabConfig(TabConfig.TAB_PISTOL, "tacz.type.pistol.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "glock_17")).forceBuild()),
-                new TabConfig(TabConfig.TAB_SNIPER, "tacz.type.sniper.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ai_awp")).forceBuild()),
-                new TabConfig(TabConfig.TAB_RIFLE, "tacz.type.rifle.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ak47")).forceBuild()),
-                new TabConfig(TabConfig.TAB_SHOTGUN, "tacz.type.shotgun.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "db_short")).forceBuild()),
-                new TabConfig(TabConfig.TAB_SMG, "tacz.type.smg.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "hk_mp5a5")).forceBuild()),
-                new TabConfig(TabConfig.TAB_RPG, "tacz.type.rpg.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "rpg7")).forceBuild()),
-                new TabConfig(TabConfig.TAB_MG, "tacz.type.mg.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "m249")).forceBuild()),
-                new TabConfig(TabConfig.TAB_SCOPE, "tacz.type.scope.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "scope_acog_ta31")).build()),
-                new TabConfig(TabConfig.TAB_MUZZLE, "tacz.type.muzzle.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "muzzle_compensator_trident")).build()),
-                new TabConfig(TabConfig.TAB_STOCK, "tacz.type.stock.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "stock_militech_b5")).build()),
-                new TabConfig(TabConfig.TAB_GRIP, "tacz.type.grip.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "grip_magpul_afg_2")).build()),
-                new TabConfig(TabConfig.TAB_EXTENDED_MAG, "tacz.type.extended_mag.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "extended_mag_3")).build()),
-                new TabConfig(TabConfig.TAB_LASER, "tacz.type.laser.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "laser_compact")).build()),
-                new TabConfig(TabConfig.TAB_MISC, "tacz.type.misc.name", () -> ModItems.GUN_SMITH_TABLE.getDefaultInstance())
-        );
-    }
+    public static final List<TabConfig> DEFAULT_TABS = List.of(
+            new TabConfig(TabConfig.TAB_AMMO, "tacz.type.ammo.name", () -> AmmoItemBuilder.create().setId(DefaultAssets.DEFAULT_AMMO_ID).build()),
+            new TabConfig(TabConfig.TAB_PISTOL, "tacz.type.pistol.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "glock_17")).forceBuild()),
+            new TabConfig(TabConfig.TAB_SNIPER, "tacz.type.sniper.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ai_awp")).forceBuild()),
+            new TabConfig(TabConfig.TAB_RIFLE, "tacz.type.rifle.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "ak47")).forceBuild()),
+            new TabConfig(TabConfig.TAB_SHOTGUN, "tacz.type.shotgun.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "db_short")).forceBuild()),
+            new TabConfig(TabConfig.TAB_SMG, "tacz.type.smg.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "hk_mp5a5")).forceBuild()),
+            new TabConfig(TabConfig.TAB_RPG, "tacz.type.rpg.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "rpg7")).forceBuild()),
+            new TabConfig(TabConfig.TAB_MG, "tacz.type.mg.name", () -> GunItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "m249")).forceBuild()),
+            new TabConfig(TabConfig.TAB_SCOPE, "tacz.type.scope.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "scope_acog_ta31")).build()),
+            new TabConfig(TabConfig.TAB_MUZZLE, "tacz.type.muzzle.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "muzzle_compensator_trident")).build()),
+            new TabConfig(TabConfig.TAB_STOCK, "tacz.type.stock.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "stock_militech_b5")).build()),
+            new TabConfig(TabConfig.TAB_GRIP, "tacz.type.grip.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "grip_magpul_afg_2")).build()),
+            new TabConfig(TabConfig.TAB_EXTENDED_MAG, "tacz.type.extended_mag.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "extended_mag_3")).build()),
+            new TabConfig(TabConfig.TAB_LASER, "tacz.type.laser.name", () -> AttachmentItemBuilder.create().setId(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "laser_compact")).build()),
+            new TabConfig(TabConfig.TAB_MISC, "tacz.type.misc.name", () -> ModItems.GUN_SMITH_TABLE.getDefaultInstance())
+    );
 
     public static class Deserializer implements JsonDeserializer<TabConfig> {
         @Override
@@ -92,16 +75,23 @@ public record TabConfig(Identifier id, String name, Supplier<ItemStack> iconSupp
                 throw new JsonParseException("TabConfig must have an id");
             }
             Identifier id = context.deserialize(object.get("id"), Identifier.class);
-            JsonObject iconJson = GsonHelper.getAsJsonObject(object, "icon");
-            String name = GsonHelper.getAsString(object, "name", "tacz.type.unknown.name");
-            return new TabConfig(id, name, () -> {
+            // 只捕获原始 JSON，不在重载阶段构造 ItemStack（避免 "Components not bound yet"）
+            final JsonObject iconObj = object.has("icon") && object.get("icon").isJsonObject()
+                    ? object.getAsJsonObject("icon") : null;
+            Supplier<ItemStack> icon = () -> {
+                if (iconObj == null) {
+                    return ItemStack.EMPTY;
+                }
                 try {
-                    return CraftingHelper.getItemStack(iconJson, true);
+                    return CraftingHelper.getItemStack(iconObj, true);
                 } catch (Exception e) {
+                    // 运行时若仍失败（例如枪包 icon 引用了不存在的物品），回退空栈，避免崩 GUI
                     GunMod.LOGGER.error("Failed to build tab icon for {}", id, e);
                     return ItemStack.EMPTY;
                 }
-            });
+            };
+            String name = GsonHelper.getAsString(object, "name", "tacz.type.unknown.name");
+            return new TabConfig(id, name, icon);
         }
     }
 

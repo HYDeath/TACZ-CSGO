@@ -6,14 +6,13 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.component.SwingAnimation;
 
 /**
- * Minecraft 26.3 accessors: screen/camera moved, MultiBufferSource is a compatibility type.
+ * Minecraft 26.3 accessors: screen/camera moved.
  */
 @Environment(EnvType.CLIENT)
 public final class TaczClientAccess {
@@ -37,9 +36,6 @@ public final class TaczClientAccess {
      * 每次返回新的 BufferSource。不能共享：它背后是一块原生内存分配器，
      * 渲染嵌套调用时内层 endBatch 会释放外层还在写的缓冲，导致访问冲突。
      */
-    public static MultiBufferSource.BufferSource bufferSource() {
-        return MultiBufferSource.immediate(256);
-    }
 
     public static int legacyColor(ChatFormatting formatting) {
         TextColor color = TextColor.fromLegacyFormat(formatting);

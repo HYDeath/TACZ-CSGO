@@ -9,6 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -23,38 +24,29 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
-    public static final EnumProperty<net.minecraft.core.Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
-    public AbstractGunSmithTableBlock(Properties properties) {
-        super(properties.sound(SoundType.WOOD).strength(2.0F, 3.0F).noOcclusion().pushReaction(PushReaction.POPPED));
+    public AbstractGunSmithTableBlock(Properties props) {
+        super(props);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
-    private InteractionResult handleUse(BlockState pState, Level level, BlockPos pos, Player player) {
+    @Override
+    protected InteractionResult useItemOn(ItemStack usedStack, BlockState pState, Level level, BlockPos pos, Player player, InteractionHand pHand, BlockHitResult pHit) {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         } else {
             BlockEntity blockEntity = level.getBlockEntity(getRootPos(pos, pState));
             if (blockEntity instanceof GunSmithTableBlockEntity gunSmithTable && player instanceof ServerPlayer serverPlayer) {
+                // 26.2: GunSmithTableBlockEntity 实现 ExtendedMenuProvider<Identifier>，必须直接传递以保留额外数据
                 serverPlayer.openMenu(gunSmithTable);
             }
             return InteractionResult.CONSUME;
         }
-    }
-
-    @Override
-    protected InteractionResult useWithoutItem(BlockState pState, Level level, BlockPos pos, Player player, BlockHitResult pHit) {
-        return handleUse(pState, level, pos, player);
-    }
-
-    @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState pState, Level level, BlockPos pos, Player player, InteractionHand pHand, BlockHitResult pHit) {
-        return handleUse(pState, level, pos, player);
     }
 
     @Override
@@ -65,12 +57,48 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState blockState) {
-        return new GunSmithTableBlockEntity(pos, blockState);
+        // Only the root owns the table identity and menu. Giving an invisible companion
+        // its own block entity also makes Carry On treat that half as an independent block.
+        return isRoot(blockState) ? new GunSmithTableBlockEntity(pos, blockState) : null;
+    }
+
+    /**
+     * Returns the second position of a multi-block table, or {@code null} for a single-block table.
+     * The supplied state is always the root state.
+     */
+    @Nullable
+    public BlockPos getCompanionPos(BlockPos rootPos, BlockState rootState) {
+        return null;
+    }
+
+    /** Returns the state that belongs at {@link #getCompanionPos(BlockPos, BlockState)}. */
+    @Nullable
+    public BlockState getCompanionState(BlockState rootState) {
+        return null;
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, pos, oldState, isMoving);
+        if (level.isClientSide() || state.is(oldState.getBlock()) || !isRoot(state)) {
+            return;
+        }
+
+        BlockPos companionPos = getCompanionPos(pos, state);
+        BlockState companionState = getCompanionState(state);
+        if (companionPos != null && companionState != null
+                && level.getWorldBorder().isWithinBounds(companionPos)
+                && !level.isOutsideBuildHeight(companionPos)
+                && level.getBlockState(companionPos).canBeReplaced()) {
+            // Carry On restores blocks through setBlockAndUpdate and never calls setPlacedBy.
+            // Rebuild the companion here so every block-state placement path remains complete.
+            level.setBlock(companionPos, companionState, Block.UPDATE_ALL);
+        }
     }
 
     @Override
     protected RenderShape getRenderShape(BlockState pState) {
-        return RenderShape.MODEL;
+        return RenderShape.INVISIBLE;
     }
 
     @Override
@@ -88,7 +116,17 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // 多方块工作台不在这里手工掉落。挖掉任一半时，另一半经 updateShape 变 AIR →
+        // Block.updateOrDestroy → level.destroyBlock(pos, dropResources=true) 走自己的战利品表；
+        // 战利品表用 match_block 只让根方块（foot/lower）那一半掉落，并从根的方块实体拷 BlockId。
+        // 早前这里对「挖非根半边」额外 popResource 一个克隆物品，与根半边的战利品表掉落叠加 →
+        // 挖上半/头部时爆出两个工作台（2026-09-20 实测），已移除。
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeEntity) {
         BlockPos blockPos = getRootPos(pos, state);
         BlockEntity blockentity = level.getBlockEntity(blockPos);
         if (blockentity instanceof GunSmithTableBlockEntity e) {
@@ -97,7 +135,7 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
             }
             return new ItemStack(this);
         }
-        return super.getCloneItemStack(level, pos, state, includeData);
+        return super.getCloneItemStack(level, pos, state, false);
     }
 
     public abstract boolean isRoot(BlockState blockState);

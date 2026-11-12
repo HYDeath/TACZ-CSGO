@@ -2,39 +2,48 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.tacz.guns.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "refmap": "tacz.refmap.json",
+  "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "common.LivingEntityDamageCooldownAccessor",
     "common.LivingEntityMixin",
     "common.ServerGamePacketListenerImplMixin",
     "common.ServerPlayerMixin",
     "common.ServerPlayNetHandlerMixin"
   ],
   "client": [
-        "client.AbstractButtonMixin",
-        "client.EntityRendererNametagMixin",
-        "client.EntityRendererTextDisplayMixin",
-    "client.ArmedEntityRenderStateMixin",
+    "client.AbstractButtonMixin",
+    "client.CameraMixin",
+    "client.FeatureRenderDispatcherMixin",
     "client.GameRendererMixin",
-    "client.GlCommandEncoderScopeDepthCopyMixin",
-    "client.PreparedRenderTypeScopeMixin",
-    "client.RenderTypeSetupAccessor",
-    "client.HumanoidModelMixin",
+    "client.LevelExtractorScopePassMixin",
+    "client.GameRendererProjectionAccessor",
+    "client.LevelRendererAccessor",
+    "client.SkyRendererMixin",
     "client.ItemInHandLayerMixin",
-    "client.ItemInHandRendererMixin",
-    "client.KeyboardInputWalkMixin",
+    "client.FirstPersonHandsAndItemsMixin",
+    "client.FirstPersonHandsAndItemsRendererMixin",
     "client.LanguageMixin",
-    "client.EntityStepSoundMixin",
     "client.LocalPlayerMixin",
+    "client.LevelRendererWorldPassMixin",
+    "client.PreparedFrameAccessor",
+    "client.SimpleFeatureRenderPhaseMixin",
+    "client.TranslucentFeatureRenderPhaseMixin",
     "client.MouseHandlerMixin",
     "client.PlayerModelMixin",
     "client.SoundManagerPreparationsMixin",
-    "client.StairBlockAccessor"
+    "client.StairBlockAccessor",
+    "client.EntityRendererNametagMixin",
+    "client.EntityRendererTextDisplayMixin",
+    "client.ArmedEntityRenderStateMixin",
+    "client.HumanoidModelMixin",
+    "client.KeyboardInputWalkMixin",
+    "client.EntityStepSoundMixin"
   ],
-  "mixinextras": {
-    "minVersion": "0.5.0"
-  },
+  "_comment": "26.3: vanilla split ItemInHandRenderer into the state class FirstPersonHandsAndItems (holds mainHandItem, drives tick) and the renderer FirstPersonHandsAndItemsRenderer (submitHandsWithItems/submitArmWithItem), so the old ItemInHandRendererMixin is split accordingly: FirstPersonHandsAndItemsMixin carries KeepingItemRenderer, FirstPersonHandsAndItemsRendererMixin owns the submitArmWithItem call site for TACZ viewmodels so generic first-person hand transforms yield without affecting ordinary items. PlayerModelMixin applies TACZ/PAL third-person poses from AvatarRenderState.",
   "injectors": {
     "defaultRequire": 1
+  },
+  "mixinextras": {
+    "minVersion": "0.5.0"
   }
 }

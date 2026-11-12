@@ -32,8 +32,16 @@ public abstract class LivingEntityMixin {
         return original.add(ModAttributes.BULLET_RESISTANCE);
     }
 
-    @Inject(method = "swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z", at = @At("HEAD"), cancellable = true)
-    private void tacz$swingHand(InteractionHand hand, SwingAnimation animation, boolean fromServer, CallbackInfoReturnable<Boolean> cir) {
+    // 26.3: swing 的签名由 (InteractionHand, boolean)V 变为
+    // (InteractionHand, SwingAnimation, boolean)Z —— 单参/双参重载均已删除，
+    // 全仓只剩这一个挥手入口，所以注入点仍是唯一且等价的。
+    // 返回值语义（LivingEntity:2031-2047 实读）：true = 挥手动画真的起了，
+    // false = swingState.startIfAble 拒绝（已在挥同一只手）。事件取消挥手时
+    // 回 false 正是「本次没有起挥手」，与取消前 void 版不执行任何动作等价。
+    @Inject(method = "swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z",
+            at = @At("HEAD"), cancellable = true)
+    private void tacz$swingHand(InteractionHand hand, SwingAnimation animation, boolean sendToSwingingEntity,
+                                CallbackInfoReturnable<Boolean> cir) {
         ItemStack stack = this.getItemInHand(hand);
         if (!stack.isEmpty() && stack.getItem() instanceof IItem swing) {
             if (swing.tacz$onEntitySwing(stack, (LivingEntity) (Object) this))

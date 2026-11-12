@@ -161,17 +161,6 @@ public class ClientAttachmentIndex {
         if (index.attachmentModel != null) {
             index.attachmentModel.setIsScope(display.isScope());
             index.attachmentModel.setIsSight(display.isSight());
-            ScopeRenderProfile profile = ScopeRenderProfile.resolve(
-                    display.getScopeRenderProfile(),
-                    display.isScope(), display.isSight(),
-                    index.attachmentModel.hasScopeView(),
-                    index.attachmentModel.hasOcularGeometry(),
-                    index.attachmentModel.hasFullscreenBlackoutMarker(),
-                    ScopeRenderProfile.maxZoom(display.getZoom()));
-            index.attachmentModel.setScopeRenderProfile(profile);
-            GunMod.LOGGER.debug("[TACZ Scope] model={} profile={} source={}",
-                    display.getModel(), profile,
-                    ScopeRenderProfile.parse(display.getScopeRenderProfile()) == null ? "geometry" : "metadata");
         }
         index.modelTexture = display.getTexture();
     }
@@ -381,11 +370,6 @@ public class ClientAttachmentIndex {
 
     public boolean isMagnifiedScope() {
         if (!isScope || isSight || zoom == null || zoom.length == 0) {
-            return false;
-        }
-        boolean hasOpticStructure = getAttachmentModel() != null
-                && getAttachmentModel().hasScopeView();
-        if (!hasOpticStructure) {
             return false;
         }
         for (float value : zoom) {

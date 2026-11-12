@@ -1,9 +1,15 @@
 package com.tacz.guns.compat.shouldersurfing;
 
-/**
- * Shoulder Surfing 在 MC 26.1.2 无对应版本，isInstalled 恒 false。
- */
-public class ShoulderSurfingCompat {
+import net.fabricmc.loader.api.FabricLoader;
+
+/** Optional facade for Shoulder Surfing Reloaded 5.x on Minecraft 26.3. */
+public final class ShoulderSurfingCompat {
+    private static final String MOD_ID = "shouldersurfing";
+    private static boolean INSTALLED = false;
+
+    private ShoulderSurfingCompat() {
+    }
+
     public static void init() {
     }
 

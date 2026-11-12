@@ -44,6 +44,7 @@ public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvide
 
     public void setId(Identifier id) {
         this.id = id;
+        this.setChanged();
     }
 
     @Nullable

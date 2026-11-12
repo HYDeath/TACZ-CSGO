@@ -3,6 +3,7 @@ package com.tacz.guns.client.model.functional;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.tacz.guns.GunMod;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.model.BedrockAmmoModel;
@@ -12,7 +13,9 @@ import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
 import com.tacz.guns.client.resource.pojo.display.gun.ShellEjection;
 import com.tacz.guns.compat.iris.IrisCompat;
+import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
@@ -28,11 +31,20 @@ public class ShellRender implements IFunctionalSubmitter {
     // 抛壳队列
     private final ConcurrentLinkedDeque<Data> SHELL_QUEUE = new ConcurrentLinkedDeque<>();
     public static boolean isSelf = false;
+    private static long lastDebugLogTime = 0L;
 
     private final BedrockGunModel bedrockGunModel;
+    private final String shellNodeName;
+    private final int shellNodeIndex;
 
     public ShellRender(BedrockGunModel bedrockGunModel) {
+        this(bedrockGunModel, "shell", 0);
+    }
+
+    public ShellRender(BedrockGunModel bedrockGunModel, String shellNodeName, int shellNodeIndex) {
         this.bedrockGunModel = bedrockGunModel;
+        this.shellNodeName = shellNodeName;
+        this.shellNodeIndex = shellNodeIndex;
     }
 
     public void addShell(Vector3f randomVelocity) {
@@ -47,6 +59,10 @@ public class ShellRender implements IFunctionalSubmitter {
     }
 
     private void renderShell(GunDisplayInstance display, GunData gunData, PoseStack poseStack, BedrockGunModel gunModel) {
+        // 【RecoilDebug 隔离】第 27.4 轮：旧(delegateRender)抛壳路径同样受运行时开关控制
+        if (RenderConfig.DEBUG_DISABLE_SHELL != null && RenderConfig.DEBUG_DISABLE_SHELL.get()) {
+            return;
+        }
         ShellEjection shellEjection = display.getShellEjection();
         if (shellEjection == null) {
             SHELL_QUEUE.clear();
@@ -116,7 +132,17 @@ public class ShellRender implements IFunctionalSubmitter {
         poseStack2.rotate(Axis.ZP.rotationDegrees((float) zw));
         poseStack2.translate(0, -1.5, 0);
 
-        model.render(poseStack2, transformType1, RenderTypes.entityCutout(location), light, overlay);
+        model.render(poseStack2, transformType1, shellRenderType(transformType1, location), light, overlay);
+    }
+
+    private static RenderType shellRenderType(ItemDisplayContext displayContext, Identifier texture) {
+        // In Iris/Sulkan first-person hand passes, vanilla ENTITY_* pipelines may be assigned to
+        // the world/entity program instead of the hand program.  Shells are visually part of the
+        // held item in first person, so use the ITEM_CUTOUT pipeline there; third-person/world
+        // rendering keeps the entity pipeline for vanilla parity.
+        return displayContext.firstPerson()
+                ? RenderTypes.itemCutout(texture)
+                : RenderTypes.entityCutout(texture);
     }
 
     private void checkShellQueue(long lifeTime) {
@@ -131,59 +157,181 @@ public class ShellRender implements IFunctionalSubmitter {
 
     @Override
     public void extract(ExtractionContext context) {
-        if (IrisCompat.isRenderShadow() || (!isSelf && context.displayContext().firstPerson())) {
+        // 【RecoilDebug 隔离】第 27.4 轮：运行时关闭抛壳，用于定位斜向"后坐力固定侧偏"的视觉载体
+        if (RenderConfig.DEBUG_DISABLE_SHELL != null && RenderConfig.DEBUG_DISABLE_SHELL.get()) {
             return;
         }
+        if (IrisCompat.isRenderShadow() || !isSelf || !shellContextMatchesCamera(context.displayContext())) {
+            return;
+        }
+        // 这里曾在 Iris 手部 pass 里调 IrisCompat.assignCommonEntityPipelinesToHandIfNeeded()，
+        // 试图把 vanilla ENTITY_* 管线归入 HAND program。Iris 26.2 的 IrisPipelines 静态表
+        // 已按「绘制时刻 HandRenderer 是否活跃」逐 draw 分派这些管线（手部 → gbuffers_hand），
+        // 且对已注册管线的 assignPipeline 直接抛 "Shader already assigned" —— 那次调用
+        // 从来没有生效过，只会在日志里留下六行 "Found perfect program match … HAND_CUTOUT"。
+        // 详见 IrisCompat#assignCommonEntityPipelinesToHandIfNeeded 的说明。
         ItemStack currentGunItem = bedrockGunModel.getCurrentGunItem();
-        IGun gun = IGun.getIGunOrNull(currentGunItem);
-        if (gun == null) {
+        IGun iGun = IGun.getIGunOrNull(currentGunItem);
+        if (iGun == null) {
             return;
         }
-        GunData gunData = TimelessAPI.getClientGunIndex(gun.getGunId(currentGunItem)).map(ClientGunIndex::getGunData).orElse(null);
+        Identifier gunId = iGun.getGunId(currentGunItem);
+        GunData gunData = TimelessAPI.getClientGunIndex(gunId)
+                .map(ClientGunIndex::getGunData).orElse(null);
         GunDisplayInstance display = TimelessAPI.getGunDisplay(currentGunItem).orElse(null);
         if (gunData == null || display == null || display.getShellEjection() == null) {
             return;
         }
-        ShellEjection ejection = display.getShellEjection();
+
+        ShellEjection shellEjection = display.getShellEjection();
         var ammoIndex = TimelessAPI.getClientAmmoIndex(gunData.getAmmoId()).orElse(null);
         if (ammoIndex == null || ammoIndex.getShellModel() == null || ammoIndex.getShellTextureLocation() == null) {
             return;
         }
         BedrockAmmoModel model = ammoIndex.getShellModel();
         Identifier texture = ammoIndex.getShellTextureLocation();
-        checkShellQueue((long) (ejection.getLivingTime() * 1000));
-        Vector3f initialVelocity = ejection.getInitialVelocity();
-        Vector3f acceleration = ejection.getAcceleration();
-        Vector3f angularVelocity = ejection.getAngularVelocity();
+        long lifeTime = (long) (shellEjection.getLivingTime() * 1000);
+        checkShellQueue(lifeTime);
+
+        Vector3f initialVelocity = shellEjection.getInitialVelocity();
+        Vector3f acceleration = shellEjection.getAcceleration();
+        Vector3f angularVelocity = shellEjection.getAngularVelocity();
         PoseStack origin = context.poseStack();
         ItemDisplayContext displayContext = context.displayContext();
         int light = context.light();
         int overlay = context.overlay();
+        boolean debug = shellDebugEnabled(gunId);
 
         for (Data data : SHELL_QUEUE) {
             if (data.normal == null || data.pose == null) {
                 data.normal = new Matrix3f(origin.last().normal());
                 data.pose = new Matrix4f(origin.last().pose());
+                data.capturePitch = currentPitch();
+                data.captureYaw = currentYaw();
+                debugShell(gunId, "capture", displayContext, data, origin, 0, 0, 0,
+                        initialVelocity, acceleration, angularVelocity, texture, debug);
             }
-            double time = (System.currentTimeMillis() - data.timeStamp) / 1000.0;
-            Vector3f random = data.randomOffset;
-            PoseStack shellPose = new PoseStack();
-            shellPose.last().normal().set(data.normal);
-            shellPose.last().pose().set(data.pose);
-            shellPose.translate(-(initialVelocity.x() + random.x()) * time - 0.5 * acceleration.x() * time * time,
-                    -(initialVelocity.y() + random.y()) * time - 0.5 * acceleration.y() * time * time,
-                    (initialVelocity.z() + random.z()) * time + 0.5 * acceleration.z() * time * time);
-            shellPose.rotate(Axis.XN.rotationDegrees((float) (time * angularVelocity.x())));
-            shellPose.rotate(Axis.YN.rotationDegrees((float) (time * angularVelocity.y())));
-            shellPose.rotate(Axis.ZP.rotationDegrees((float) (time * angularVelocity.z())));
-            shellPose.translate(0, -1.5, 0);
+            long ageMs = System.currentTimeMillis() - data.timeStamp;
+            double time = ageMs / 1000.0;
+            Vector3f randomOffset = data.randomOffset;
+
+            PoseStack frozenShellPose = new PoseStack();
+            frozenShellPose.last().normal().set(data.normal);
+            frozenShellPose.last().pose().set(data.pose);
+            double x = (initialVelocity.x() + randomOffset.x()) * time + 0.5 * acceleration.x() * time * time;
+            double y = (initialVelocity.y() + randomOffset.y()) * time + 0.5 * acceleration.y() * time * time;
+            double z = (initialVelocity.z() + randomOffset.z()) * time + 0.5 * acceleration.z() * time * time;
+            frozenShellPose.translate(-x, -y, z);
+            frozenShellPose.rotate(Axis.XN.rotationDegrees((float) (time * angularVelocity.x())));
+            frozenShellPose.rotate(Axis.YN.rotationDegrees((float) (time * angularVelocity.y())));
+            frozenShellPose.rotate(Axis.ZP.rotationDegrees((float) (time * angularVelocity.z())));
+            frozenShellPose.translate(0, -1.5, 0);
+            debugShell(gunId, "submit", displayContext, data, frozenShellPose, x, y, z,
+                    initialVelocity, acceleration, angularVelocity, texture, debug);
+
             context.add(collector -> {
                 PoseStack taskPose = new PoseStack();
-                taskPose.last().pose().set(shellPose.last().pose());
-                taskPose.last().normal().set(shellPose.last().normal());
-                model.submit(taskPose, displayContext, collector, RenderTypes.entityCutout(texture), light, overlay);
+                taskPose.last().pose().set(frozenShellPose.last().pose());
+                taskPose.last().normal().set(frozenShellPose.last().normal());
+                model.submit(taskPose, displayContext, collector, shellRenderType(displayContext, texture), light, overlay);
             });
         }
+    }
+
+    private static boolean shellContextMatchesCamera(ItemDisplayContext displayContext) {
+        boolean cameraFirstPerson = Minecraft.getInstance().options.getCameraType().isFirstPerson();
+        return cameraFirstPerson == displayContext.firstPerson();
+    }
+
+    private boolean shellDebugEnabled(Identifier gunId) {
+        try {
+            if (RenderConfig.SHELL_EJECTION_DEBUG == null || !RenderConfig.SHELL_EJECTION_DEBUG.get()) {
+                return false;
+            }
+            String filter = RenderConfig.SHELL_EJECTION_DEBUG_GUN == null ? "" : RenderConfig.SHELL_EJECTION_DEBUG_GUN.get();
+            if (filter == null || filter.isBlank()) {
+                return true;
+            }
+            filter = filter.trim();
+            return filter.equalsIgnoreCase(gunId.toString()) || filter.equalsIgnoreCase(gunId.getPath());
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static int shellDebugIntervalMs() {
+        try {
+            return RenderConfig.SHELL_EJECTION_DEBUG_INTERVAL_MS == null
+                    ? 250
+                    : RenderConfig.SHELL_EJECTION_DEBUG_INTERVAL_MS.get();
+        } catch (Throwable ignored) {
+            return 250;
+        }
+    }
+
+    private void debugShell(Identifier gunId,
+                            String phase,
+                            ItemDisplayContext displayContext,
+                            Data data,
+                            PoseStack poseStack,
+                            double x,
+                            double y,
+                            double z,
+                            Vector3f initialVelocity,
+                            Vector3f acceleration,
+                            Vector3f angularVelocity,
+                            Identifier texture,
+                            boolean enabled) {
+        if (!enabled) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int interval = shellDebugIntervalMs();
+        if (now - lastDebugLogTime < interval) {
+            return;
+        }
+        lastDebugLogTime = now;
+
+        Matrix4f pose = poseStack.last().pose();
+        Matrix4f captured = data.pose;
+        GunMod.LOGGER.info("[TACZ ShellDebug] gun={} node={}#{} phase={} ctx={} irisHand={} shader={} pitch={} yaw={} capturePitch={} captureYaw={} ageMs={} offset=({},{},{}) poseT=({},{},{}) captureT=({},{},{}) random={} initial={} accel={} angular={} texture={} queue={}",
+                gunId,
+                shellNodeName,
+                shellNodeIndex,
+                phase,
+                displayContext,
+                IrisCompat.isHandRendererActive(),
+                IrisCompat.isUsingRenderPack(),
+                currentPitch(),
+                currentYaw(),
+                data.capturePitch,
+                data.captureYaw,
+                now - data.timeStamp,
+                trim(x), trim(y), trim(z),
+                trim(pose.m30()), trim(pose.m31()), trim(pose.m32()),
+                captured == null ? "null" : trim(captured.m30()),
+                captured == null ? "null" : trim(captured.m31()),
+                captured == null ? "null" : trim(captured.m32()),
+                data.randomOffset,
+                initialVelocity,
+                acceleration,
+                angularVelocity,
+                texture,
+                SHELL_QUEUE.size());
+    }
+
+    private static float currentPitch() {
+        var player = Minecraft.getInstance().player;
+        return player == null ? Float.NaN : player.getXRot();
+    }
+
+    private static float currentYaw() {
+        var player = Minecraft.getInstance().player;
+        return player == null ? Float.NaN : player.getYRot();
+    }
+
+    private static String trim(double value) {
+        return String.format(java.util.Locale.ROOT, "%.4f", value);
     }
 
     @Override
@@ -191,7 +339,7 @@ public class ShellRender implements IFunctionalSubmitter {
         if (IrisCompat.isRenderShadow()) {
             return;
         }
-        if (!isSelf && transformType.firstPerson()) {
+        if (!isSelf || !shellContextMatchesCamera(transformType)) {
             return;
         }
         ItemStack currentGunItem = bedrockGunModel.getCurrentGunItem();
@@ -215,6 +363,8 @@ public class ShellRender implements IFunctionalSubmitter {
 
         public Matrix3f normal = null;
         public Matrix4f pose = null;
+        public float capturePitch = Float.NaN;
+        public float captureYaw = Float.NaN;
 
         public Data(long timeStamp, Vector3f randomOffset) {
             this.timeStamp = timeStamp;

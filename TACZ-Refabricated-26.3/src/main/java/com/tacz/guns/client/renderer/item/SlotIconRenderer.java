@@ -2,7 +2,6 @@ package com.tacz.guns.client.renderer.item;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.tacz.guns.util.RenderHelper;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
@@ -23,20 +22,6 @@ import org.joml.Vector4f;
  */
 public final class SlotIconRenderer {
     private SlotIconRenderer() {}
-
-    /** @return true when the GUI atlas accepted the icon and the caller must not also draw the old slot model */
-    public static boolean submitIfGui(PoseStack poseStack, ItemDisplayContext context,
-                                      Identifier texture, int light, int overlay) {
-        if (context != ItemDisplayContext.GUI) {
-            return false;
-        }
-        SubmitNodeCollector collector = RenderHelper.getCurrentHandSubmitNodeCollector();
-        if (collector == null) {
-            return false;
-        }
-        submit(poseStack, collector, texture, light, overlay);
-        return true;
-    }
 
     public static void submit(PoseStack poseStack, SubmitNodeCollector collector,
                               Identifier texture, int light, int overlay) {

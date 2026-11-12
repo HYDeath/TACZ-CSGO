@@ -61,6 +61,7 @@ public class GunSoundInstance extends AbstractSoundInstance {
         return registryName;
     }
 
+    // 26.3: SoundInstance#resolve 更名为 getOrResolve（AbstractSoundInstance 同步改名）。
     @Override
     public WeighedSoundEvents getOrResolve(SoundManager manager) {
         WeighedSoundEvents events = super.getOrResolve(manager);

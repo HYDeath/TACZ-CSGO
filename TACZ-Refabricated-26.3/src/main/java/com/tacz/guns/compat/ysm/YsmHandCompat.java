@@ -8,7 +8,6 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.HumanoidArm;
@@ -57,6 +56,7 @@ public final class YsmHandCompat {
     private static boolean pivotAvailable;
     private static Method capabilityGet;
     private static Method getModelId;
+    private static Method multiBufferSourceImmediate;
     private static Method getModelAssembly;
     private static Method getAnimationBundle;
     private static Method getArmModel;
@@ -76,7 +76,15 @@ public final class YsmHandCompat {
             return false;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        MultiBufferSource bufferSource = com.tacz.guns.client.compat.TaczClientAccess.bufferSource();
+        final Object bufferSource;
+        try {
+            // OpenYSM 的手部 API 仍以 MultiBufferSource 为参数；26.3 原版已无此类，
+            // 只在 OpenYSM（或其依赖）自带兼容类时存在，因此全程反射，缺失时回落原版手臂。
+            bufferSource = multiBufferSourceImmediate.invoke(null, 256);
+        } catch (Throwable throwable) {
+            available = false;
+            return false;
+        }
         poseStack.pushPose();
         cancelTaczSteveHandRotation(poseStack);
         applySteveArmPartOffset(poseStack, hand);
@@ -222,12 +230,14 @@ public final class YsmHandCompat {
         try {
             Class<?> eventClass = Class.forName(EVENT_CLASS);
             Class<?> contextClass = Class.forName(CONTEXT_CLASS);
+            Class<?> multiBufferSourceClass = Class.forName("net.minecraft.client.renderer.MultiBufferSource");
+            multiBufferSourceImmediate = multiBufferSourceClass.getMethod("immediate", int.class);
             onRenderArm = eventClass.getMethod(
                     "onRenderArm",
                     Player.class,
                     HumanoidArm.class,
                     PoseStack.class,
-                    MultiBufferSource.class,
+                    multiBufferSourceClass,
                     SubmitNodeCollector.class,
                     int.class);
             enterContext = contextClass.getMethod("enter", SubmitNodeCollector.class, CameraRenderState.class);

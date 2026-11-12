@@ -21,7 +21,7 @@ public final class TaczKeys {
 
     public static KeyMapping create(String translationKey, String keyName) {
         InputConstants.Key key = InputConstants.getKey(keyName);
-        return new KeyMapping(translationKey, key.getType(), key.getValue(), TaczKeyCategory.CATEGORY);
+        return new KeyMapping(translationKey, key.getType(), key.getValue(), TaCZKeyCategory.TACZ);
     }
 
     public static int code(String keyName) {
