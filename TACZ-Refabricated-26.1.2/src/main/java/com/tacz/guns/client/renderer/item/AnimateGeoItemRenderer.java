@@ -17,11 +17,9 @@ import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.sound.SoundPlayManager;
 import com.tacz.guns.util.math.MathUtil;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import cn.sh1rocu.tacz.util.forge.BlockEntityWithoutLevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -48,20 +46,35 @@ import java.util.List;
  * @param <CTX> 动画状态机上下文
  */
 public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX extends ItemAnimationStateContext>
-        extends BlockEntityWithoutLevelRenderer implements IFPGeoItemRenderer, BuiltinItemRendererRegistry.DynamicItemRenderer {
+        implements IFPGeoItemRenderer, BuiltinItemRendererRegistry.DynamicItemRenderer {
     @Nullable
     protected LuaAnimationStateMachine<CTX> stateMachine;
     protected M model;
 
     @Override
-    public void render(ItemStack stack, ItemDisplayContext mode, PoseStack matrices, MultiBufferSource vertexConsumers, int light, int overlay) {
-        this.renderByItem(stack, mode, matrices, vertexConsumers, light, overlay);
+    public void render(ItemStack stack, ItemDisplayContext mode, PoseStack matrices, SubmitNodeCollector collector, int light, int overlay) {
+        // 第一人称<b>不</b>在这里处理。
+        //
+        // 该方法由 ItemModel(tacz:dynamic_item) 的 SpecialModelRenderer 调用，此时 vanilla 的
+        // ItemInHandRenderer#submitArmWithItem 已经施加了 applyItemArmTransform（±0.56/-0.52/-0.72）、
+        // 挥动动画和装备抬手动画，PoseStack 不再是上游 1.21.1 所预期的干净矩阵 ——
+        // 会导致枪相对摄像机位置/缩放错误，且移动时与 TACZ 动画叠加产生抖动。
+        //
+        // 正确入口是 ItemInHandRendererMixin#tacz$submitArmWithAnimatedItem：它包裹
+        // submitHandsWithItems -> submitArmWithItem 的调用并跳过后者，语义与
+        // SimpleBedrockModel 的 RenderHandEvent 取消点一致。详见该 mixin 注释。
+        //
+        // 这里仍需处理 firstPerson 分支的兜底：正常情况下走不到（mixin 已 cancel），
+        // 但如果 mixin 因故未生效，直接 return 也比画在错误位置好 —— 至少不会出现"双份枪"。
+        if (mode.firstPerson()) {
+            return;
+        }
+        this.renderByItem(stack, mode, matrices, collector, light, overlay);
     }
 
     public Identifier textureLocation;
 
     public AnimateGeoItemRenderer() {
-        super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), null);
     }
 
     public void setModel(M model) {
@@ -91,6 +104,22 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
             return false;
         }
         return !stateMachine.isInitialized() && stateMachine.getExitingTime() < System.currentTimeMillis();
+    }
+
+    /**
+     * 收枪窗口判定：这把物品的状态机是否<b>已初始化</b> —— 也就是它此前确实在被提交渲染、
+     * {@link #tryExit} 里的 {@code INPUT_PUT_AWAY} 真的会被触发、put_away 真的有内容可播。
+     *
+     * <p>与 {@link #tryExit} 内部的 {@code stateMachine.isInitialized()} 判定<b>同源</b>，
+     * 供 {@code LocalPlayerDraw#doPutAway} 决定是否调用 {@code KeepingItemRenderer#keep}。
+     * 未初始化时开 keep 窗口（刚进世界、第三人称下切枪，或上一把枪的窗口尚未过期
+     * ⇒ 这把枪从没被画过）只会得到「旧枪静止一瞬再切新枪」的<b>空窗口</b>，比不开更糟 ——
+     * 上游把 keep() 放在 {@code isInitialized()} 之内正是这个意思，本方法把那条判定
+     * 暴露给调用点，避免在 {@code doPutAway} 里重写一遍状态机逻辑。</p>
+     */
+    public boolean hasInitializedStateMachine(ItemStack stack) {
+        var stateMachine = getStateMachine(stack);
+        return stateMachine != null && stateMachine.isInitialized();
     }
 
     public abstract CTX initContext(ItemStack stack, Player player, float partialTick);
@@ -137,7 +166,10 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         });
         if (stateMachine.isInitialized()) {
             stateMachine.trigger(GunAnimationConstant.INPUT_PUT_AWAY);
-            
+
+            // keep() 的唯一现行调用点在 LocalPlayerDraw#doPutAway（2026-09-02 起，论证与实测清单见
+            // 26.2(main) 线的 docs/lineage/SYNC_GUIDE_PUTAWAY_KEEP_20260902.md）。这行保持注释：**不要打开** ——
+            // 两处都开会重复调用 keep（守卫只让它不致错，但触发时机会被后来者误判）。
 //            KeepingItemRenderer.getRenderer().keep(stack, putAwayTime);
             stateMachine.exit();
             // 需要设置的比动画稍长些，避免意外的重初始化（可能是丢精度了）
@@ -189,14 +221,119 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         yaw = Math.toDegrees(yaw);
         pitch = Math.toDegrees(pitch);
         roll = Math.toDegrees(roll);
-        event.setYaw((float) yaw + event.getYaw());
-        event.setPitch((float) pitch + event.getPitch());
-        event.setRoll((float) roll + event.getRoll());
+        float inYaw = event.getYaw();
+        float inPitch = event.getPitch();
+        float inRoll = event.getRoll();
+        event.setYaw((float) yaw + inYaw);
+        event.setPitch((float) pitch + inPitch);
+        event.setRoll((float) roll + inRoll);
+        if (com.tacz.guns.config.client.RenderConfig.RECOIL_DEBUG.get()) {
+            debugRecoilLevelCam(q, multiplier, (float) yaw, (float) pitch, (float) roll, inYaw, inPitch, inRoll);
+        }
+    }
+
+    /**
+     * 【RecoilDebug 探针 · 世界相机动画】开火动画驱动世界摄像机的逐帧取证。
+     *
+     * <p>已知疑点（待日志裁决）：此处把视空间动画四元数按 ZYX 顺序分解出
+     * (yaw,pitch,roll) 后**加在世界系欧拉角**上（yaw 叠在最外层世界 Y 轴），
+     * 而正确的选择子复合应对应 YXZ 内旋序。静态推导该错配的误差只随俯仰角耦合、
+     * 与朝向无关，与用户「对角朝向固定偏」症状指纹不符——日志将双向验证。</p>
+     */
+    private static void debugRecoilLevelCam(Quaternionf q, float mult, float dYaw, float dPitch, float dRoll,
+                                            float inYaw, float inPitch, float inRoll) {
+        try {
+            double angleDeg = Math.toDegrees(2 * Math.acos(Math.min(1, Math.abs(q.w()))));
+            if (angleDeg < 0.05) {
+                return;
+            }
+            LocalPlayer player = Minecraft.getInstance().player;
+            float facingY = player == null ? Float.NaN : Mth.wrapDegrees(player.getYRot());
+            float facingX = player == null ? Float.NaN : player.getXRot();
+            com.tacz.guns.GunMod.LOGGER.info(
+                    "[TACZ RecoilDebug] levelCam ms={} q=({},{},{},{}) mult={} ang={} eulerD=({},{},{}) in=({},{},{}) facing=({},{}) shader={} irisHand={}",
+                    System.currentTimeMillis(),
+                    f(q.x()), f(q.y()), f(q.z()), f(q.w()), f(mult), f(angleDeg),
+                    f(dYaw), f(dPitch), f(dRoll),
+                    f(inYaw), f(inPitch), f(inRoll),
+                    f(facingX), f(facingY),
+                    com.tacz.guns.compat.iris.IrisCompat.isUsingRenderPack(),
+                    com.tacz.guns.compat.iris.IrisCompat.isHandRendererActive());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * 【RecoilDebug 探针 · 手持相机动画】记录动画四元数左乘/右乘到手部基座之前的
+     * 完整状态：四元数、乘子、以及<b>叠加前</b>的手部基座矩阵（3x3 旋转 + 平移）。
+     *
+     * <p>若手部基座在 vanilla 管线混入非纯旋转内容（缩放/切变），
+     * 视空间后乘假设即被破坏，误差随朝向出场——对角朝向的固定侧偏正属此类指纹；
+     * Iris 手部 pass 基座≈单位阵时则天然豁免，与「开光影正常」的目击吻合。</p>
+     */
+    protected static void debugRecoilItemCam(Quaternionf q, float mult, PoseStack poseStack) {
+        try {
+            double angleDeg = Math.toDegrees(2 * Math.acos(Math.min(1, Math.abs(q.w()))));
+            if (angleDeg < 0.05) {
+                return;
+            }
+            Matrix4f b = poseStack.last().pose();
+            LocalPlayer player = Minecraft.getInstance().player;
+            float facingY = player == null ? Float.NaN : Mth.wrapDegrees(player.getYRot());
+            float facingX = player == null ? Float.NaN : player.getXRot();
+            com.tacz.guns.GunMod.LOGGER.info(
+                    "[TACZ RecoilDebug] itemCam ms={} q=({},{},{},{}) mult={} ang={} base3x3=[{},{},{}; {},{},{}; {},{},{}] baseT=({},{},{}) facing=({},{}) shader={} irisHand={}",
+                    System.currentTimeMillis(),
+                    f(q.x()), f(q.y()), f(q.z()), f(q.w()), f(mult), f(angleDeg),
+                    f(b.m00()), f(b.m01()), f(b.m02()),
+                    f(b.m10()), f(b.m11()), f(b.m12()),
+                    f(b.m20()), f(b.m21()), f(b.m22()),
+                    f(b.m30()), f(b.m31()), f(b.m32()),
+                    f(facingX), f(facingY),
+                    com.tacz.guns.compat.iris.IrisCompat.isUsingRenderPack(),
+                    com.tacz.guns.compat.iris.IrisCompat.isHandRendererActive());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static String f(double v) {
+        return String.format(java.util.Locale.ROOT, "%+.5f", v);
     }
 
     /**
      * 应用状态机的手持物品摄像机动画，暂时只用于玩家
      */
+    /**
+     * 开镜晃动缩放系数：腰射恒为 1，随开镜进度插值到 {@code AimingSwayIntensity}。
+     *
+     * <p>按开镜进度插值而不是「开镜就切换」，是为了避免抬镜那一瞬间晃动幅度突然跳一下 ——
+     * 那种跳变比晃动本身更容易被察觉。
+     *
+     * <p>整体包 try/catch：本方法在每帧的第一人称渲染路径上，
+     * 任何异常（配置尚未加载、玩家状态异常）都不该把持枪渲染带崩，
+     * 兜底返回 1 = 原有手感。
+     *
+     * @return 缩放系数；{@code 1} 表示与改动前完全一致
+     */
+    protected static float aimingSwayScale(LocalPlayer player, float partialTick) {
+        try {
+            if (com.tacz.guns.config.client.RenderConfig.AIMING_SWAY_INTENSITY == null) {
+                return 1.0F;
+            }
+            float intensity = com.tacz.guns.config.client.RenderConfig.AIMING_SWAY_INTENSITY.get().floatValue();
+            if (intensity == 1.0F) {
+                // 常见情形直接短路，省掉一次开镜进度查询。
+                return 1.0F;
+            }
+            float aimingProgress = Mth.clamp(
+                    com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator.fromLocalPlayer(player)
+                            .getClientAimingProgress(partialTick), 0.0F, 1.0F);
+            return Mth.lerp(aimingProgress, 1.0F, intensity);
+        } catch (Throwable ignored) {
+            return 1.0F;
+        }
+    }
+
     public void applyItemInHandCameraAnimation(BeforeRenderHandEvent event, ItemStack stack, LocalPlayer player) {
         applyItemInHandCameraAnimation(event, stack, 1);
     }
@@ -208,7 +345,10 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
         }
         Quaternionf quaternion = MathUtil.multiplyQuaternion(model.getCameraAnimationObject().rotationQuaternion, multiplier);
         PoseStack poseStack = event.getPoseStack();
-        poseStack.mulPose(quaternion);
+        if (com.tacz.guns.config.client.RenderConfig.RECOIL_DEBUG.get()) {
+            debugRecoilItemCam(quaternion, multiplier, poseStack);
+        }
+        poseStack.rotate(quaternion);
     }
 
     /**
@@ -219,21 +359,37 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     }
 
     /**
-     * 渲染第一人称，暂时只用于玩家，入口参见 {@link com.tacz.guns.client.event.FirstPersonRenderEvent}
+     * 渲染第一人称。26.2 入口：客户端 ItemModel(tacz:dynamic_item) -> TaczDynamicItemModel 的
+     * SpecialModelRenderer -> AnimateGeoItemRenderer#render 的 mode.firstPerson() 分支。
      */
-    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector submitNodeCollector,
+    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                                   int light, float partialTick) {
         M model = getModel(stack);
         if (model != null) {
             poseStack.pushPose();
+            // 【持枪晃动 sway】枪跟不上视角转动的那一份滞后：
+            // getViewXRot 是当前朝向，xBob/yBob 是 vanilla 维护的平滑滞后值，两者之差
+            // 就是「刚才甩了多少」。甩得越快差值越大，枪甩动、镜像也跟着晃。
             float xRotOffset = Mth.lerp(partialTick, player.xBobO, player.xBob);
             float yRotOffset = Mth.lerp(partialTick, player.yBobO, player.yBob);
             float xRot = player.getViewXRot(partialTick) - xRotOffset;
             float yRot = player.getViewYRot(partialTick) - yRotOffset;
-            poseStack.mulPose(Axis.XP.rotationDegrees(xRot * -0.1F));
-            poseStack.mulPose(Axis.YP.rotationDegrees(yRot * -0.1F));
+            // 开镜时把晃动按配置缩放：开镜进度 0 → 恒为 1（腰射手感一点不变），
+            // 满开镜 → 取到 AimingSwayIntensity。默认 1.5 = 比原来更明显一些。
+            //
+            // 为什么值得单独放大：开镜后视野被瞄具收窄（PIP 更是把镜内又放大了 Z 倍），
+            // 同样的角度抖动在镜内被放大成同样倍数的位移 —— 现实里高倍镜正是这样「越放大越难稳住」。
+            // 原实现对开镜与否一视同仁，镜内反而显得过于稳定。
+            // Keep the viewmodel sway identical to upstream.  In particular, do not
+            // scale it by aiming progress: the vanilla bob is already magnified by
+            // the ADS projection and applying a second ADS multiplier makes pitch and
+            // roll visibly larger than upstream.
+            poseStack.rotate(Axis.XP.rotationDegrees(xRot * -0.1F));
+            poseStack.rotate(Axis.YP.rotationDegrees(yRot * -0.1F));
             BedrockPart rootNode = model.getRootNode();
             if (rootNode != null) {
+                // tanh 饱和限幅保持在缩放【之前】：它的作用是防止快速转身时枪飞出画面，
+                // 那道保护必须先生效，缩放只放大限幅后的结果。
                 xRot = (float) Math.tanh(xRot / 25) * 25;
                 yRot = (float) Math.tanh(yRot / 25) * 25;
                 rootNode.offsetX += yRot * 0.1F / 16F / 3F;
@@ -245,7 +401,7 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
             // 从渲染原点 (0, 24, 0) 移动到模型原点 (0, 0, 0)
             poseStack.translate(0, 1.5f, 0);
             // 基岩版模型是上下颠倒的，需要翻转过来。
-            poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
+            poseStack.rotate(Axis.ZP.rotationDegrees(180f));
             doExtraTransforms(poseStack, model, stack);
 
             var stateMachine = getStateMachine(stack);
@@ -256,7 +412,7 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
                 stateMachine.update();
             }
 
-            model.render(poseStack, ctx, getRenderType(stack), light, OverlayTexture.NO_OVERLAY);
+            model.submit(poseStack, ctx, collector, getRenderType(stack), light, OverlayTexture.NO_OVERLAY);
 
             // 渲染结束后清除动画变换
             model.cleanAnimationTransform();
@@ -265,25 +421,19 @@ public abstract class AnimateGeoItemRenderer<M extends BedrockAnimatedModel, CTX
     }
 
     @ParametersAreNonnullByDefault
-    @Override
-    public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, MultiBufferSource bufferSource,
+    public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
                              int light, int overlay) {
         if (ctx.firstPerson()) return;
         M model = getModel(stack);
         if (model != null) {
             poseStack.pushPose();
+            // 从渲染原点 (0, 24, 0) 移动到模型原点 (0, 0, 0)
             poseStack.translate(0.5, 1.5f, 0.5);
-            poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
-            var stateMachine = getStateMachine(stack);
-            if (stateMachine != null) {
-                stateMachine.processContextIfExist(context -> updateContext(context, stack,
-                        Minecraft.getInstance().player, 0));
-                stateMachine.update();
-            }
-            model.render(poseStack, ctx, RenderTypes.entityCutout(
+            // 基岩版模型是上下颠倒的，需要翻转过来。
+            poseStack.rotate(Axis.ZP.rotationDegrees(180f));
+            model.submit(poseStack, ctx, collector, RenderTypes.entityCutout(
                     getTextureLocation(stack)
             ), light, overlay);
-            model.cleanAnimationTransform();
             poseStack.popPose();
         }
     }

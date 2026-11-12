@@ -2,7 +2,6 @@ package com.tacz.guns.entity.shooter;
 
 import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.luaj.vm2.LuaValue;
 
@@ -90,14 +89,6 @@ public class ShooterDataHolder {
      * 记录射击数，用以判定曳光弹
      */
     public int shootCount = 0;
-    /**
-     * 当前连续射击序号。超过短暂停火窗口后由射击逻辑重置。
-     */
-    public int consecutiveShotCount = 0;
-    public int currentShotIndex = 0;
-    @Nullable
-    private Identifier ballisticGunId = null;
-    private long lastBallisticShotTimestamp = -1L;
     public float chargeProgress = 0f;
     /**
      * 是否处于趴下状态
@@ -119,7 +110,6 @@ public class ShooterDataHolder {
     public void initialData() {
         // 重置各个状态
         shootTimestamp = -1;
-        lastShootTimestamp = -1;
         meleeTimestamp = -1;
         meleePrepTickCount = -1;
         isAiming = false;
@@ -131,30 +121,8 @@ public class ShooterDataHolder {
         boltTimestamp = -1;
         isBolting = false;
         shootCount = 0;
-        consecutiveShotCount = 0;
-        currentShotIndex = 0;
-        ballisticGunId = null;
-        lastBallisticShotTimestamp = -1L;
         chargeProgress = 0f;
         scriptData = null;
         heatTimestamp = -1;
-    }
-
-    public int beginBallisticShot(Identifier gunId, long resetWindowMs) {
-        long now = System.currentTimeMillis();
-        if (!gunId.equals(ballisticGunId) || lastBallisticShotTimestamp < 0
-                || now - lastBallisticShotTimestamp > resetWindowMs) {
-            consecutiveShotCount = 0;
-        }
-        ballisticGunId = gunId;
-        lastBallisticShotTimestamp = now;
-        currentShotIndex = consecutiveShotCount++;
-        return currentShotIndex;
-    }
-
-    public void resetBallisticSequence() {
-        consecutiveShotCount = 0;
-        currentShotIndex = 0;
-        lastBallisticShotTimestamp = -1L;
     }
 }

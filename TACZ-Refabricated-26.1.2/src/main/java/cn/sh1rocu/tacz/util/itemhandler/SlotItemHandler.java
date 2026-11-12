@@ -70,10 +70,15 @@ public class SlotItemHandler extends Slot {
     public IItemHandler getItemHandler() {
         return itemHandler;
     }
-/* TODO Slot patches
-@Override
-public boolean isSameInventory(Slot other)
-{
-return other instanceof SlotItemHandler && ((SlotItemHandler) other).getItemHandler() == this.itemHandler;
-}*/
+    
+    /**
+     * Legacy helper retained for external callers only.
+     *
+     * <p>This does not override a 26.2 {@link Slot} method (the superclass has no
+     * {@code isSameInventory}); vanilla never calls it, and the repository has no
+     * internal caller. An earlier comment incorrectly described it as a 26.2 fix.</p>
+     */
+    public boolean isSameInventory(Slot other) {
+        return other instanceof SlotItemHandler slot && slot.getItemHandler() == this.itemHandler;
+    }
 }

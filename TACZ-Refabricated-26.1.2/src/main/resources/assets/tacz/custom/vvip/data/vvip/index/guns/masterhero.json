@@ -1,8 +1,0 @@
-{
-  "name": "vvip.gun.masterhero.name",
-  "display": "vvip:masterhero_display",
-  "data": "vvip:masterhero",
-  "tooltip": "vvip.gun.masterhero.desc",
-  "type": "rifle",
-  "item_type": "modern_kinetic"
-}

@@ -3,16 +3,14 @@ package com.tacz.guns.api.item.gun;
 import cn.sh1rocu.tacz.api.extension.IItem;
 import cn.sh1rocu.tacz.util.itemhandler.IItemHandler;
 import cn.sh1rocu.tacz.util.itemhandler.ItemHandlerHelper;
-import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.item.*;
+import com.tacz.guns.api.item.ammo.AmmoSourceRegistry;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
-import com.tacz.guns.api.item.nbt.GunItemDataAccessor;
 import com.tacz.guns.client.renderer.item.GunItemRendererWrapper;
-import com.tacz.guns.client.resource.index.ClientGunIndex;
 import com.tacz.guns.entity.shooter.ShooterDataHolder;
 import com.tacz.guns.inventory.tooltip.GunTooltip;
 import com.tacz.guns.resource.index.CommonGunIndex;
@@ -22,9 +20,8 @@ import com.tacz.guns.util.AllowAttachmentTagMatcher;
 import com.tacz.guns.util.AttachmentDataUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import cn.sh1rocu.tacz.client.renderer.BuiltinItemRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
@@ -34,6 +31,7 @@ import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import org.apache.commons.lang3.StringUtils;
 import javax.annotation.Nonnull;
 import java.util.*;
 import java.util.function.Supplier;
@@ -151,20 +149,8 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         if (useDummyAmmo(gunItem)) {
             return getDummyAmmoAmount(gunItem) > 0;
         }
-        // 检查背包内的弹药数量
-        return ((cn.sh1rocu.tacz.api.mixin.ItemHandlerCapability) shooter).tacz$getItemHandler(null).map(cap -> {
-            // 背包检查
-            for (int i = 0; i < cap.getSlots(); i++) {
-                ItemStack checkAmmoStack = cap.getStackInSlot(i);
-                if (checkAmmoStack.getItem() instanceof IAmmo iAmmo && iAmmo.isAmmoOfGun(gunItem, checkAmmoStack)) {
-                    return true;
-                }
-                if (checkAmmoStack.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(gunItem, checkAmmoStack)) {
-                    return true;
-                }
-            }
-            return false;
-        }).orElse(false);
+        // 检查实体注册的弹药来源；未注册时回退到普通背包
+        return AmmoSourceRegistry.hasAmmo(shooter, gunItem);
     }
 
     /**
@@ -180,7 +166,10 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         if (useInventoryAmmo(gunItem)) {
             return;
         }
-        //TODO 这里操作的对象不应该是 Player 而是 LivingEntity。此外枪膛内的子弹也要退
+        // 上游遗留边界（经签名与数据流复核）：这里仍只接受 Player，且只退弹匣内
+        // getCurrentAmmoCount() 记录的弹药；hasBulletInBarrel() 从未读取或清空。
+        // 当前两个调用方都是玩家在改装/卸下弹匣配件时触发，所以“改为 LivingEntity”
+        // 不是现有玩家流程的缺口；“不会退枪膛内弹药”也与本方法 Javadoc 一致。
         int ammoCount = getCurrentAmmoCount(gunItem);
         if (ammoCount <= 0) {
             return;
@@ -247,32 +236,7 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
      * @return 寻找到的弹药 (物品) 数量
      */
     public int findAndExtractInventoryAmmo(IItemHandler itemHandler, ItemStack gunItem, int needAmmoCount) {
-        int cnt = needAmmoCount;
-        // 背包检查
-        for (int i = 0; i < itemHandler.getSlots(); i++) {
-            ItemStack checkAmmoStack = itemHandler.getStackInSlot(i);
-            if (checkAmmoStack.getItem() instanceof IAmmo iAmmo && iAmmo.isAmmoOfGun(gunItem, checkAmmoStack)) {
-                ItemStack extractItem = itemHandler.extractItem(i, cnt, false);
-                cnt = cnt - extractItem.getCount();
-                if (cnt <= 0) {
-                    break;
-                }
-            }
-            if (checkAmmoStack.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(gunItem, checkAmmoStack)) {
-                int boxAmmoCount = iAmmoBox.getAmmoCount(checkAmmoStack);
-                int extractCount = Math.min(boxAmmoCount, cnt);
-                int remainCount = boxAmmoCount - extractCount;
-                iAmmoBox.setAmmoCount(checkAmmoStack, remainCount);
-                if (remainCount <= 0) {
-                    iAmmoBox.setAmmoId(checkAmmoStack, DefaultAssets.EMPTY_AMMO_ID);
-                }
-                cnt = cnt - extractCount;
-                if (cnt <= 0) {
-                    break;
-                }
-            }
-        }
-        return needAmmoCount - cnt;
+        return AmmoSourceRegistry.consumeAmmo(itemHandler, gunItem, needAmmoCount);
     }
 
     /**
@@ -309,11 +273,6 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
      */
     @Override
     public boolean allowAttachmentType(ItemStack gun, AttachmentType type) {
-        CompoundTag tag = cn.sh1rocu.tacz.util.ItemNbt.readTag(gun);
-        if (tag != null && tag.getBooleanOr(GunItemDataAccessor.BRIDGE_REBUILT_MARKER, false)
-                && tag.contains(GunItemDataAccessor.GUN_ATTACHMENT_BASE + type.name())) {
-            return true;
-        }
         IGun iGun = IGun.getIGunOrNull(gun);
         if (iGun != null) {
             return TimelessAPI.getCommonGunIndex(iGun.getGunId(gun)).map(gunIndex -> {
@@ -329,16 +288,48 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
     }
 
     /**
-     * 获取枪械的显示名称
+     * 获取枪械的显示名称。
+     *
+     * <h2>为什么读 common 索引而不是 client 索引</h2>
+     * {@code Item#getName(ItemStack)} 是<b>双端公共方法</b>：{@code /give} 的回执消息、
+     * 容器标题、铁砧改名、死亡消息、以及别的 mod 在服务端读 {@code ItemStack#getHoverName}
+     * 的路径都会调用它。此前这里挂着 {@code @Environment(EnvType.CLIENT)} 并读
+     * {@code getClientGunIndex}，这在专用服务器上是错的，而且错法与直觉相反：
+     *
+     * <ul>
+     *   <li><b>fabric-loader 会剥离成员上的 {@code @Environment}。</b>
+     *       {@code MinecraftGameProvider#getBuiltinTransforms} 对所有非 Minecraft 的
+     *       mod 类返回 {@code STRIP_ENVIRONMENT}，{@code EnvironmentStrippingData} +
+     *       {@code ClassStripper} 会把环境不匹配的<b>方法/字段整体删掉</b>
+     *       （2026-08-21 读 fabric-loader master 源码确认；loader pin 为 0.19.3）。
+     *       所以专服上这个覆写<b>根本不存在</b>，调用落回 {@code Item#getName}，
+     *       枪械在所有服务端路径上显示的是原版兜底名（如 {@code item.tacz.modern_kinetic_gun}），
+     *       而不是枪包里的名字 —— 这是<b>静默的显示不一致</b>，不是崩服。</li>
+     *   <li>反过来，一旦有人只删注解、不改实现（很容易发生：注解看着像纯文档），
+     *       这行就会在专服上真的去加载
+     *       {@code com.tacz.guns.client.resource.index.ClientGunIndex}，
+     *       那才是 {@code NoClassDefFoundError}。</li>
+     * </ul>
+     *
+     * <p>两种失败模式的根因相同：<b>双端公共方法不该依赖 client 侧索引</b>。
+     * common 与 client 索引读的是同一份 index json、同一个 {@code name} 翻译键
+     * （{@code ClientGunIndex#getName} 也只是把 {@code GunIndexPOJO#getName} 抄一份），
+     * 客户端渲染聊天/GUI 组件时自行翻译，因此客户端显示结果不变、无需 dist 分支，
+     * 而服务端从此拿到与客户端一致的名字。
+     *
+     * <p>多人游戏客户端上 {@code CommonAssetsManager.get()} 会回退到
+     * {@code CommonNetworkCache}（服务端 datapack sync 时下发的同一份 index json），
+     * 因此纯客户端环境同样取得到 common 索引。
      */
     @Override
     @Nonnull
-    @Environment(EnvType.CLIENT)
     public Component getName(@Nonnull ItemStack stack) {
         Identifier gunId = this.getGunId(stack);
-        Optional<ClientGunIndex> gunIndex = TimelessAPI.getClientGunIndex(gunId);
-        if (gunIndex.isPresent()) {
-            return Component.translatable(gunIndex.get().getName());
+        Optional<CommonGunIndex> gunIndex = TimelessAPI.getCommonGunIndex(gunId);
+        if (gunIndex.isPresent() && gunIndex.get().getPojo() != null) {
+            String name = gunIndex.get().getPojo().getName();
+            // 与 ClientGunIndex 的兜底保持一致：名字缺失时显示 no_name 提示键
+            return Component.translatable(StringUtils.isBlank(name) ? "custom.tacz.error.no_name" : name);
         }
         return super.getName(stack);
     }
@@ -438,20 +429,8 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         if (useDummyAmmo(gun)) {
             return getDummyAmmoAmount(gun) > 0;
         }
-        // 检查背包内的弹药数量
-        return ((cn.sh1rocu.tacz.api.mixin.ItemHandlerCapability) shooter).tacz$getItemHandler(null).map(cap -> {
-            // 背包检查
-            for (int i = 0; i < cap.getSlots(); i++) {
-                ItemStack checkAmmoStack = cap.getStackInSlot(i);
-                if (checkAmmoStack.getItem() instanceof IAmmo iAmmo && iAmmo.isAmmoOfGun(gun, checkAmmoStack)) {
-                    return true;
-                }
-                if (checkAmmoStack.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(gun, checkAmmoStack)) {
-                    return true;
-                }
-            }
-            return false;
-        }).orElse(false);
+        // 检查实体注册的弹药来源；未注册时回退到普通背包
+        return AmmoSourceRegistry.hasAmmo(shooter, gun);
     }
 
     /**

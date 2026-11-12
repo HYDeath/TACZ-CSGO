@@ -1,14 +1,5 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "PIP",
-    "P P",
-    "PPP"
-  ],
-  "key": {
-    "I": "#tacz:ingots/iron",
-    "P": "#minecraft:planks"
-  },
   "result": {
     "id": "tacz:ammo_box",
     "components": {
@@ -16,5 +7,14 @@
         "Level": 0
       }
     }
+  },
+  "pattern": [
+    "PIP",
+    "P P",
+    "PPP"
+  ],
+  "key": {
+    "I": "#c:ingots/iron",
+    "P": "#minecraft:planks"
   }
 }

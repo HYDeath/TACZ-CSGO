@@ -1,24 +1,19 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "tacz:ingots/copper"
-      },
-      "count": 54
+      "item": "#c:ingots/copper",
+      "count": 15
     },
     {
-      "item": {
-        "tag": "tacz:gunpowder"
-      },
-      "count": 23
+      "item": "#c:gunpowders",
+      "count": 5
     }
   ],
   "result": {
     "type": "ammo",
     "group": "ifp_rifle_cartridges",
     "id": "tacz:68x51fury",
-    "count": 8
+    "count": 40
   },
-  "type": "tacz:gun_smith_table_crafting",
-  "yaoguang_ammo_cost_scaled": true
+  "type": "tacz:gun_smith_table_crafting"
 }

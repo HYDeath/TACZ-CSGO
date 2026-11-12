@@ -1,281 +1,151 @@
 package com.tacz.guns.client.gameplay;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.entity.ReloadState;
-import com.tacz.guns.api.item.IGun;
-import java.util.Objects;
+import com.tacz.guns.util.TaczThreads;
+import net.minecraft.client.player.LocalPlayer;
+
+import javax.annotation.Nullable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.function.Predicate;
-import javax.annotation.Nullable;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
 
 public class LocalPlayerDataHolder {
-   public static final ScheduledExecutorService SCHEDULED_EXECUTOR_SERVICE = Executors.newScheduledThreadPool(2);
-   public long clientBaseTimestamp = -1L;
-   public static float oldAimingProgress = 0.0F;
-   public static long clientClickButtonTimestamp = -1L;
-   private final LocalPlayer player;
-   public volatile long clientShootTimestamp = -1L;
-   public volatile long clientLastShootTimestamp = -1L;
-   public volatile boolean isShootRecorded = true;
-   public float chargeProgress = 0.0F;
-   public boolean isCharging = false;
-   public volatile boolean clientStateLock = false;
-   public boolean isBolting = false;
-   public long clientBoltEndTimestamp = -1L;
-   @Nullable
-   private Identifier autoBoltGunId;
-   private int autoBoltSlot = -1;
-   private boolean autoBoltLatched = false;
-   private boolean autoBoltServerConfirmed = false;
-   private long autoBoltRequestedAt = -1L;
-   public float clientAimingProgress = 0.0F;
-   public long clientAimingTimestamp = -1L;
-   public boolean clientIsAiming = false;
-   public long clientReloadGuardTimestamp = -1L;
-   public long clientReloadEndTimestamp = -1L;
-   @Nullable
-   private String reloadInstanceId;
-   @Nullable
-   private Identifier reloadGunId;
-   private int reloadSlot = -1;
-   private int reloadAmmoBefore = -1;
-   private boolean reloadBulletBefore;
-   private boolean reloadRequestLatched;
-   private long reloadRequestedAt = -1L;
-   private long reloadTimeoutAt = -1L;
-   public long clientDrawTimestamp = -1L;
-   @Nullable
-   public ScheduledFuture<?> drawFuture = null;
-   @Nullable
-   public Predicate<IGunOperator> lockedCondition = null;
-   public long lockTimestamp = -1L;
-   @Nullable
-   private ItemStack pendingReloadGun;
-   private long pendingReloadTimestamp = -1L;
+    /**
+     * 枪械操作的定时任务池（拔枪音效延时、连发节拍）。
+     *
+     * <p><b>必须是 daemon 池</b>：这里面跑的是 {@code scheduleAtFixedRate} 的连发任务，
+     * 而且全仓没有任何 {@code shutdown()} 调用。原先用的是无参重载，
+     * 也就是 {@code Executors.defaultThreadFactory()} —— 它<b>无条件</b>
+     * {@code setDaemon(false)}，于是这两个线程会一直卡住 JVM 退出，
+     * 15 秒后 {@code ClientShutdownWatchdog} 发一份崩溃报告。
+     * 详见 {@link com.tacz.guns.util.TaczThreads}。
+     */
+    public static final ScheduledExecutorService SCHEDULED_EXECUTOR_SERVICE =
+            Executors.newScheduledThreadPool(2, TaczThreads.daemonFactory("tacz-gun-scheduler"));
+    public long clientBaseTimestamp = -1L;
+    /**
+     * 上一个 tick 的瞄准进度，用于插值，范围 0 ~ 1
+     */
+    public static float oldAimingProgress = 0;
+    /**
+     * 点击按钮的时间戳，防止客户端点击按钮后误触开火
+     */
+    public static long clientClickButtonTimestamp = -1L;
+    /**
+     * 玩家对象
+     */
+    private final LocalPlayer player;
+    /**
+     * 与射击有关的几个变量
+     */
+    public volatile long clientShootTimestamp = -1L;
+    public volatile long clientLastShootTimestamp = -1L;
+    public volatile boolean isShootRecorded = true;
+    public float chargeProgress = 0f;
+    public boolean isCharging = false;
+    /**
+     * 这个状态锁表示：任意时刻，正在进行的枪械操作只能为一个。
+     * 主要用于防止客户端操作表现效果重复执行。
+     */
+    public volatile boolean clientStateLock = false;
+    /**
+     * 用于标记 bolt 是否已经执行完成，防止因为客户端、服务端异步产生的数据不同步而造成的重复 bolt
+     */
+    public boolean isBolting = false;
+    /**
+     * 瞄准的进度，范围 0 ~ 1
+     */
+    public float clientAimingProgress = 0;
+    /**
+     * 瞄准时间戳，单位 ms
+     */
+    public long clientAimingTimestamp = -1L;
+    public boolean clientIsAiming = false;
+    /**
+     * 切枪时间戳，在切枪开始时更新，单位 ms。
+     * 在客户端仅用于计算收枪动画的时长和过渡时长。
+     */
+    public long clientDrawTimestamp = -1L;
+    /**
+     * 异步切枪
+     */
+    @Nullable
+    public ScheduledFuture<?> drawFuture = null;
+    /**
+     * 用于等待上锁的服务端响应
+     */
+    @Nullable
+    public Predicate<IGunOperator> lockedCondition = null;
+    /**
+     * 计算上锁响应时间，不允许超过最大响应时间，避免死锁
+     */
+    public long lockTimestamp = -1;
 
-   public LocalPlayerDataHolder(LocalPlayer player) {
-      this.player = player;
-   }
+    public LocalPlayerDataHolder(LocalPlayer player) {
+        this.player = player;
+    }
 
-   public boolean isClientReloadGuardActive() {
-      return this.clientReloadGuardTimestamp > 0L && System.currentTimeMillis() - this.clientReloadGuardTimestamp < 500L;
-   }
+    /**
+     * 锁上状态锁
+     */
+    public void lockState(@Nullable Predicate<IGunOperator> lockedCondition) {
+        clientStateLock = true;
+        lockTimestamp = System.currentTimeMillis();
+        this.lockedCondition = lockedCondition;
+    }
 
-   public boolean isClientReloading() {
-      return this.clientReloadEndTimestamp > 0L && System.currentTimeMillis() < this.clientReloadEndTimestamp;
-   }
+    /**
+     * 此方法每 tick 执行一次，判断是否应当释放状态锁。
+     */
+    public void tickStateLock() {
+        IGunOperator gunOperator = IGunOperator.fromLivingEntity(player);
+        ReloadState reloadState = gunOperator.getSynReloadState();
+        // 如果还没完成上锁，则不能释放状态锁
+        // 上锁允许的最大响应时间，毫秒
+        long maxLockTime = 250;
+        long lockTime = System.currentTimeMillis() - lockTimestamp;
+        if (lockTime < maxLockTime && lockedCondition != null && !lockedCondition.test(gunOperator)) {
+            return;
+        }
+        lockedCondition = null;
+        if (reloadState.getStateType().isReloading()) {
+            return;
+        }
+        long shootCoolDown = gunOperator.getSynShootCoolDown();
+        if (shootCoolDown > 0) {
+            return;
+        }
+        if (gunOperator.getSynDrawCoolDown() > 0) {
+            return;
+        }
+        if (gunOperator.getSynIsBolting()) {
+            return;
+        }
+        if (gunOperator.getSynMeleeCoolDown() > 0) {
+            return;
+        }
+        // 释放状态锁
+        clientStateLock = false;
+    }
 
-   public boolean isReloadBlockingActions() {
-      return this.isClientReloading()
-         || this.isReloadRequestLatched()
-         || IGunOperator.fromLivingEntity(this.player).getSynReloadState().getStateType().isReloading();
-   }
-
-   public boolean tryLatchReloadRequest(ItemStack gun, long expectedReloadMillis) {
-      this.observeReloadRequest(gun);
-      if (this.reloadRequestLatched) {
-         return false;
-      }
-
-      IGun iGun = IGun.getIGunOrNull(gun);
-      if (iGun == null) {
-         return false;
-      }
-
-      this.reloadRequestLatched = true;
-      this.reloadGunId = iGun.getGunId(gun);
-      this.reloadInstanceId = readGunInstanceId(gun);
-      this.reloadSlot = this.player.getInventory().getSelectedSlot();
-      this.reloadAmmoBefore = iGun.getCurrentAmmoCount(gun);
-      this.reloadBulletBefore = iGun.hasBulletInBarrel(gun);
-      this.reloadRequestedAt = System.currentTimeMillis();
-      this.reloadTimeoutAt = this.reloadRequestedAt + Math.max(3000L, expectedReloadMillis + 2000L);
-      return true;
-   }
-
-   public boolean isReloadRequestLatched() {
-      this.observeReloadRequest(this.player.getMainHandItem());
-      return this.reloadRequestLatched;
-   }
-
-   public void observeReloadRequest(ItemStack currentGun) {
-      if (this.reloadRequestLatched) {
-         long now = System.currentTimeMillis();
-         IGun iGun = IGun.getIGunOrNull(currentGun);
-         int currentSlot = this.player.getInventory().getSelectedSlot();
-         Identifier currentGunId = iGun == null ? null : iGun.getGunId(currentGun);
-         String currentInstanceId = readGunInstanceId(currentGun);
-         if (iGun != null && currentSlot == this.reloadSlot && Objects.equals(this.reloadGunId, currentGunId)) {
-            if (this.reloadInstanceId == null && currentInstanceId != null) {
-               this.reloadInstanceId = currentInstanceId;
-            } else if (!Objects.equals(this.reloadInstanceId, currentInstanceId)) {
-               this.clearReloadRequestLatch();
-               return;
-            }
-
-            int ammo = iGun.getCurrentAmmoCount(currentGun);
-            boolean bullet = iGun.hasBulletInBarrel(currentGun);
-            if (ammo > this.reloadAmmoBefore || !this.reloadBulletBefore && bullet || now >= this.reloadTimeoutAt) {
-               this.clearReloadRequestLatch();
-            }
-         } else {
-            this.clearReloadRequestLatch();
-         }
-      }
-   }
-
-   public void clearReloadRequestLatch() {
-      this.reloadInstanceId = null;
-      this.reloadGunId = null;
-      this.reloadSlot = -1;
-      this.reloadAmmoBefore = -1;
-      this.reloadBulletBefore = false;
-      this.reloadRequestLatched = false;
-      this.reloadRequestedAt = -1L;
-      this.reloadTimeoutAt = -1L;
-   }
-
-   @Nullable
-   private static String readGunInstanceId(ItemStack gun) {
-      CompoundTag tag = ItemNbt.getTag(gun);
-      if (tag == null) {
-         return null;
-      }
-
-      String value = tag.getString("GunInstanceId").orElse("");
-      return value.isEmpty() ? null : value;
-   }
-
-   public void lockState(@Nullable Predicate<IGunOperator> lockedCondition) {
-      this.clientStateLock = true;
-      this.lockTimestamp = System.currentTimeMillis();
-      this.lockedCondition = lockedCondition;
-   }
-
-   public void tickStateLock() {
-      IGunOperator gunOperator = IGunOperator.fromLivingEntity(this.player);
-      ReloadState reloadState = gunOperator.getSynReloadState();
-      long maxLockTime = 250L;
-      long lockTime = System.currentTimeMillis() - this.lockTimestamp;
-      if (lockTime >= maxLockTime || this.lockedCondition == null || this.lockedCondition.test(gunOperator)) {
-         this.lockedCondition = null;
-         if (!reloadState.getStateType().isReloading()) {
-            long shootCoolDown = gunOperator.getSynShootCoolDown();
-            if (shootCoolDown <= 0L) {
-               if (gunOperator.getSynDrawCoolDown() <= 0L) {
-                  if (!gunOperator.getSynIsBolting()) {
-                     if (gunOperator.getSynMeleeCoolDown() <= 0L) {
-                        this.clientStateLock = false;
-                     }
-                  }
-               }
-            }
-         }
-      }
-   }
-
-   public void deferReload(ItemStack gun) {
-      if (this.pendingReloadGun != gun) {
-         this.pendingReloadGun = gun;
-         this.pendingReloadTimestamp = System.currentTimeMillis();
-      }
-   }
-
-   public boolean consumePendingReload(ItemStack gun) {
-      if (this.pendingReloadGun == null) {
-         return false;
-      } else if (this.pendingReloadGun != gun || System.currentTimeMillis() - this.pendingReloadTimestamp > 1000L) {
-         this.clearPendingReload();
-         return false;
-      } else if (!this.clientStateLock && System.currentTimeMillis() - this.clientShootTimestamp >= 100L) {
-         this.clearPendingReload();
-         return true;
-      } else {
-         return false;
-      }
-   }
-
-   public void clearPendingReload() {
-      this.pendingReloadGun = null;
-      this.pendingReloadTimestamp = -1L;
-   }
-
-   public boolean isWaitingForShootLock() {
-      return this.clientStateLock && this.lockedCondition == LocalPlayerShoot.SHOOT_LOCKED_CONDITION;
-   }
-
-   public boolean tryLatchAutoBolt(ItemStack gun) {
-      IGun item = IGun.getIGunOrNull(gun);
-      if (item == null) {
-         this.clearAutoBoltLatch();
-         return false;
-      }
-
-      Identifier gunId = item.getGunId(gun);
-      int slot = this.player.getInventory().getSelectedSlot();
-      if (!Objects.equals(this.autoBoltGunId, gunId) || this.autoBoltSlot != slot) {
-         this.clearAutoBoltLatch();
-         this.autoBoltGunId = gunId;
-         this.autoBoltSlot = slot;
-      }
-
-      if (this.autoBoltLatched) {
-         return false;
-      }
-
-      this.autoBoltLatched = true;
-      this.autoBoltServerConfirmed = false;
-      this.autoBoltRequestedAt = System.currentTimeMillis();
-      return true;
-   }
-
-   public boolean hasAutoBoltLatch() {
-      return this.autoBoltLatched;
-   }
-
-   public void observeAutoBoltServerState(boolean bolting) {
-      if (this.autoBoltLatched) {
-         if (bolting) {
-            this.autoBoltServerConfirmed = true;
-         } else {
-            if (this.autoBoltServerConfirmed) {
-               this.isBolting = false;
-            }
-         }
-      }
-   }
-
-   public void clearAutoBoltLatch() {
-      this.autoBoltGunId = null;
-      this.autoBoltSlot = -1;
-      this.autoBoltLatched = false;
-      this.autoBoltServerConfirmed = false;
-      this.autoBoltRequestedAt = -1L;
-      this.isBolting = false;
-      this.clientBoltEndTimestamp = -1L;
-   }
-
-   public void reset() {
-      this.isShootRecorded = true;
-      this.clientShootTimestamp = -1L;
-      this.chargeProgress = 0.0F;
-      this.isCharging = false;
-      this.clientIsAiming = false;
-      this.clientAimingProgress = 0.0F;
-      oldAimingProgress = 0.0F;
-      this.clientReloadGuardTimestamp = -1L;
-      this.clientReloadEndTimestamp = -1L;
-      this.clearReloadRequestLatch();
-      this.clearAutoBoltLatch();
-      this.clientBoltEndTimestamp = -1L;
-      this.clientStateLock = false;
-      this.clearPendingReload();
-   }
+    /**
+     * 重生后各种参数的重置
+     */
+    public void reset() {
+        // 重置客户端的 shoot 时间戳
+        isShootRecorded = true;
+        clientShootTimestamp = -1;
+        chargeProgress = 0f;
+        isCharging = false;
+        // 重置客户端瞄准状态
+        clientIsAiming = false;
+        clientAimingProgress = 0;
+        oldAimingProgress = 0;
+        // 重置拉栓状态
+        isBolting = false;
+        // 打开状态锁
+        clientStateLock = false;
+    }
 }

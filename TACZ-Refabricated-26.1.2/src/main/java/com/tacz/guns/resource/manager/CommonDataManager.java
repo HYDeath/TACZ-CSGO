@@ -22,7 +22,6 @@ import java.util.Map;
 public class CommonDataManager<T> extends JsonDataManager<T> implements INetworkCacheReloadListener {
     private final DataType type;
     protected Map<Identifier, String> networkCache;
-    private Map<Identifier, JsonElement> pendingNetworkElements;
 
     public final Identifier ID;
 
@@ -41,8 +40,10 @@ public class CommonDataManager<T> extends JsonDataManager<T> implements INetwork
     @Override
     protected void apply(Map<Identifier, JsonElement> pObject, ResourceManager pResourceManager, ProfilerFiller pProfiler) {
         super.apply(pObject, pResourceManager, pProfiler);
-        this.pendingNetworkElements = pObject;
-        this.networkCache = null;
+
+        ImmutableMap.Builder<Identifier, String> builder = ImmutableMap.builder();
+        pObject.forEach((id, element) -> builder.put(id, element.toString()));
+        this.networkCache = builder.build();
     }
 
     public void clear() {
@@ -50,15 +51,6 @@ public class CommonDataManager<T> extends JsonDataManager<T> implements INetwork
     }
 
     public Map<Identifier, String> getNetworkCache() {
-        if (this.networkCache == null) {
-            long started = com.tacz.guns.util.TaczPerf.start();
-            ImmutableMap.Builder<Identifier, String> builder = ImmutableMap.builder();
-            if (pendingNetworkElements != null) {
-                pendingNetworkElements.forEach((id, element) -> builder.put(id, element.toString()));
-            }
-            this.networkCache = builder.build();
-            com.tacz.guns.util.TaczPerf.end("network-cache-strings:" + type, started);
-        }
         return this.networkCache;
     }
 

@@ -1,9 +1,0 @@
-{
-  "name": "bluearchive.gun.haruna.name",
-  "tooltip": "bluearchive.gun.haruna.tooltip",
-  "display": "bluearchive:haruna_display",
-  "data": "bluearchive:haruna_data",
-  "type": "sniper",
-  "item_type": "modern_kinetic",
-  "sort": 998
-}

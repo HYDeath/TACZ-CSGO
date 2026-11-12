@@ -4,7 +4,6 @@ import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.network.message.ClientMessagePlayerAim;
-import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.resource.modifier.custom.AdsModifier;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -25,36 +24,14 @@ public class LocalPlayerAim {
     public void aim(boolean isAim) {
         // 暂定为主手
         ItemStack mainHandItem = player.getMainHandItem();
-        if (!ClientAimCapability.canAim(mainHandItem)) {
-            if (data.clientIsAiming) {
-                data.clientIsAiming = false;
-                NetworkHandler.sendToServerRateLimited(new ClientMessagePlayerAim(false), 50L);
-            }
-            data.clientAimingProgress = 0;
-            LocalPlayerDataHolder.oldAimingProgress = 0;
-            return;
-        }
         if (!(mainHandItem.getItem() instanceof IGun iGun)) {
-            return;
-        }
-        // 换弹全程禁止开镜。用完整 isReloadBlockingActions，不要 500ms 守卫窗口。
-        if (shouldRejectAimRequest(isAim, data.isReloadBlockingActions())) {
-            if (data.clientIsAiming) {
-                data.clientIsAiming = false;
-                NetworkHandler.sendToServerRateLimited(new ClientMessagePlayerAim(false), 50L);
-            }
-            // 守卫期内强制归零，缩放当帧消失且不会被后续 tick 重新拉起
-            data.clientAimingProgress = 0;
-            LocalPlayerDataHolder.oldAimingProgress = 0;
             return;
         }
         Identifier gunId = iGun.getGunId(mainHandItem);
         TimelessAPI.getClientGunIndex(gunId).ifPresent(gunIndex -> {
-            if (data.clientIsAiming == isAim) {
-                return;
-            }
             data.clientIsAiming = isAim;
-            NetworkHandler.sendToServerRateLimited(new ClientMessagePlayerAim(isAim), 50L);
+            // 发送切换开火模式的数据包，通知服务器
+            ClientPlayNetworking.send(new ClientMessagePlayerAim(isAim));
         });
     }
 
@@ -66,18 +43,10 @@ public class LocalPlayerAim {
         return data.clientIsAiming;
     }
 
-    static boolean shouldRejectAimRequest(boolean requestingAim, boolean reloadBlocking) {
-        return requestingAim && reloadBlocking;
-    }
-
     public void tickAimingProgress() {
         ItemStack mainHandItem = player.getMainHandItem();
         // 如果主手物品不是枪械，则取消瞄准状态并将 aimingProgress 归零，返回。
-        if (!(mainHandItem.getItem() instanceof IGun iGun) || !ClientAimCapability.canAim(mainHandItem)) {
-            if (data.clientIsAiming) {
-                aim(false);
-            }
-            data.clientIsAiming = false;
+        if (!(mainHandItem.getItem() instanceof IGun iGun)) {
             data.clientAimingProgress = 0;
             LocalPlayerDataHolder.oldAimingProgress = 0;
             return;

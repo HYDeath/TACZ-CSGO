@@ -1,8 +1,6 @@
 package com.tacz.guns.compat.iris.legacy;
 
-/**
- * Iris 旧版本的可选反射桥；不建立编译期依赖。
- */
+/** Legacy Iris reflection bridge retained for versions below the 1.7 API split. */
 public final class IrisCompatLegacy {
     public static boolean isRenderShadow() {
         // 反射调用 ShadowRenderingState.areShadowsCurrentlyBeingRendered() 避免硬依赖

@@ -1,15 +1,11 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "tacz:ingots/iron"
-      },
+      "item": "#c:ingots/iron",
       "count": 6
     },
     {
-      "item": {
-        "tag": "tacz:dusts/redstone"
-      },
+      "item": "#c:dusts/redstone",
       "count": 4
     }
   ],

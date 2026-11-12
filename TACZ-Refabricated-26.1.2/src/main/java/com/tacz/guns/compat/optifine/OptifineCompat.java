@@ -1,10 +1,18 @@
 package com.tacz.guns.compat.optifine;
 
-/**
- * OptiFine 检测：26.1.2 下按未安装处理。
- */
 public class OptifineCompat {
+    private static final boolean IS_OPTIFINE_INSTALLED = isClassFound("net.optifine.Config");
+
     public static boolean isOptifineInstalled() {
-        return false;
+        return IS_OPTIFINE_INSTALLED;
+    }
+
+    public static boolean isClassFound(String className) {
+        try {
+            Class.forName(className, false, Thread.currentThread().getContextClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
     }
 }

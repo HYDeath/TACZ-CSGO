@@ -13,14 +13,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(KeyboardHandler.class)
 public class KeyboardHandlerMixin {
-   @Shadow
-   @Final
-   private Minecraft minecraft;
+    @Shadow
+    @Final
+    private Minecraft minecraft;
 
-   @Inject(method = "keyPress", at = @At("HEAD"))
-   private void tacz$onKey(long window, int action, KeyEvent event, CallbackInfo ci) {
-      if (window == this.minecraft.getWindow().handle()) {
-         ((InputEvent.KeyCallback)InputEvent.Key.EVENT.invoker()).onKey(new InputEvent.Key(event.key(), event.scancode(), action, event.modifiers()));
-      }
-   }
+    @Inject(method = "keyPress", at = @At("TAIL"))
+    private void tacz$onKey(long window, int action, KeyEvent event, CallbackInfo ci) {
+        if (window == this.minecraft.getWindow().handle()) {
+            InputEvent.Key.EVENT.invoker().onKey(new InputEvent.Key(event.key(), event.keycode(), action, event.modifiers()));
+        }
+    }
 }

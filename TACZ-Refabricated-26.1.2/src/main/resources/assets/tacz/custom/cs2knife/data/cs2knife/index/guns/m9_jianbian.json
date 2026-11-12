@@ -1,9 +1,0 @@
-{
-  "name": "cs2knife.knife.m9_jianbian.name",
-  "display": "cs2knife:m9_jianbian_display",
-  "data": "cs2knife:knife_data",
-  "tooltip": "cs2knife.tooltip.m9_jianbian.desc",
-  "type": "rpg",
-  "item_type": "modern_kinetic",
-  "sort": 100
-}

@@ -16,7 +16,6 @@
     35
   ],
   "scope": true,
-  "scope_render_profile": "fullscreen_overlay",
   "sounds": {
     "install": "tacz:attachments/scope_general_d",
     "uninstall": "tacz:attachments/scope_general_d"

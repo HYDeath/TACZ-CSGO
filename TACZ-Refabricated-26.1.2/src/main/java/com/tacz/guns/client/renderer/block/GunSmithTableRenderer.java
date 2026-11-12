@@ -10,95 +10,101 @@ import com.tacz.guns.block.entity.GunSmithTableBlockEntity;
 import com.tacz.guns.client.model.bedrock.BedrockModel;
 import com.tacz.guns.client.resource.index.ClientBlockIndex;
 import com.tacz.guns.config.client.RenderConfig;
-import java.util.Optional;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider.Context;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
-public class GunSmithTableRenderer implements BlockEntityRenderer<GunSmithTableBlockEntity, GunSmithTableRenderer.State> {
-   public GunSmithTableRenderer(Context context) {
-   }
+import java.util.Optional;
 
-   public Optional<ClientBlockIndex> getIndex(GunSmithTableBlockEntity blockEntity) {
-      Identifier id = blockEntity.getId();
-      return id != null && !id.equals(DefaultAssets.EMPTY_BLOCK_ID) ? TimelessAPI.getClientBlockIndex(id) : Optional.empty();
-   }
+public class GunSmithTableRenderer implements BlockEntityRenderer<GunSmithTableBlockEntity, GunSmithTableRenderer.GunSmithTableRenderState> {
 
-   public static Optional<ClientBlockIndex> getIndex(ItemStack stack) {
-      if (stack.getItem() instanceof IBlock iBlock) {
-         Identifier id = iBlock.getBlockId(stack);
-         return id.equals(DefaultAssets.EMPTY_BLOCK_ID) ? Optional.empty() : TimelessAPI.getClientBlockIndex(id);
-      } else {
-         return Optional.empty();
-      }
-   }
+    public GunSmithTableRenderer(BlockEntityRendererProvider.Context context) {
+    }
 
-   public GunSmithTableRenderer.State createRenderState() {
-      return new GunSmithTableRenderer.State();
-   }
+    /** Custom render state that caches block entity data for render-thread use */
+    public static class GunSmithTableRenderState extends BlockEntityRenderState {
+        public ClientBlockIndex blockIndex;
+        public Direction facing;
+        public float rotation;
+        public boolean isRoot;
+    }
 
-   public void extractRenderState(
-      GunSmithTableBlockEntity blockEntity, GunSmithTableRenderer.State state, float partialTick, Vec3 cameraPos, CrumblingOverlay crumblingOverlay
-   ) {
-      BlockEntityRenderState.extractBase(blockEntity, state, crumblingOverlay);
-      state.blockEntity = blockEntity;
-   }
+    @Override
+    public GunSmithTableRenderState createRenderState() {
+        return new GunSmithTableRenderState();
+    }
 
-   public void submit(GunSmithTableRenderer.State state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState) {
-      GunSmithTableBlockEntity blockEntity = state.blockEntity;
-      if (blockEntity != null) {
-         int combinedLightIn = state.lightCoords;
-         this.getIndex(blockEntity)
-            .ifPresent(
-               index -> {
-                  BedrockModel model = index.getModel();
-                  Identifier texture = index.getTexture();
-                  if (model != null) {
-                     BufferSource bufferIn = Minecraft.getInstance().renderBuffers().bufferSource();
-                     BlockState blockState = blockEntity.getBlockState();
-                     if (blockState.getBlock() instanceof AbstractGunSmithTableBlock block) {
-                        if (!block.isRoot(blockState)) {
-                           return;
-                        }
+    public Optional<ClientBlockIndex> getIndex(GunSmithTableBlockEntity blockEntity) {
+        Identifier id = blockEntity.getId();
+        if (id == null || id.equals(DefaultAssets.EMPTY_BLOCK_ID)) {
+            return Optional.empty();
+        }
+        return TimelessAPI.getClientBlockIndex(id);
+    }
 
-                        Direction facing = (Direction)blockState.getValue(AbstractGunSmithTableBlock.FACING);
-                        poseStack.pushPose();
-                        poseStack.translate(0.5, 1.5, 0.5);
-                        poseStack.mulPose(Axis.ZN.rotationDegrees(180.0F));
-                        poseStack.mulPose(Axis.YN.rotationDegrees(block.parseRotation(facing)));
-                        RenderType renderType = RenderConfig.BLOCK_ENTITY_TRANSLUCENT.get()
-                           ? RenderTypes.entityTranslucent(texture, true)
-                           : RenderTypes.entityCutout(texture, true);
-                        model.render(poseStack, ItemDisplayContext.NONE, renderType, combinedLightIn, OverlayTexture.NO_OVERLAY);
-                        poseStack.popPose();
-                     }
+    public static Optional<ClientBlockIndex> getIndex(ItemStack stack) {
+        if (stack.getItem() instanceof IBlock iBlock) {
+            Identifier id = iBlock.getBlockId(stack);
+            if (id.equals(DefaultAssets.EMPTY_BLOCK_ID)) {
+                return Optional.empty();
+            }
+            return TimelessAPI.getClientBlockIndex(id);
+        }
+        return Optional.empty();
+    }
 
-                     bufferIn.endBatch();
-                  }
-               }
-            );
-      }
-   }
+    @Override
+    public void extractRenderState(GunSmithTableBlockEntity blockEntity, GunSmithTableRenderState state, float partialTick, net.minecraft.world.phys.Vec3 cameraPos, net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay crumblingOverlay) {
+        BlockEntityRenderState.extractBase(blockEntity, state, crumblingOverlay);
+        state.blockIndex = null;
+        state.isRoot = false;
+        getIndex(blockEntity).ifPresent(index -> {
+            state.blockIndex = index;
+            BlockState blockState = blockEntity.getBlockState();
+            if (blockState.getBlock() instanceof AbstractGunSmithTableBlock block) {
+                state.isRoot = block.isRoot(blockState);
+                state.facing = blockState.getValue(AbstractGunSmithTableBlock.FACING);
+                state.rotation = block.parseRotation(state.facing);
+            }
+        });
+    }
 
-   public boolean shouldRenderOffScreen() {
-      return true;
-   }
+    @Override
+    public void submit(GunSmithTableRenderState state, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.state.level.CameraRenderState cameraState) {
+        ClientBlockIndex index = state.blockIndex;
+        if (index == null || !state.isRoot) {
+            return;
+        }
+        BedrockModel model = index.getModel();
+        Identifier texture = index.getTexture();
+        if (model == null) {
+            return;
+        }
+        int combinedLightIn = state.lightCoords;
+        int combinedOverlayIn = OverlayTexture.NO_OVERLAY;
 
-   public static class State extends BlockEntityRenderState {
-      public GunSmithTableBlockEntity blockEntity;
-   }
+        poseStack.pushPose();
+        poseStack.translate(0.5, 1.5, 0.5);
+        poseStack.rotate(Axis.ZN.rotationDegrees(180));
+        poseStack.rotate(Axis.YN.rotationDegrees(state.rotation));
+        RenderType renderType = RenderConfig.BLOCK_ENTITY_TRANSLUCENT.get() ?
+                RenderTypes.entityTranslucent(texture) :
+                RenderTypes.entityCutout(texture);
+        model.submit(poseStack, ItemDisplayContext.NONE, collector, renderType, combinedLightIn, combinedOverlayIn);
+        poseStack.popPose();
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
 }

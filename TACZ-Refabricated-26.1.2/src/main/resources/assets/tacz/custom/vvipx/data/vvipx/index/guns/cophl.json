@@ -1,9 +1,0 @@
-{
-    "name": "vvipx.gun.cophl.name",
-    "display": "vvipx:cophl_display",
-    "data": "vvipx:cophl_data",
-    "tooltip": "vvipx.gun.cophl.desc",
-    "type": "pistol",
-    "item_type": "modern_kinetic",
-    "sort": 9
-}

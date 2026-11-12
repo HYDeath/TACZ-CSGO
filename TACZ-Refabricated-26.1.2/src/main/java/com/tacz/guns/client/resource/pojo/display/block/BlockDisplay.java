@@ -1,8 +1,8 @@
 package com.tacz.guns.client.resource.pojo.display.block;
 
+import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 import com.tacz.guns.client.resource.pojo.display.IDisplay;
-import net.minecraft.client.resources.model.cuboid.ItemTransforms;
 import net.minecraft.resources.Identifier;
 
 public class BlockDisplay implements IDisplay {
@@ -11,7 +11,7 @@ public class BlockDisplay implements IDisplay {
     @SerializedName("texture")
     private Identifier modelTexture;
     @SerializedName("transforms")
-    private ItemTransforms transforms;
+    private JsonObject transforms;
 
     public Identifier getModelLocation() {
         return modelLocation;
@@ -21,7 +21,7 @@ public class BlockDisplay implements IDisplay {
         return modelTexture;
     }
 
-    public ItemTransforms getTransforms() {
+    public JsonObject getTransforms() {
         return transforms;
     }
 

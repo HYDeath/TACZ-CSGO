@@ -1,36 +1,31 @@
 package com.tacz.guns.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.BlockBehaviour.Properties;
 
+/**
+ * 单方块的枪械工作台
+ */
 public class GunSmithTableBlockA extends AbstractGunSmithTableBlock {
-   private static final MapCodec<GunSmithTableBlockA> CODEC = simpleCodec(GunSmithTableBlockA::new);
+    public GunSmithTableBlockA(Properties props) {
+        super(props);
+    }
 
-   public GunSmithTableBlockA(Properties properties) {
-      super(properties);
-   }
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        Direction direction = context.getHorizontalDirection().getOpposite();
+        return this.defaultBlockState().setValue(FACING, direction);
+    }
 
-   protected MapCodec<? extends BaseEntityBlock> codec() {
-      return CODEC;
-   }
+    @Override
+    public boolean isRoot(BlockState blockState) {
+        return true;
+    }
 
-   public BlockState getStateForPlacement(BlockPlaceContext context) {
-      Direction direction = context.getHorizontalDirection().getOpposite();
-      return (BlockState)this.defaultBlockState().setValue(FACING, direction);
-   }
-
-   @Override
-   public boolean isRoot(BlockState blockState) {
-      return true;
-   }
-
-   @Override
-   public BlockPos getRootPos(BlockPos pos, BlockState blockState) {
-      return pos;
-   }
+    @Override
+    public BlockPos getRootPos(BlockPos pos, BlockState blockState) {
+        return pos;
+    }
 }

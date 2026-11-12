@@ -1,9 +1,10 @@
 package com.tacz.guns.api.util;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -14,7 +15,9 @@ import org.jetbrains.annotations.ApiStatus;
 public record LuaNbtAccessor(CompoundTag nbt) {
 
     public static LuaNbtAccessor from(ItemStack stack) {
-        return new LuaNbtAccessor(ItemNbt.getOrCreateTag(stack));
+        CompoundTag tag = java.util.Optional.ofNullable(stack.get(DataComponents.CUSTOM_DATA))
+                .map(CustomData::copyTag).orElseGet(CompoundTag::new);
+        return new LuaNbtAccessor(tag);
     }
 
     public static LuaNbtAccessor from(CompoundTag nbt) {
@@ -38,15 +41,15 @@ public record LuaNbtAccessor(CompoundTag nbt) {
     }
 
     public double getDouble(String key) {
-        return nbt.getDoubleOr(key, 0D);
+        return nbt.getDoubleOr(key, 0);
     }
 
     public float getFloat(String key) {
-        return nbt.getFloatOr(key, 0F);
+        return nbt.getFloatOr(key, 0);
     }
 
     public long getLong(String key) {
-        return nbt.getLongOr(key, 0L);
+        return nbt.getLongOr(key, 0);
     }
 
     public String getString(String key) {
@@ -58,6 +61,9 @@ public record LuaNbtAccessor(CompoundTag nbt) {
     }
 
     public LuaNbtAccessor getCompound(String key) {
+        if (!nbt.contains(key)) {
+            return null;
+        }
         return from(nbt.getCompoundOrEmpty(key));
     }
 

@@ -2,142 +2,136 @@ package com.tacz.guns.client.model.bedrock;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import com.mojang.math.Axis;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import it.unimi.dsi.fastutil.objects.ObjectListIterator;
-import java.util.Random;
-import javax.annotation.Nullable;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Quaternionf;
 
+import javax.annotation.Nullable;
+import java.util.Random;
+
 @Environment(EnvType.CLIENT)
 public class BedrockPart {
-   @Nullable
-   public final String name;
-   public final ObjectList<BedrockCube> cubes = new ObjectArrayList();
-   public final ObjectList<BedrockPart> children = new ObjectArrayList();
-   public float x;
-   public float y;
-   public float z;
-   public float xRot;
-   public float yRot;
-   public float zRot;
-   public float offsetX;
-   public float offsetY;
-   public float offsetZ;
-   public boolean visible = true;
-   public boolean illuminated = false;
-   public boolean mirror;
-   public Quaternionf additionalQuaternion = new Quaternionf(0.0F, 0.0F, 0.0F, 1.0F);
-   public float xScale = 1.0F;
-   public float yScale = 1.0F;
-   public float zScale = 1.0F;
-   protected BedrockPart parent;
-   private float initRotX;
-   private float initRotY;
-   private float initRotZ;
+    @Nullable
+    public final String name;
+    public final ObjectList<BedrockCube> cubes = new ObjectArrayList<>();
+    public final ObjectList<BedrockPart> children = new ObjectArrayList<>();
+    public float x;
+    public float y;
+    public float z;
+    public float xRot;
+    public float yRot;
+    public float zRot;
+    public float offsetX;
+    public float offsetY;
+    public float offsetZ;
+    public boolean visible = true;
+    public boolean illuminated = false;
+    public boolean mirror;
+    /**
+     * 通常用于动画旋转。
+     */
+    public Quaternionf additionalQuaternion = new Quaternionf(0, 0, 0, 1);
+    public float xScale = 1;
+    public float yScale = 1;
+    public float zScale = 1;
+    protected BedrockPart parent;
+    private float initRotX;
+    private float initRotY;
+    private float initRotZ;
 
-   public BedrockPart(@Nullable String name) {
-      this.name = name;
-   }
+    public BedrockPart(@Nullable String name) {
+        this.name = name;
+    }
 
-   public void setPos(float x, float y, float z) {
-      this.x = x;
-      this.y = y;
-      this.z = z;
-   }
+    public void setPos(float x, float y, float z) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+    }
 
-   public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay) {
-      this.render(poseStack, transformType, consumer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
-   }
+    public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay) {
+        this.render(poseStack, transformType, consumer, light, overlay, 1.0F, 1.0F, 1.0F, 1.0F);
+    }
 
-   public void render(
-      PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha
-   ) {
-      int cubePackedLight = light;
-      if (this.illuminated) {
-         cubePackedLight = LightCoordsUtil.pack(15, 15);
-      }
+    public void render(PoseStack poseStack, ItemDisplayContext transformType, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
+        int cubePackedLight = light;
+        if (illuminated) {
+            // 最大亮度；光影下 sky 列走环境真值（IlluminatedRealSky），
+            // 否则夜里发光件会继承太阳/月亮亮度。与 poly_mesh 层同一开关。
+            cubePackedLight = com.tacz.guns.util.IlluminatedLights.resolve(light);
+        }
+        if (this.visible) {
+            if (!this.cubes.isEmpty() || !this.children.isEmpty()) {
+                poseStack.pushPose();
+                this.translateAndRotateAndScale(poseStack);
+                this.compile(poseStack.last(), consumer, cubePackedLight, overlay, red, green, blue, alpha);
 
-      if (this.visible && (!this.cubes.isEmpty() || !this.children.isEmpty())) {
-         poseStack.pushPose();
-         this.translateAndRotateAndScale(poseStack);
-         this.compile(poseStack.last(), consumer, cubePackedLight, overlay, red, green, blue, alpha);
-         ObjectListIterator var11 = this.children.iterator();
+                for (BedrockPart part : this.children) {
+                    part.render(poseStack, transformType, consumer, cubePackedLight, overlay, red, green, blue, alpha);
+                }
 
-         while (var11.hasNext()) {
-            BedrockPart part = (BedrockPart)var11.next();
-            part.render(poseStack, transformType, consumer, cubePackedLight, overlay, red, green, blue, alpha);
-         }
+                poseStack.popPose();
+            }
+        }
+    }
 
-         poseStack.popPose();
-      }
-   }
+    public void translateAndRotateAndScale(PoseStack poseStack) {
+        poseStack.translate(this.offsetX, this.offsetY, this.offsetZ);
+        poseStack.translate((this.x / 16.0F), (this.y / 16.0F), (this.z / 16.0F));
+        if (this.zRot != 0.0F) {
+            poseStack.rotate(Axis.ZP.rotation(this.zRot));
+        }
+        if (this.yRot != 0.0F) {
+            poseStack.rotate(Axis.YP.rotation(this.yRot));
+        }
+        if (this.xRot != 0.0F) {
+            poseStack.rotate(Axis.XP.rotation(this.xRot));
+        }
+        poseStack.rotate(additionalQuaternion);
+        poseStack.scale(xScale, yScale, zScale);
+    }
 
-   public void translateAndRotateAndScale(PoseStack poseStack) {
-      poseStack.translate(this.offsetX, this.offsetY, this.offsetZ);
-      poseStack.translate(this.x / 16.0F, this.y / 16.0F, this.z / 16.0F);
-      if (this.zRot != 0.0F) {
-         poseStack.mulPose(Axis.ZP.rotation(this.zRot));
-      }
+    public void compile(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
+        for (BedrockCube bedrockCube : this.cubes) {
+            bedrockCube.compile(pose, consumer, light, overlay, red, green, blue, alpha);
+        }
+    }
 
-      if (this.yRot != 0.0F) {
-         poseStack.mulPose(Axis.YP.rotation(this.yRot));
-      }
+    public BedrockCube getRandomCube(Random random) {
+        return this.cubes.get(random.nextInt(this.cubes.size()));
+    }
 
-      if (this.xRot != 0.0F) {
-         poseStack.mulPose(Axis.XP.rotation(this.xRot));
-      }
+    public boolean isEmpty() {
+        return this.cubes.isEmpty();
+    }
 
-      poseStack.mulPose(this.additionalQuaternion);
-      poseStack.scale(this.xScale, this.yScale, this.zScale);
-   }
+    public void setInitRotationAngle(float x, float y, float z) {
+        this.initRotX = x;
+        this.initRotY = y;
+        this.initRotZ = z;
+    }
 
-   public void compile(Pose pose, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
-      ObjectListIterator var9 = this.cubes.iterator();
+    public float getInitRotX() {
+        return initRotX;
+    }
 
-      while (var9.hasNext()) {
-         BedrockCube bedrockCube = (BedrockCube)var9.next();
-         bedrockCube.compile(pose, consumer, light, overlay, red, green, blue, alpha);
-      }
-   }
+    public float getInitRotY() {
+        return initRotY;
+    }
 
-   public BedrockCube getRandomCube(Random random) {
-      return (BedrockCube)this.cubes.get(random.nextInt(this.cubes.size()));
-   }
+    public float getInitRotZ() {
+        return initRotZ;
+    }
 
-   public boolean isEmpty() {
-      return this.cubes.isEmpty();
-   }
+    public void addChild(BedrockPart model) {
+        this.children.add(model);
+    }
 
-   public void setInitRotationAngle(float x, float y, float z) {
-      this.initRotX = x;
-      this.initRotY = y;
-      this.initRotZ = z;
-   }
-
-   public float getInitRotX() {
-      return this.initRotX;
-   }
-
-   public float getInitRotY() {
-      return this.initRotY;
-   }
-
-   public float getInitRotZ() {
-      return this.initRotZ;
-   }
-
-   public void addChild(BedrockPart model) {
-      this.children.add(model);
-   }
-
-   public BedrockPart getParent() {
-      return this.parent;
-   }
+    public BedrockPart getParent() {
+        return parent;
+    }
 }

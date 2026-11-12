@@ -1,6 +1,5 @@
 package com.tacz.guns.item;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
 import cn.sh1rocu.tacz.api.LogicalSide;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.GunProperties;
@@ -8,9 +7,7 @@ import com.tacz.guns.api.GunProperty;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.event.common.GunFireEvent;
-import com.tacz.guns.api.item.GunTabType;
-import com.tacz.guns.api.item.IAmmo;
-import com.tacz.guns.api.item.IAmmoBox;
+import com.tacz.guns.api.item.ammo.AmmoSourceRegistry;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
 import com.tacz.guns.api.item.gun.FireMode;
@@ -18,10 +15,6 @@ import com.tacz.guns.api.util.LuaEntityAccessor;
 import com.tacz.guns.api.util.LuaNbtAccessor;
 import com.tacz.guns.client.animation.statemachine.GunAnimationStateContext;
 import com.tacz.guns.config.common.AmmoConfig;
-import com.tacz.guns.config.common.GunConfig;
-import com.tacz.guns.cs2data.Cs2Accuracy;
-import com.tacz.guns.cs2data.Cs2WeaponDefinition;
-import com.tacz.guns.cs2data.Cs2WeaponRegistry;
 import com.tacz.guns.entity.EntityKineticBullet;
 import com.tacz.guns.entity.shooter.ShooterDataHolder;
 import com.tacz.guns.network.NetworkHandler;
@@ -33,23 +26,20 @@ import com.tacz.guns.resource.pojo.data.gun.*;
 import com.tacz.guns.sound.SoundManager;
 import com.tacz.guns.util.AttachmentDataUtils;
 import com.tacz.guns.util.CycleTaskHelper;
-import com.tacz.guns.util.HitboxHelper;
 import it.unimi.dsi.fastutil.Pair;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaFunction;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -136,21 +126,13 @@ public class ModernKineticGunScriptAPI {
         // 散射影响
         InaccuracyType inaccuracyType = InaccuracyType.getInaccuracyType(shooter);
         final float unmodifiedInaccuracy = cacheProperty.getCache(GunProperties.INACCURACY).get(inaccuracyType) * heatInaccuracy;
-        float resolvedInaccuracy = Math.max(0, modifyProperty(GunProperties.INACCURACY, Float.class, unmodifiedInaccuracy));
+        final float inaccuracy = Math.max(0, modifyProperty(GunProperties.INACCURACY, Float.class, unmodifiedInaccuracy));
 
         // 消音器影响
         // 使用消音这个选项对于射手来说是在客户端处理的，脚本改了没用，所以干脆不让改了
         Pair<Integer, Boolean> silence = cacheProperty.getCache(SilenceModifier.ID);
         final int soundDistance = modifyProperty(GunProperties.RuntimeOnly.SOUND_DISTANCE, Integer.class, silence.left());
         final boolean useSilenceSound = silence.right();
-
-        Cs2WeaponDefinition cs2 = Cs2WeaponRegistry.get().resolveGun(gunId.toString());
-        if (cs2 != null) {
-            resolvedInaccuracy = applyCs2ContinuousInaccuracy(cs2, inaccuracyType, useSilenceSound);
-        } else {
-            resolvedInaccuracy = applySniperHipFireInaccuracy(resolvedInaccuracy, inaccuracyType);
-        }
-        final float baseInaccuracy = resolvedInaccuracy;
 
         // 子弹飞行速度
         float speed = modifyProperty(GunProperties.AMMO_SPEED, Float.class, cacheProperty.getCache(GunProperties.AMMO_SPEED));
@@ -165,132 +147,93 @@ public class ModernKineticGunScriptAPI {
         // 连发间隔
         long period = modifyProperty(GunProperties.RuntimeOnly.BURST_SHOOT_INTERVAL, Long.class, fireMode == FireMode.BURST ? gunData.getBurstShootInterval() : 1);
 
-        CycleTaskHelper.addCycleTask(() -> {
-            // 如果射击者死亡，取消射击
-            if (shooter.isDeadOrDying()) {
-                return false;
-            }
-            // 如果武器变了，取消射击
-            if (!shooter.getMainHandItem().equals(itemStack) || shooter.getMainHandItem().isEmpty()) {
-                return false;
-            }
-            // 触发击发事件
-            GunFireEvent gunFireEvent = new GunFireEvent(shooter, itemStack, LogicalSide.SERVER);
-            GunFireEvent.CALLBACK.invoker().post(gunFireEvent);
-            boolean fire = !gunFireEvent.isCanceled();
-            if (fire) {
-                // 先扣弹，再广播开火。避免“弹药不足仍发包”导致假开火/无限开火感
-                if (consumeAmmo) {
-                    if (!this.reduceAmmoOnce()) {
-                        return false;
-                    }
-                }
-                NetworkHandler.sendToTrackingEntity(new ServerMessageGunFire(shooter.getId(), itemStack), shooter);
-                long resetWindow = Math.max(getShootInterval() * 3L, 350L);
-                int shotIndex = dataHolder.beginBallisticShot(gunId, resetWindow);
-                float inaccuracy = applyCs2SustainedFireInaccuracy(baseInaccuracy, inaccuracyType, shotIndex);
-                //Handle Heat Data
-                if (gunIndex.getGunData().hasHeatData()) {
-                    Optional.ofNullable(gunIndex.getScript())
-                            .map(script -> checkFunction(script.get("handle_shoot_heat")))
-                            .ifPresentOrElse(
-                                    func -> func.call(CoerceJavaToLua.coerce(this)),
-                                    this::handleShootHeat
-                            );
-                }
-                // 获取射击方向（pitch 和 yaw）
-                float pitch = pitchSupplier != null ? pitchSupplier.get() : shooter.getXRot();
-                float yaw = yawSupplier != null ? yawSupplier.get() : shooter.getYRot();
-                // 生成子弹
-                Level world = shooter.level();
-                Identifier ammoId = gunData.getAmmoId();
-                if (world.isClientSide() && com.tacz.guns.client.bridge.BridgeAuthorityClient.active()) {
+        CycleTaskHelper.addCycleTask(
+                () -> runShootCycle(consumeAmmo, gunData, bulletData, gunOperator, shotDamageMultiplier,
+                        inaccuracy, soundDistance, useSilenceSound, processedSpeed, bulletAmount),
+                period, cycles);
+    }
+
+    /**
+     * Stable hook for one execution of the server-side shoot cycle.
+     */
+    protected boolean runShootCycle(boolean consumeAmmo, GunData gunData, BulletData bulletData,
+                                    IGunOperator gunOperator, float shotDamageMultiplier, float inaccuracy,
+                                    int soundDistance, boolean useSilenceSound, float processedSpeed, int bulletAmount) {
+        if (!canContinueShootCycle()) {
+            return false;
+        }
+        // 触发击发事件
+        GunFireEvent gunFireEvent = new GunFireEvent(shooter, itemStack, LogicalSide.SERVER);
+        GunFireEvent.CALLBACK.invoker().post(gunFireEvent);
+        boolean fire = !gunFireEvent.isCanceled();
+        if (fire) {
+            NetworkHandler.sendToTrackingEntity(new ServerMessageGunFire(shooter.getId(), itemStack), shooter);
+            // 削减弹药
+            if (consumeAmmo) {
+                if (!this.reduceAmmoOnce()) {
                     return false;
                 }
-                for (int i = 0; i < bulletAmount; i++) {
-                    boolean isTracer = bulletData.hasTracerAmmo() && gunOperator.nextBulletIsTracer(bulletData.getTracerCountInterval());
-                    EntityKineticBullet bullet = new EntityKineticBullet(world, shooter, itemStack, ammoId, gunId,
-                            gunDisplayId, isTracer, gunData, bulletData);
-                    bullet.applyShotgunDamageSpread(bulletAmount);
-                    bullet.setShotDamageMultiplier(shotDamageMultiplier);
-                    abstractGunItem.doBulletSpread(dataHolder, itemStack, shooter, bullet, i, processedSpeed,
-                            inaccuracy, pitch, yaw);
-                    world.addFreshEntity(bullet);
-                }
-                // 播放枪声
-                if (soundDistance > 0) {
-                    String soundId = useSilenceSound ? SoundManager.SILENCE_3P_SOUND : SoundManager.SHOOT_3P_SOUND;
-                    SoundManager.sendSoundToNearby(shooter, soundDistance, gunId, gunDisplayId, soundId, 0.8f, 0.9f + shooter.getRandom().nextFloat() * 0.125f);
-                }
             }
-            return true;
-        }, period, cycles);
+            //Handle Heat Data
+            if (gunIndex.getGunData().hasHeatData()) {
+                handleShootHeatWithScript();
+            }
+            // 获取射击方向（pitch 和 yaw）
+            float pitch = pitchSupplier != null ? pitchSupplier.get() : shooter.getXRot();
+            float yaw = yawSupplier != null ? yawSupplier.get() : shooter.getYRot();
+            // 生成子弹
+            spawnProjectiles(gunData, bulletData, gunOperator, shotDamageMultiplier, inaccuracy,
+                    processedSpeed, bulletAmount, pitch, yaw);
+            // 播放枪声
+            if (soundDistance > 0) {
+                String soundId = useSilenceSound ? SoundManager.SILENCE_3P_SOUND : SoundManager.SHOOT_3P_SOUND;
+                SoundManager.sendSoundToNearby(shooter, soundDistance, gunId, gunDisplayId, soundId, 0.8f, 0.9f + shooter.getRandom().nextFloat() * 0.125f);
+            }
+        }
+        return true;
     }
 
-    private float applySniperHipFireInaccuracy(float baseInaccuracy, InaccuracyType inaccuracyType) {
-        if (inaccuracyType == InaccuracyType.AIM) {
-            return baseInaccuracy;
-        }
-        if (!isSniperGun()) {
-            return baseInaccuracy;
-        }
-        return (float) (baseInaccuracy * GunConfig.SNIPER_HIP_FIRE_INACCURACY_MULTIPLIER.get());
-    }
-
-    private boolean isSniperGun() {
-        String typeName = gunIndex.getType();
-        if (typeName == null) {
+    /**
+     * Stable continuation check for a scheduled server-side shoot cycle.
+     */
+    protected boolean canContinueShootCycle() {
+        // 如果射击者死亡，取消射击
+        if (shooter.isDeadOrDying()) {
             return false;
         }
-        try {
-            return GunTabType.valueOf(typeName.toUpperCase(Locale.US)) == GunTabType.SNIPER;
-        } catch (IllegalArgumentException ignored) {
-            return false;
+        // 如果武器变了，取消射击
+        return shooter.getMainHandItem().equals(itemStack) && !shooter.getMainHandItem().isEmpty();
+    }
+
+    /**
+     * Stable server-side projectile creation hook for one shot.
+     */
+    protected void spawnProjectiles(GunData gunData, BulletData bulletData, IGunOperator gunOperator,
+                                    float shotDamageMultiplier, float inaccuracy, float processedSpeed,
+                                    int bulletAmount, float pitch, float yaw) {
+        Level world = shooter.level();
+        Identifier ammoId = gunData.getAmmoId();
+        for (int i = 0; i < bulletAmount; i++) {
+            boolean isTracer = bulletData.hasTracerAmmo() && gunOperator.nextBulletIsTracer(bulletData.getTracerCountInterval());
+            EntityKineticBullet bullet = new EntityKineticBullet(world, shooter, itemStack, ammoId, gunId,
+                    gunDisplayId, isTracer, gunData, bulletData);
+            bullet.applyShotgunDamageSpread(bulletAmount);
+            bullet.setShotDamageMultiplier(shotDamageMultiplier);
+            abstractGunItem.doBulletSpread(dataHolder, itemStack, shooter, bullet, i, processedSpeed,
+                    inaccuracy, pitch, yaw);
+            world.addFreshEntity(bullet);
         }
     }
 
-    private float applyCs2ContinuousInaccuracy(Cs2WeaponDefinition definition, InaccuracyType inaccuracyType,
-                                              boolean silenced) {
-        boolean secondary = false;
-        if (definition.usesSecondaryWhenScoped()) {
-            secondary = inaccuracyType == InaccuracyType.AIM;
-        } else if (definition.usesSecondaryWhenUnsilenced()) {
-            secondary = !silenced;
-        }
-        if (inaccuracyType == InaccuracyType.AIM) {
-            return (float) Cs2Accuracy.toTaczRaw(definition.stand(secondary));
-        }
-        Vec3 velocity = shooter instanceof Player player
-                ? HitboxHelper.getPlayerVelocity(player)
-                : shooter.getDeltaMovement();
-        double speed = Math.hypot(velocity.x, velocity.z);
-        boolean crouch = shooter.getPose() == Pose.CROUCHING;
-        return (float) Cs2Accuracy.hipFireRaw(definition, crouch, secondary, speed);
-    }
-
-    private float applyCs2SustainedFireInaccuracy(float baseInaccuracy, InaccuracyType inaccuracyType, int shotIndex) {
-        if (!isCs2SustainedFireGun(gunId)) {
-            return baseInaccuracy;
-        }
-        float growth = Math.min(shotIndex, 12) * 0.16f;
-        Cs2WeaponDefinition mapped = Cs2WeaponRegistry.get().resolveGun(gunId.toString());
-        if (mapped != null) {
-            if (inaccuracyType == InaccuracyType.AIM) {
-                growth *= 0.55f;
-            }
-            return Math.max(baseInaccuracy, 0.2f) + growth;
-        }
-        if (inaccuracyType == InaccuracyType.MOVE) {
-            growth += 1.15f + Math.min(shotIndex, 8) * 0.12f;
-        } else if (inaccuracyType == InaccuracyType.AIM) {
-            growth *= 0.55f;
-        }
-        return Math.max(baseInaccuracy, 0.2f) + growth;
-    }
-
-    private static boolean isCs2SustainedFireGun(Identifier gunId) {
-        String namespace = gunId.getNamespace();
-        return "cs2_wt".equals(namespace) || "cs2guns".equals(namespace) || "mcs2".equals(namespace);
+    /**
+     * Stable hook for dispatching shoot-heat handling to Lua or the built-in fallback.
+     */
+    protected void handleShootHeatWithScript() {
+        resolveScriptFunction(gunIndex, "handle_shoot_heat")
+                .ifPresentOrElse(
+                        func -> func.call(CoerceJavaToLua.coerce(this)),
+                        this::handleShootHeat
+                );
     }
 
     private <T> T modifyProperty(GunProperty<?> property, Class<T> type, T value) {
@@ -637,11 +580,8 @@ public class ModernKineticGunScriptAPI {
         }
         if (abstractGunItem.useDummyAmmo(itemStack)) {
             return abstractGunItem.findAndExtractDummyAmmo(itemStack, neededAmount);
-        } else {
-            return ((cn.sh1rocu.tacz.api.mixin.ItemHandlerCapability) shooter).tacz$getItemHandler(null)
-                    .map(cap -> abstractGunItem.findAndExtractInventoryAmmo(cap, itemStack, neededAmount))
-                    .orElse(0);
         }
+        return AmmoSourceRegistry.consumeAmmo(shooter, itemStack, neededAmount);
     }
 
     /**
@@ -657,19 +597,7 @@ public class ModernKineticGunScriptAPI {
         if (abstractGunItem.useDummyAmmo(itemStack)) {
             return abstractGunItem.getDummyAmmoAmount(itemStack) > 0;
         }
-        return ((cn.sh1rocu.tacz.api.mixin.ItemHandlerCapability) shooter).tacz$getItemHandler(null).map(cap -> {
-            // 背包检查
-            for (int i = 0; i < cap.getSlots(); i++) {
-                ItemStack checkAmmoStack = cap.getStackInSlot(i);
-                if (checkAmmoStack.getItem() instanceof IAmmo iAmmo && iAmmo.isAmmoOfGun(itemStack, checkAmmoStack)) {
-                    return true;
-                }
-                if (checkAmmoStack.getItem() instanceof IAmmoBox iAmmoBox && iAmmoBox.isAmmoBoxOfGun(itemStack, checkAmmoStack)) {
-                    return true;
-                }
-            }
-            return false;
-        }).orElse(false);
+        return AmmoSourceRegistry.hasAmmo(shooter, itemStack);
     }
 
     /**
@@ -778,7 +706,14 @@ public class ModernKineticGunScriptAPI {
      */
     public void safeAsyncTask(LuaValue value, long delayMs, long periodMs, int cycles) {
         LuaFunction func = value.checkfunction();
-        CycleTaskHelper.addCycleTask(() -> func.call().checkboolean(), delayMs, periodMs, cycles);
+        CycleTaskHelper.addCycleTask(() -> runLuaCycleTask(func), delayMs, periodMs, cycles);
+    }
+
+    /**
+     * Executes one Lua cycle callback and returns whether the scheduled cycle should continue.
+     */
+    protected boolean runLuaCycleTask(LuaFunction func) {
+        return func.call().checkboolean();
     }
 
     /**
@@ -929,7 +864,10 @@ public class ModernKineticGunScriptAPI {
         return 0f;
     }
 
-    // TODO: 测试检查 enum 值是否可以直接在 lua 中调用，以简化这个功能为下面那个方法
+    // Compatibility API, not an unfinished implementation: existing gun-pack Lua can
+    // compare this stable integer without importing/coercing a Java enum userdata.
+    // Keep both forms; removing getBoltByInt() would break old scripts even though
+    // getBolt() is usable by Java-aware Lua code.
     public int getBoltByInt() {
         Bolt bolt = gunIndex.getGunData().getBolt();
         if (bolt == Bolt.MANUAL_ACTION) {
@@ -976,11 +914,24 @@ public class ModernKineticGunScriptAPI {
         Optional<CommonGunIndex> gunIndexOptional = TimelessAPI.getCommonGunIndex(gunId);
         gunIndex = gunIndexOptional.orElse(null);
         abstractGunItem = gunItem;
-        if (ItemNbt.hasTag(itemStack)) {
-            nbtUtil = LuaNbtAccessor.from(itemStack);
+        CustomData customData = itemStack.get(DataComponents.CUSTOM_DATA);
+        if (customData != null && !customData.isEmpty()) {
+            nbtUtil = new LuaNbtAccessor(customData.copyTag());
         }
     }
 
+
+    /**
+     * Resolves a named Lua function without changing the caller-specific invocation or fallback.
+     *
+     * @param gunIndex gun index whose script is queried; callers already reject {@code null}
+     * @param methodName Lua method name
+     * @return the function, or an empty optional when the script or method is absent
+     */
+    protected Optional<LuaFunction> resolveScriptFunction(CommonGunIndex gunIndex, String methodName) {
+        return Optional.ofNullable(gunIndex.getScript())
+                .map(script -> checkFunction(script.get(methodName)));
+    }
 
     private LuaFunction checkFunction(LuaValue luaValue) {
         if (luaValue.isfunction()) {

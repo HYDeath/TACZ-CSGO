@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "tacz:workbench_c",
+            "state": {
+              "half": "lower"
+            }
+          },
+          "modifier": {
+            "type": "minecraft:copy_custom_data",
+            "source": "block_entity",
+            "ops": [
+              {
+                "op": "replace",
+                "source": "BlockId",
+                "target": "BlockId"
+              }
+            ]
+          },
+          "name": "tacz:workbench_c"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "tacz:blocks/workbench_c"
+}

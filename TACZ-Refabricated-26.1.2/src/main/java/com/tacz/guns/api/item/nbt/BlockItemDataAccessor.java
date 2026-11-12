@@ -1,10 +1,9 @@
 package com.tacz.guns.api.item.nbt;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.item.IBlock;
+import com.tacz.guns.util.ItemNbtUtils;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
@@ -18,7 +17,7 @@ public interface BlockItemDataAccessor extends IBlock {
     @Override
     @Nonnull
     default Identifier getBlockId(ItemStack block) {
-        CompoundTag nbt = ItemNbt.getOrCreateTag(block);
+        CompoundTag nbt = ItemNbtUtils.getTag(block);
         if (nbt.contains(BLOCK_ID)) {
             Identifier gunId = Identifier.tryParse(nbt.getStringOr(BLOCK_ID, ""));
             return Objects.requireNonNullElse(gunId, DefaultAssets.EMPTY_BLOCK_ID);
@@ -28,12 +27,13 @@ public interface BlockItemDataAccessor extends IBlock {
 
     @Override
     default void setBlockId(ItemStack block, @Nullable Identifier blockId) {
-        CompoundTag nbt = ItemNbt.getOrCreateTag(block);
-        if (blockId != null) {
-            nbt.putString(BLOCK_ID, blockId.toString());
-            return;
-        }
-        nbt.putString(BLOCK_ID, DefaultAssets.EMPTY_BLOCK_ID.toString());
+        ItemNbtUtils.updateTag(block, nbt -> {
+            if (blockId != null) {
+                nbt.putString(BLOCK_ID, blockId.toString());
+            } else {
+                nbt.putString(BLOCK_ID, DefaultAssets.EMPTY_BLOCK_ID.toString());
+            }
+        });
     }
 
 }

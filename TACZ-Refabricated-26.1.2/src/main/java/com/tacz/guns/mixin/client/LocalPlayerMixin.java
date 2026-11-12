@@ -5,10 +5,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.entity.ShootResult;
 import com.tacz.guns.client.gameplay.*;
-import com.tacz.guns.client.input.BombPlantClient;
-import com.tacz.guns.csgo.client.CsgoCounterStrafe;
-import com.tacz.guns.csgo.client.CsgoNametagHider;
-import com.tacz.guns.csgo.client.CsgoWalkKey;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,16 +23,16 @@ public abstract class LocalPlayerMixin implements IClientPlayerGunOperator {
     private final @Unique LocalPlayerBolt tac$bolt = new LocalPlayerBolt(tac$data, tac$player);
     private final @Unique LocalPlayerDraw tac$draw = new LocalPlayerDraw(tac$data, tac$player);
     private final @Unique LocalPlayerFireSelect tac$fireSelect = new LocalPlayerFireSelect(tac$data, tac$player);
+    private final @Unique LocalPlayerMelee tac$melee = new LocalPlayerMelee(tac$data, tac$player);
     private final @Unique LocalPlayerInspect tac$inspect = new LocalPlayerInspect(tac$data, tac$player);
     private final @Unique LocalPlayerReload tac$reload = new LocalPlayerReload(tac$data, tac$player);
-    // tac$melee 需要引用 tac$reload 以便近战打断换弹（问题5），故在其后声明。
-    private final @Unique LocalPlayerMelee tac$melee = new LocalPlayerMelee(tac$data, tac$player, tac$reload);
     private final @Unique LocalPlayerShoot tac$shoot = new LocalPlayerShoot(tac$data, tac$player);
     private final @Unique LocalPlayerSprint tac$sprint = new LocalPlayerSprint(tac$data, tac$player);
 
     @Unique
     @Override
     public ShootResult shoot() {
+        tac$reload.cancelReload();
         return tac$shoot.shoot();
     }
 
@@ -100,13 +96,6 @@ public abstract class LocalPlayerMixin implements IClientPlayerGunOperator {
         return tac$aim.getClientAimingProgress(partialTicks);
     }
 
-    /**
-     * Bridge 服务端不会同步 TACZ 的 aiming_progress，客户端本地进度由覆盖实现提供。
-     */
-    public float getSynAimingProgress() {
-        return tac$aim.getClientAimingProgress(1.0f);
-    }
-
     @Unique
     @Override
     public long getClientShootCoolDown() {
@@ -120,44 +109,14 @@ public abstract class LocalPlayerMixin implements IClientPlayerGunOperator {
             tac$aim.tickAimingProgress();
             tac$crawl.tickCrawl();
             tac$data.tickStateLock();
-            tac$data.observeReloadRequest(player.getMainHandItem());
-            if (tac$data.consumePendingReload(player.getMainHandItem())) {
-                tac$reload.replayPendingReload();
-            }
             tac$bolt.tickAutoBolt();
-            if (CsgoNametagHider.matchActive() && !player.isSpectator()) {
-                player.setSprinting(false);
-            } else {
-                player.setSprinting(tac$sprint.getProcessedSprintStatus(player.isSprinting()));
-            }
+            player.setSprinting(tac$sprint.getProcessedSprintStatus(player.isSprinting()));
         }
-    }
-
-    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;tick()V", shift = At.Shift.AFTER))
-    private void tacz$rootWhilePlanting(CallbackInfo ci) {
-        if (BombPlantClient.shouldRootMovement()) {
-            BombPlantClient.rootInput((LocalPlayer) (Object) this);
-            return;
-        }
-        CsgoWalkKey.apply((LocalPlayer) (Object) this);
-        CsgoCounterStrafe.tick((LocalPlayer) (Object) this);
-    }
-
-    @Inject(method = "aiStep", at = @At("TAIL"))
-    private void tacz$finishCounterStrafe(CallbackInfo ci) {
-        CsgoCounterStrafe.postTick((LocalPlayer) (Object) this);
     }
 
     @WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;setSprinting(Z)V"))
     public void swapSprintStatus(LocalPlayer player, boolean sprinting, Operation<Void> original) {
-        // 只在“未疾跑->疾跑”的上升沿打断换弹：aiStep 每 tick 可能多次调用 setSprinting(true)，
-        // 若不做边沿检测，逐发换弹（发与发之间可打断）会被每 tick 反复打断
-        if (CsgoNametagHider.matchActive() && !player.isSpectator()) {
-            original.call(player, false);
-            return;
-        }
-        if (sprinting && !player.isSprinting()
-                && !tac$data.isReloadBlockingActions()) {
+        if (sprinting) { // 用原始的输入尝试打断换弹
             tac$reload.cancelReload();
         }
         original.call(player, tac$sprint.getProcessedSprintStatus(sprinting));

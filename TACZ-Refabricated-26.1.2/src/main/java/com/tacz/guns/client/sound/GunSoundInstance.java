@@ -1,12 +1,10 @@
 package com.tacz.guns.client.sound;
 
-import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
+import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
-import net.minecraft.client.resources.sounds.Sound.Type;
-import net.minecraft.client.resources.sounds.SoundInstance.Attenuation;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.resources.FileToIdConverter;
@@ -16,102 +14,90 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 
+import javax.annotation.Nullable;
+
 public class GunSoundInstance extends AbstractSoundInstance {
-   private static final FileToIdConverter TACZ_SOUND_LISTER = new FileToIdConverter("tacz_sounds", ".ogg");
-   @Nullable
-   private final Identifier registryName;
-   private final boolean canPlay;
-   @Nullable
-   private Sound redirectedSound;
+    private static final FileToIdConverter TACZ_SOUND_LISTER = new FileToIdConverter("tacz_sounds", ".ogg");
 
-   public GunSoundInstance(
-      SoundEvent soundEvent, SoundSource source, float volume, float pitch, Entity entity, int soundDistance, Identifier registryName, boolean mono
-   ) {
-      this(soundEvent, source, volume, pitch, entity, soundDistance, registryName, mono, false);
-   }
+    @Nullable
+    private final Identifier registryName;
+    private final boolean canPlay;
+    @Nullable
+    private Sound redirectedSound;
 
-   public GunSoundInstance(
-      SoundEvent soundEvent,
-      SoundSource source,
-      float volume,
-      float pitch,
-      Entity entity,
-      int soundDistance,
-      Identifier registryName,
-      boolean mono,
-      boolean relative
-   ) {
-      super(soundEvent, source, RandomSource.create(943L));
-      this.attenuation = Attenuation.NONE;
-      this.relative = relative;
-      this.registryName = registryName;
-      this.canPlay = !entity.isSilent();
-      this.volume = volume;
-      this.pitch = pitch;
-      this.x = relative ? 0.0 : entity.getX();
-      this.y = relative ? 0.0 : entity.getY();
-      this.z = relative ? 0.0 : entity.getZ();
-      LocalPlayer player = Minecraft.getInstance().player;
-      if (player != null && !relative) {
-         this.volume = volume * (1.0F - Math.min(1.0F, (float)Math.sqrt(player.distanceToSqr(this.x, this.y, this.z)) / soundDistance));
-         this.volume = this.volume * this.volume;
-      }
-   }
+    public GunSoundInstance(SoundEvent soundEvent, SoundSource source, float volume, float pitch, Entity entity, int soundDistance, Identifier registryName, boolean mono) {
+        this(soundEvent, source, volume, pitch, entity, soundDistance, registryName, mono, false);
+    }
 
-   public void setStop() {
-      Minecraft.getInstance().getSoundManager().stop(this);
-   }
+    public GunSoundInstance(SoundEvent soundEvent, SoundSource source, float volume, float pitch, Entity entity, int soundDistance, Identifier registryName, boolean mono, boolean relative) {
+        super(soundEvent, source, RandomSource.create(943));
+        this.attenuation = Attenuation.NONE;
+        this.relative = relative;
+        this.registryName = registryName;
+        this.canPlay = !entity.isSilent();
+        this.volume = volume;
+        this.pitch = pitch;
+        this.x = relative ? 0 : entity.getX();
+        this.y = relative ? 0 : entity.getY();
+        this.z = relative ? 0 : entity.getZ();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && !relative) {
+            this.volume = volume * (1.0F - Math.min(1.0F, (float) Math.sqrt(player.distanceToSqr(x, y, z)) / soundDistance));
+            this.volume *= this.volume;
+        }
+    }
 
-   public boolean canPlaySound() {
-      return this.canPlay;
-   }
+    public void setStop() {
+        Minecraft.getInstance().getSoundManager().stop(this);
+    }
 
-   @Nullable
-   public Identifier getRegistryName() {
-      return this.registryName;
-   }
+    @Override
+    public boolean canPlaySound() {
+        return this.canPlay;
+    }
 
-   public WeighedSoundEvents resolve(SoundManager manager) {
-      WeighedSoundEvents events = super.resolve(manager);
-      if (events != null && this.registryName != null) {
-         this.redirectedSound = new GunSoundInstance.TaczSound(this.registryName, TACZ_SOUND_LISTER.idToFile(this.registryName), super.getSound());
-         this.sound = this.redirectedSound;
-      } else {
-         this.redirectedSound = null;
-      }
+    @Nullable
+    public Identifier getRegistryName() {
+        return registryName;
+    }
 
-      return events;
-   }
+    // 26.3: SoundInstance#resolve 更名为 getOrResolve（AbstractSoundInstance 同步改名）。
+    @Override
+    public WeighedSoundEvents getOrResolve(SoundManager manager) {
+        WeighedSoundEvents events = super.getOrResolve(manager);
+        if (events != null && this.registryName != null) {
+            this.redirectedSound = new TaczSound(this.registryName, TACZ_SOUND_LISTER.idToFile(this.registryName), super.getSound());
+            this.sound = this.redirectedSound;
+        } else {
+            this.redirectedSound = null;
+        }
+        return events;
+    }
 
-   public Sound getSound() {
-      return this.redirectedSound == null ? super.getSound() : this.redirectedSound;
-   }
+    @Override
+    public Sound getSound() {
+        return redirectedSound == null ? super.getSound() : redirectedSound;
+    }
 
-   private static class TaczSound extends Sound {
-      private final Identifier location;
-      private final Identifier path;
+    private static class TaczSound extends Sound {
+        private final Identifier location;
+        private final Identifier path;
 
-      private TaczSound(Identifier location, Identifier path, Sound template) {
-         super(
-            location,
-            template.getVolume(),
-            template.getPitch(),
-            template.getWeight(),
-            Type.FILE,
-            template.shouldStream(),
-            false,
-            template.getAttenuationDistance()
-         );
-         this.location = location;
-         this.path = path;
-      }
+        private TaczSound(Identifier location, Identifier path, Sound template) {
+            super(location, template.getVolume(), template.getPitch(), template.getWeight(), Type.FILE,
+                    template.shouldStream(), false, template.getAttenuationDistance());
+            this.location = location;
+            this.path = path;
+        }
 
-      public Identifier getLocation() {
-         return this.location;
-      }
+        @Override
+        public Identifier getLocation() {
+            return location;
+        }
 
-      public Identifier getPath() {
-         return this.path;
-      }
-   }
+        @Override
+        public Identifier getPath() {
+            return path;
+        }
+    }
 }

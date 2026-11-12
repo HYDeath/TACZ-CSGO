@@ -1,24 +1,13 @@
 package com.tacz.guns.client.input;
 
 import cn.sh1rocu.tacz.api.event.InputEvent;
-import com.mojang.blaze3d.platform.InputConstants.Type;
-import cn.sh1rocu.tacz.util.ItemNbt;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.item.GunSmithTableItem;
 import com.tacz.guns.config.util.InteractKeyConfigRead;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.Display;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
-import com.tacz.guns.util.InputExtraCheck;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -27,107 +16,87 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import static com.tacz.guns.util.InputExtraCheck.isInGame;
+
 @Environment(EnvType.CLIENT)
 public class InteractKey {
-   public static final KeyMapping INTERACT_KEY = new KeyMapping("key.tacz.interact.desc", Type.KEYSYM, 79, TaczKeyCategory.CATEGORY);
+    public static final KeyMapping INTERACT_KEY = new KeyMapping("key.tacz.interact.desc",
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_O,
+            TaCZKeyCategory.TACZ);
 
-   public static void onInteractKeyPress(InputEvent.Key event) {
-      if (InputExtraCheck.isInGame() && event.getAction() == 1 && INTERACT_KEY.matches(new KeyEvent(event.getKey(), event.getScanCode(), event.getModifiers()))
-         )
-       {
-         doInteractLogic();
-      }
-   }
+    public static void onInteractKeyPress(InputEvent.Key event) {
+        if (isInGame() && event.getAction() == InputConstants.PRESS && INTERACT_KEY.matches(InputConstants.Type.KEYBOARD.getOrCreate(event.getKey()))) {
+            doInteractLogic();
+        }
+    }
 
-   public static void onInteractMousePress(InputEvent.MouseButton.Post event) {
-      if (InputExtraCheck.isInGame()
-         && event.getAction() == 1
-         && INTERACT_KEY.matchesMouse(new MouseButtonEvent(0.0, 0.0, new MouseButtonInfo(event.getButton(), event.getModifiers())))) {
-         doInteractLogic();
-      }
-   }
+    public static void onInteractMousePress(InputEvent.MouseButton.Post event) {
+        if (isInGame() && event.getAction() == InputConstants.PRESS && INTERACT_KEY.matches(InputConstants.Type.MOUSE.getOrCreate(event.getButton()))) {
+            doInteractLogic();
+        }
+    }
 
-   public static boolean onInteractControllerPress(boolean isPress) {
-      if (InputExtraCheck.isInGame() && isPress) {
-         Minecraft mc = Minecraft.getInstance();
-         LocalPlayer player = mc.player;
-         if (player == null || player.isSpectator()) {
-            return false;
-         }
-
-         if (!IGun.mainHandHoldGun(player)) {
-            return false;
-         }
-
-         HitResult hitResult = mc.hitResult;
-         if (hitResult == null) {
-            return false;
-         }
-
-         if (hitResult instanceof BlockHitResult blockHitResult) {
-            interactBlock(blockHitResult, player, mc);
-            return true;
-         }
-
-         if (hitResult instanceof EntityHitResult entityHitResult) {
-            interactEntity(entityHitResult, mc);
-            return true;
-         }
-      }
-
-      return false;
-   }
-
-   private static void doInteractLogic() {
-      Minecraft mc = Minecraft.getInstance();
-      LocalPlayer player = mc.player;
-      if (player != null && !player.isSpectator()) {
-         if (IGun.mainHandHoldGun(player)) {
-            HitResult hitResult = mc.hitResult;
-            if (hitResult != null) {
-               if (hitResult instanceof BlockHitResult blockHitResult) {
-                  interactBlock(blockHitResult, player, mc);
-               } else {
-                  if (hitResult instanceof EntityHitResult entityHitResult) {
-                     interactEntity(entityHitResult, mc);
-                  }
-               }
+    public static boolean onInteractControllerPress(boolean isPress) {
+        if (isInGame() && isPress) {
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer player = mc.player;
+            if (player == null || player.isSpectator()) {
+                return false;
             }
-         }
-      }
-   }
+            if (!IGun.mainHandHoldGun(player)) {
+                return false;
+            }
+            HitResult hitResult = mc.hitResult;
+            if (hitResult == null) {
+                return false;
+            }
+            if (hitResult instanceof BlockHitResult blockHitResult) {
+                interactBlock(blockHitResult, player, mc);
+                return true;
+            }
+            if (hitResult instanceof EntityHitResult entityHitResult) {
+                interactEntity(entityHitResult, mc);
+                return true;
+            }
+        }
+        return false;
+    }
 
-   private static void interactBlock(BlockHitResult blockHitResult, LocalPlayer player, Minecraft mc) {
-      BlockPos blockPos = blockHitResult.getBlockPos();
-      BlockState block = player.level().getBlockState(blockPos);
-      if (InteractKeyConfigRead.canInteractBlock(block) || isProxyWorkbench(player, blockPos)) {
-         mc.startUseItem();
-      }
-   }
+    private static void doInteractLogic() {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || player.isSpectator()) {
+            return;
+        }
+        if (!IGun.mainHandHoldGun(player)) {
+            return;
+        }
+        HitResult hitResult = mc.hitResult;
+        if (hitResult == null) {
+            return;
+        }
+        if (hitResult instanceof BlockHitResult blockHitResult) {
+            interactBlock(blockHitResult, player, mc);
+            return;
+        }
+        if (hitResult instanceof EntityHitResult entityHitResult) {
+            interactEntity(entityHitResult, mc);
+        }
+    }
 
-   /** Barrier footprint of a TACZ proxy workbench. Right-click while holding a gun does not open it. */
-   public static boolean isProxyWorkbench(LocalPlayer player, BlockPos pos) {
-      if (player == null || pos == null || !player.level().getBlockState(pos).is(Blocks.BARRIER)) {
-         return false;
-      }
-      AABB box = new AABB(pos).inflate(1.6, 1.6, 1.6);
-      for (Display.ItemDisplay display : player.level().getEntitiesOfClass(Display.ItemDisplay.class, box)) {
-         ItemStack shown = display.getSlot(0).get();
-         if (shown.getItem() instanceof GunSmithTableItem) {
-            return true;
-         }
-         CompoundTag tag = ItemNbt.readTag(shown);
-         if (tag != null && !tag.getString("BlockId").orElse("").isEmpty()) {
-            return true;
-         }
-      }
-      return false;
-   }
+    private static void interactBlock(BlockHitResult blockHitResult, LocalPlayer player, Minecraft mc) {
+        BlockPos blockPos = blockHitResult.getBlockPos();
+        BlockState block = player.level().getBlockState(blockPos);
+        if (InteractKeyConfigRead.canInteractBlock(block)) {
+            mc.startUseItem();
+        }
+    }
 
-   private static void interactEntity(EntityHitResult entityHitResult, Minecraft mc) {
-      Entity entity = entityHitResult.getEntity();
-      if (InteractKeyConfigRead.canInteractEntity(entity)) {
-         mc.startUseItem();
-      }
-   }
+    private static void interactEntity(EntityHitResult entityHitResult, Minecraft mc) {
+        Entity entity = entityHitResult.getEntity();
+        if (InteractKeyConfigRead.canInteractEntity(entity)) {
+            mc.startUseItem();
+        }
+    }
 }

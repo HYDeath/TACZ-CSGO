@@ -1,35 +1,26 @@
 {
   "materials": [
     {
-      "item": {
-        "tag": "tacz:ingots/copper"
-      },
-      "count": 396
+      "item": "#c:ingots/copper",
+      "count": 110
     },
     {
-      "item": {
-        "tag": "tacz:gunpowder"
-      },
-      "count": 90
+      "item": "#c:gunpowders",
+      "count": 20
     },
     {
-      "item": {
-        "tag": "tacz:gems/lapis"
-      },
-      "count": 36
+      "item": "#c:gems/lapis",
+      "count": 12
     },
     {
-      "item": {
-        "tag": "tacz:rods/blaze"
-      }
+      "item": "#c:rods/blaze"
     }
   ],
   "result": {
     "type": "ammo",
     "group": "lc_specialized",
     "id": "tacz:50bmg",
-    "count": 4
+    "count": 24
   },
-  "type": "tacz:gun_smith_table_crafting",
-  "yaoguang_ammo_cost_scaled": true
+  "type": "tacz:gun_smith_table_crafting"
 }

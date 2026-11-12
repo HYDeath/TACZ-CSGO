@@ -13,28 +13,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
-   @Shadow
-   @Final
-   private Minecraft minecraft;
+    @Shadow
+    @Final
+    private Minecraft minecraft;
 
-   @Inject(
-      method = "onButton",
-      at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;getOverlay()Lnet/minecraft/client/gui/screens/Overlay;"),
-      cancellable = true
-   )
-   private void tacz$onMouseButtonPre(long windowPointer, MouseButtonInfo mouseButtonInfo, int action, CallbackInfo ci) {
-      InputEvent.MouseButton.Pre event = new InputEvent.MouseButton.Pre(mouseButtonInfo.button(), action, mouseButtonInfo.modifiers());
-      ((InputEvent.MousePreCallback)InputEvent.MouseButton.Pre.EVENT.invoker()).onMousePre(event);
-      if (event.isCanceled()) {
-         ci.cancel();
-      }
-   }
+    @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
+    private void tacz$onMouseButtonPre(long windowPointer, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        InputEvent.MouseButton.Pre event = new InputEvent.MouseButton.Pre(buttonInfo.button(), action, buttonInfo.modifiers());
+        InputEvent.MouseButton.Pre.EVENT.invoker().onMousePre(event);
 
-   @Inject(method = "onButton", at = @At("TAIL"))
-   private void tacz$onMouseButtonPost(long windowPointer, MouseButtonInfo mouseButtonInfo, int action, CallbackInfo ci) {
-      if (windowPointer == this.minecraft.getWindow().handle()) {
-         InputEvent.MouseButton.Post event = new InputEvent.MouseButton.Post(mouseButtonInfo.button(), action, mouseButtonInfo.modifiers());
-         ((InputEvent.MousePostCallback)InputEvent.MouseButton.Post.EVENT.invoker()).onMousePost(event);
-      }
-   }
+        if (event.isCanceled()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "onButton", at = @At("TAIL"))
+    private void tacz$onMouseButtonPost(long windowPointer, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        if (windowPointer == this.minecraft.getWindow().handle()) {
+            InputEvent.MouseButton.Post event = new InputEvent.MouseButton.Post(buttonInfo.button(), action, buttonInfo.modifiers());
+            InputEvent.MouseButton.Post.EVENT.invoker().onMousePost(event);
+        }
+    }
 }

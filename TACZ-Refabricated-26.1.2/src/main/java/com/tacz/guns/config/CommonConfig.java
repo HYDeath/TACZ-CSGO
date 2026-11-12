@@ -3,7 +3,7 @@ package com.tacz.guns.config;
 import com.tacz.guns.config.common.AmmoConfig;
 import com.tacz.guns.config.common.GunConfig;
 import com.tacz.guns.config.common.OtherConfig;
-import cn.sh1rocu.tacz.compat.forgeconfig.common.ForgeConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class CommonConfig {
     public static ForgeConfigSpec init() {

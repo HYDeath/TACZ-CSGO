@@ -1,158 +1,139 @@
 package cn.sh1rocu.tacz.util.forge;
 
-import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.ImmutableSet.Builder;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonSyntaxException;
-import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredient;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredientSerializer;
-import net.minecraft.advancements.criterion.NbtPredicate;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.ExtraCodecs;
-import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.ItemLike;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * 26.2: 迁移到 DataComponents 系统。
+ * 原来的 NBT tag 匹配改为使用 DataComponents.CUSTOM_DATA + CustomData.matchedBy()。
+ */
 public class PartialNBTIngredient implements CustomIngredient {
-   private final Set<Item> items;
-   private final CompoundTag nbt;
-   private final NbtPredicate predicate;
-   public static final Identifier ID = Identifier.fromNamespaceAndPath("forge", "partial_nbt");
+    private final Set<Item> items;
+    private final CompoundTag nbt;
 
-   protected PartialNBTIngredient(Set<Item> items, CompoundTag nbt) {
-      if (items.isEmpty()) {
-         throw new IllegalArgumentException("Cannot create a PartialNBTIngredient with no items");
-      }
+    protected PartialNBTIngredient(Set<Item> items, CompoundTag nbt) {
+        if (items.isEmpty()) {
+            throw new IllegalArgumentException("Cannot create a PartialNBTIngredient with no items");
+        }
+        this.items = Collections.unmodifiableSet(items);
+        this.nbt = nbt;
+    }
 
-      this.items = Collections.unmodifiableSet(items);
-      this.nbt = nbt;
-      this.predicate = new NbtPredicate(nbt);
-   }
+    /**
+     * Creates a new ingredient matching any item from the list, containing the given NBT
+     */
+    public static PartialNBTIngredient of(CompoundTag nbt, ItemLike... items) {
+        return new PartialNBTIngredient(Arrays.stream(items).map(ItemLike::asItem).collect(Collectors.toSet()), nbt);
+    }
 
-   public static PartialNBTIngredient of(CompoundTag nbt, ItemLike... items) {
-      return new PartialNBTIngredient(Arrays.stream(items).<Item>map(ItemLike::asItem).collect(Collectors.toSet()), nbt);
-   }
+    /**
+     * Creates a new ingredient matching the given item, containing the given NBT
+     */
+    public static PartialNBTIngredient of(ItemLike item, CompoundTag nbt) {
+        return new PartialNBTIngredient(Set.of(item.asItem()), nbt);
+    }
 
-   public static PartialNBTIngredient of(ItemLike item, CompoundTag nbt) {
-      return new PartialNBTIngredient(Set.of(item.asItem()), nbt);
-   }
+    @Override
+    public boolean test(@Nullable ItemStack input) {
+        if (input == null)
+            return false;
+        if (!items.contains(input.getItem()))
+            return false;
+        // 26.2: 使用 CUSTOM_DATA component 进行 NBT 匹配
+        CustomData customData = input.get(DataComponents.CUSTOM_DATA);
+        return customData != null && customData.matchedBy(nbt);
+    }
 
-   public boolean test(ItemStack input) {
-      return input == null ? false : this.items.contains(input.getItem()) && this.predicate.matches(input);
-   }
+    @Override
+    public Stream<Holder<Item>> items() {
+        return items.stream().map(BuiltInRegistries.ITEM::wrapAsHolder);
+    }
 
-   public Stream<Holder<Item>> items() {
-      return this.items.stream().map(Item::builtInRegistryHolder);
-   }
+    /**
+     * 让材料格显示<b>带上要求 NBT 的</b>物品，而不是光秃秃的基础物品。
+     *
+     * <p>不覆写的话，父接口默认实现只会拿 {@link #items()} 里的裸物品去画 ——
+     * 对 TACZ 而言就是一把「空枪 ID」的 {@code tacz:modern_kinetic_gun}，
+     * 图标是缺省模型、名字也不对，玩家根本看不出要交什么。
+     *
+     * <p>这里把 {@code nbt} 塞进 {@code CUSTOM_DATA} 再交给显示层，
+     * 于是材料格会正确渲染成「柯尔特 M1892」本身。
+     * 这只影响<b>显示</b>，匹配逻辑仍由 {@link #test} 负责，两者互不干扰。
+     */
+    @Override
+    public SlotDisplay display() {
+        return new SlotDisplay.Composite(items.stream()
+                .map(item -> {
+                    ItemStack stack = new ItemStack(item);
+                    stack.set(DataComponents.CUSTOM_DATA, CustomData.of(nbt.copy()));
+                    return (SlotDisplay) new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(stack));
+                })
+                .toList());
+    }
 
-   public boolean requiresTesting() {
-      return true;
-   }
+    @Override
+    public boolean requiresTesting() {
+        return true;
+    }
 
-   public CustomIngredientSerializer<PartialNBTIngredient> getSerializer() {
-      return PartialNBTIngredient.Serializer.INSTANCE;
-   }
+    @Override
+    public CustomIngredientSerializer<?> getSerializer() {
+        return Serializer.INSTANCE;
+    }
 
-   public static class Serializer implements CustomIngredientSerializer<PartialNBTIngredient> {
-      public static final PartialNBTIngredient.Serializer INSTANCE = new PartialNBTIngredient.Serializer();
-      private static final MapCodec<PartialNBTIngredient> CODEC = fromJsonCodec();
-      private static final StreamCodec<RegistryFriendlyByteBuf, PartialNBTIngredient> STREAM_CODEC = StreamCodec.of(
-         (buffer, ingredient) -> {
-            buffer.writeVarInt(ingredient.items.size());
+    public static final Identifier ID = Identifier.fromNamespaceAndPath("forge", "partial_nbt");
 
-            for (Item item : ingredient.items) {
-               buffer.writeIdentifier(BuiltInRegistries.ITEM.getKey(item));
-            }
+    public static class Serializer implements CustomIngredientSerializer<PartialNBTIngredient> {
+        public static final Serializer INSTANCE = new Serializer();
 
-            buffer.writeNbt(ingredient.nbt);
-         },
-         buffer -> {
-            Set<Item> items = Stream.<Item>generate(() -> (Item)BuiltInRegistries.ITEM.getValue(buffer.readIdentifier()))
-               .limit(buffer.readVarInt())
-               .collect(Collectors.toSet());
-            CompoundTag nbt = buffer.readNbt();
-            return new PartialNBTIngredient(items, Objects.requireNonNull(nbt));
-         }
-      );
+        @Override
+        public Identifier getIdentifier() {
+            return ID;
+        }
 
-      public Identifier getIdentifier() {
-         return PartialNBTIngredient.ID;
-      }
+        @Override
+        public MapCodec<PartialNBTIngredient> getCodec() {
+            return RecordCodecBuilder.mapCodec(codec -> codec.group(
+                    BuiltInRegistries.ITEM.holderByNameCodec().listOf().fieldOf("items").forGetter(ing ->
+                            ing.items.stream().map(BuiltInRegistries.ITEM::wrapAsHolder).toList()),
+                    CustomData.COMPOUND_TAG_CODEC.fieldOf("nbt").forGetter(ing -> ing.nbt)
+            ).apply(codec, (holders, tag) -> new PartialNBTIngredient(
+                    holders.stream().map(Holder::value).collect(Collectors.toSet()), tag)));
+        }
 
-      public MapCodec<PartialNBTIngredient> getCodec() {
-         return CODEC;
-      }
-
-      public StreamCodec<RegistryFriendlyByteBuf, PartialNBTIngredient> getStreamCodec() {
-         return STREAM_CODEC;
-      }
-
-      private static MapCodec<PartialNBTIngredient> fromJsonCodec() {
-         return MapCodec.assumeMapUnsafe(ExtraCodecs.JSON.comapFlatMap(element -> {
-            try {
-               return DataResult.success(fromJson(element.getAsJsonObject()));
-            } catch (Exception e) {
-               return DataResult.error(e::getMessage);
-            }
-         }, PartialNBTIngredient.Serializer::toJson));
-      }
-
-      private static PartialNBTIngredient fromJson(JsonObject json) {
-         Set<Item> items;
-         if (json.has("item")) {
-            items = Set.of(CraftingHelper.getItem(GsonHelper.getAsString(json, "item"), true));
-         } else {
-            if (!json.has("items")) {
-               throw new JsonSyntaxException("Must set either 'item' or 'items'");
-            }
-
-            Builder<Item> builder = ImmutableSet.builder();
-            JsonArray itemArray = GsonHelper.getAsJsonArray(json, "items");
-
-            for (int i = 0; i < itemArray.size(); i++) {
-               builder.add(CraftingHelper.getItem(GsonHelper.convertToString(itemArray.get(i), "items[" + i + "]"), true));
-            }
-
-            items = builder.build();
-         }
-
-         if (!json.has("nbt")) {
-            throw new JsonSyntaxException("Missing nbt, expected to find a String or JsonObject");
-         }
-
-         CompoundTag nbt = CraftingHelper.getNBT(json.get("nbt"));
-         return new PartialNBTIngredient(items, nbt);
-      }
-
-      private static JsonElement toJson(PartialNBTIngredient ingredient) {
-         JsonObject json = new JsonObject();
-         json.addProperty("type", PartialNBTIngredient.ID.toString());
-         if (ingredient.items.size() == 1) {
-            json.addProperty("item", BuiltInRegistries.ITEM.getKey(ingredient.items.iterator().next()).toString());
-         } else {
-            JsonArray items = new JsonArray();
-            ingredient.items.stream().<Identifier>map(BuiltInRegistries.ITEM::getKey).sorted().forEach(name -> items.add(name.toString()));
-            json.add("items", items);
-         }
-
-         json.addProperty("nbt", ingredient.nbt.toString());
-         return json;
-      }
-   }
+        @Override
+        public StreamCodec<RegistryFriendlyByteBuf, PartialNBTIngredient> getStreamCodec() {
+            return StreamCodec.composite(
+                    ByteBufCodecs.holderRegistry(Registries.ITEM).apply(ByteBufCodecs.list()),
+                    ing -> ing.items.stream().map(BuiltInRegistries.ITEM::wrapAsHolder).toList(),
+                    ByteBufCodecs.TRUSTED_COMPOUND_TAG,
+                    ing -> ing.nbt,
+                    (holders, tag) -> new PartialNBTIngredient(
+                            holders.stream().map(Holder::value).collect(Collectors.toSet()), tag)
+            );
+        }
+    }
 }

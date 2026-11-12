@@ -1,9 +1,0 @@
-{
-  "slot": "cs2guns:attachments/slot/m4a1s_silencer_taix",
-  "model": "cs2guns:attachments/m4a1s_silencer_taix_geo",
-  "texture": "cs2guns:attachments/uv/m4a1s_silencer_taix",
-  "sounds": {
-    "install": "cs2guns:attachments/m4a1s_on",
-    "uninstall": "cs2guns:attachments/m4a1s_off"
-  }
-}

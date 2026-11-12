@@ -1,9 +1,0 @@
-{
-  "name": "cs2knife.knife.butterfly_knife_web.name",
-  "display": "cs2knife:butterfly_knife_web_display",
-  "data": "cs2knife:knife_data",
-  "tooltip": "cs2knife.tooltip.butterfly_knife_web.desc",
-  "type": "rpg",
-  "item_type": "modern_kinetic",
-  "sort": 99
-}

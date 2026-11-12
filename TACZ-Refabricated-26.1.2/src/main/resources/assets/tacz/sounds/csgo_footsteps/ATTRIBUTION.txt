@@ -1,3 +1,0 @@
-Footstep oggs extracted from PresenceFootsteps 1.13.3 (MIT).
-Source jar: PresenceFootsteps-1.13.3+26.1.jar
-Used only the mono run variants for concrete/deckwood/metalbar/gravel/sand/grass.

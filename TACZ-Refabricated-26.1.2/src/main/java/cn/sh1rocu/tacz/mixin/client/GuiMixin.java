@@ -3,14 +3,11 @@ package cn.sh1rocu.tacz.mixin.client;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.event.PreventsHotbarEvent;
 import com.tacz.guns.client.event.RenderCrosshairEvent;
-import com.tacz.guns.client.util.TaczClientDiagnostics;
 import com.tacz.guns.compat.immediatelyfast.ImmediatelyFastCompat;
-import com.tacz.guns.csgo.client.CsgoNametagHider;
-import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -19,61 +16,42 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Gui.class)
+import java.util.concurrent.atomic.AtomicBoolean;
+
+@Mixin(Hud.class)
 public class GuiMixin {
-   @Inject(method = "extractSlot", at = @At("HEAD"))
-   private void tacz$renderHotbarItemPre(
-      GuiGraphicsExtractor context, int x, int y, DeltaTracker deltaTracker, Player player, ItemStack stack, int seed, CallbackInfo ci
-   ) {
-      ImmediatelyFastCompat.renderHotbarItem(stack, true);
-   }
+    @Inject(method = "extractSlot", at = @At("HEAD"))
+    private void tacz$renderHotbarItemPre(GuiGraphicsExtractor context, int x, int y, DeltaTracker deltaTracker, Player player, ItemStack stack, int seed, CallbackInfo ci) {
+        ImmediatelyFastCompat.renderHotbarItem(stack, true);
+    }
 
-   @Inject(method = "extractSlot", at = @At("RETURN"))
-   private void tacz$renderHotbarItemPost(
-      GuiGraphicsExtractor context, int x, int y, DeltaTracker deltaTracker, Player player, ItemStack stack, int seed, CallbackInfo ci
-   ) {
-      ImmediatelyFastCompat.renderHotbarItem(stack, false);
-   }
+    @Inject(method = "extractSlot", at = @At("RETURN"))
+    private void tacz$renderHotbarItemPost(GuiGraphicsExtractor context, int x, int y, DeltaTracker deltaTracker, Player player, ItemStack stack, int seed, CallbackInfo ci) {
+        ImmediatelyFastCompat.renderHotbarItem(stack, false);
+    }
 
-   @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-   private void tacz$onRender(GuiGraphicsExtractor context, DeltaTracker deltaTracker, CallbackInfo ci) {
-      AtomicBoolean cancelled = new AtomicBoolean(false);
-      PreventsHotbarEvent.onRenderHotbarEvent(cancelled);
-      if (cancelled.get()) {
-         ci.cancel();
-      }
-   }
-
-   @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-   private void tacz$renderCrosshair(GuiGraphicsExtractor context, DeltaTracker deltaTracker, CallbackInfo ci) {
-      RenderCrosshairEvent.onRenderOverlay(context, Minecraft.getInstance().getWindow());
-      LocalPlayer player = Minecraft.getInstance().player;
-      if (player != null) {
-         if (IGun.mainHandHoldGun(player)) {
-            TaczClientDiagnostics.infoEvery("crosshair", "cancel-vanilla", 2000L, "overlay called and vanilla crosshair cancelled");
+    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+    private void tacz$onRender(GuiGraphicsExtractor context, DeltaTracker deltaTracker, CallbackInfo ci) {
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        PreventsHotbarEvent.onRenderHotbarEvent(cancelled);
+        if (cancelled.get()) {
             ci.cancel();
-         }
-      }
-   }
+        }
+    }
 
-   @Inject(method = "extractPlayerHealth", at = @At("HEAD"), cancellable = true)
-   private void tacz$hideCsgoVanillaHealth(CallbackInfo ci) {
-      if (CsgoNametagHider.matchActive()) {
-         ci.cancel();
-      }
-   }
+    // 需要渲染枪械准心时取消原版渲染
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    private void tacz$renderCrosshair(GuiGraphicsExtractor context, DeltaTracker deltaTracker, CallbackInfo ci) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        if (!IGun.mainHandHoldGun(player)) {
+            return;
+        }
 
-   @Inject(method = "extractFood", at = @At("HEAD"), cancellable = true)
-   private void tacz$hideCsgoVanillaFood(CallbackInfo ci) {
-      if (CsgoNametagHider.matchActive()) {
-         ci.cancel();
-      }
-   }
+        RenderCrosshairEvent.onRenderOverlay(context, Minecraft.getInstance().getWindow());
 
-   @Inject(method = "extractAirBubbles", at = @At("HEAD"), cancellable = true)
-   private void tacz$hideCsgoVanillaAir(CallbackInfo ci) {
-      if (CsgoNametagHider.matchActive()) {
-         ci.cancel();
-      }
-   }
+        ci.cancel();
+    }
 }

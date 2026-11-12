@@ -1,42 +1,42 @@
 package com.tacz.guns.client.input;
 
 import cn.sh1rocu.tacz.api.event.InputEvent;
-import com.mojang.blaze3d.platform.InputConstants.Type;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
-import com.tacz.guns.util.InputExtraCheck;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
+
+import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
 @Environment(EnvType.CLIENT)
 public class InspectKey {
-   public static final KeyMapping INSPECT_KEY = new KeyMapping("key.tacz.inspect.desc", Type.KEYSYM, 72, TaczKeyCategory.CATEGORY);
+    public static final KeyMapping INSPECT_KEY = new KeyMapping("key.tacz.inspect.desc",
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_H,
+            TaCZKeyCategory.TACZ);
 
-   public static void onInspectPress(InputEvent.Key event) {
-      if (InputExtraCheck.isInGame() && event.getAction() == 1 && INSPECT_KEY.matches(new KeyEvent(event.getKey(), event.getScanCode(), event.getModifiers()))) {
-         LocalPlayer player = Minecraft.getInstance().player;
-         if (player == null || player.isSpectator()) {
-            return;
-         }
+    public static void onInspectPress(InputEvent.Key event) {
+        if (isInGame() && event.getAction() == InputConstants.PRESS && INSPECT_KEY.matches(InputConstants.Type.KEYBOARD.getOrCreate(event.getKey()))) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player == null || player.isSpectator()) {
+                return;
+            }
+            IClientPlayerGunOperator.fromLocalPlayer(player).inspect();
+        }
+    }
 
-         IClientPlayerGunOperator.fromLocalPlayer(player).inspect();
-      }
-   }
-
-   public static boolean onInspectControllerPress(boolean isPress) {
-      if (InputExtraCheck.isInGame() && isPress) {
-         LocalPlayer player = Minecraft.getInstance().player;
-         if (player != null && !player.isSpectator()) {
+    public static boolean onInspectControllerPress(boolean isPress) {
+        if (isInGame() && isPress) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player == null || player.isSpectator()) {
+                return false;
+            }
             IClientPlayerGunOperator.fromLocalPlayer(player).inspect();
             return true;
-         } else {
-            return false;
-         }
-      } else {
-         return false;
-      }
-   }
+        }
+        return false;
+    }
 }

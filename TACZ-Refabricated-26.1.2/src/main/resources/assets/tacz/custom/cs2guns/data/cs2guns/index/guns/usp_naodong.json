@@ -1,9 +1,0 @@
-{
-  "name": "cs2guns.gun.usp_naodong.name",
-  "display": "cs2guns:usp_naodong_display",
-  "data": "cs2guns:cs_usp_data",
-  "tooltip": "cs2guns.gun.usp_naodong.desc",
-  "type": "pistol",
-  "item_type": "modern_kinetic",
-  "sort": 10
-}

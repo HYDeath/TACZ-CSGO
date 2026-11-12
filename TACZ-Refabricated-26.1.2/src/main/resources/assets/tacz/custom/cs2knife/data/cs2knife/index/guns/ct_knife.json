@@ -1,9 +1,0 @@
-{
-  "name": "cs2knife.knife.ct_knife.name",
-  "display": "cs2knife:ct_knife_display",
-  "data": "cs2knife:knife_data",
-  "tooltip": "cs2knife.knife.ct_knife.desc",
-  "type": "rpg",
-  "item_type": "modern_kinetic",
-  "sort":10
-}

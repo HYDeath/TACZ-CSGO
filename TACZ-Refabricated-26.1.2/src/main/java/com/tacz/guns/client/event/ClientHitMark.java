@@ -19,61 +19,56 @@ import net.minecraft.world.entity.LivingEntity;
 
 @Environment(EnvType.CLIENT)
 public class ClientHitMark {
-   public static long lastHitTimestamp = 0L;
-   public static float damageAmount = 0.0F;
+    public static long lastHitTimestamp = 0;
+    public static float damageAmount = 0;
 
-   public static void onEntityHurt(EntityHurtByGunEvent.Post event) {
-      LogicalSide logicalSide = event.getLogicalSide();
-      if (logicalSide == LogicalSide.CLIENT) {
-         LivingEntity attacker = event.getAttacker();
-         LocalPlayer player = Minecraft.getInstance().player;
-         Entity hurtEntity = event.getHurtEntity();
-         if (player != null && player.equals(attacker) && hurtEntity != null) {
+    public static void onEntityHurt(EntityHurtByGunEvent.Post event) {
+        LogicalSide logicalSide = event.getLogicalSide();
+        if (logicalSide != LogicalSide.CLIENT) {
+            return;
+        }
+        LivingEntity attacker = event.getAttacker();
+        LocalPlayer player = Minecraft.getInstance().player;
+        Entity hurtEntity = event.getHurtEntity();
+        if (player != null && player.equals(attacker) && hurtEntity != null) {
             Identifier gunId = event.getGunId();
             Identifier gunDisplayId = event.getGunDisplayId();
             RenderCrosshairEvent.markHitTimestamp();
             if (event.isHeadShot()) {
-               RenderCrosshairEvent.markHeadShotTimestamp();
-               TimelessAPI.getGunDisplay(gunDisplayId, gunId).ifPresent(index -> SoundPlayManager.playHeadHitSound(player, index));
+                RenderCrosshairEvent.markHeadShotTimestamp();
+                TimelessAPI.getGunDisplay(gunDisplayId, gunId).ifPresent(index -> SoundPlayManager.playHeadHitSound(player, index));
             } else {
-               TimelessAPI.getGunDisplay(gunDisplayId, gunId).ifPresent(index -> SoundPlayManager.playFleshHitSound(player, index));
+                TimelessAPI.getGunDisplay(gunDisplayId, gunId).ifPresent(index -> SoundPlayManager.playFleshHitSound(player, index));
             }
 
             if (hurtEntity instanceof TargetMinecart) {
-               if (System.currentTimeMillis() - lastHitTimestamp < RenderConfig.DAMAGE_COUNTER_RESET_TIME.get().intValue()) {
-                  damageAmount = damageAmount + event.getAmount();
-               } else {
-                  damageAmount = event.getAmount();
-               }
+                if (System.currentTimeMillis() - lastHitTimestamp < RenderConfig.DAMAGE_COUNTER_RESET_TIME.get()) {
+                    damageAmount += event.getAmount();
+                } else {
+                    damageAmount = event.getAmount();
+                }
+                float distance = player.distanceTo(event.getHurtEntity());
+                player.sendOverlayMessage(Component.translatable("message.tacz.target_minecart.hit", String.format("%.1f", damageAmount), String.format("%.2f", distance)));
 
-               float distance = player.distanceTo(event.getHurtEntity());
-               Minecraft.getInstance()
-                  .gui
-                  .setOverlayMessage(
-                     Component.translatable(
-                        "message.tacz.target_minecart.hit", new Object[]{String.format("%.1f", damageAmount), String.format("%.2f", distance)}
-                     ),
-                     true
-                  );
-               lastHitTimestamp = System.currentTimeMillis();
+                lastHitTimestamp = System.currentTimeMillis();
             }
-         }
-      }
-   }
+        }
+    }
 
-   public static void onEntityKill(EntityKillByGunEvent event) {
-      LogicalSide logicalSide = event.getLogicalSide();
-      if (logicalSide == LogicalSide.CLIENT) {
-         LivingEntity attacker = event.getAttacker();
-         LocalPlayer player = Minecraft.getInstance().player;
-         if (player != null && player.equals(attacker)) {
+    public static void onEntityKill(EntityKillByGunEvent event) {
+        LogicalSide logicalSide = event.getLogicalSide();
+        if (logicalSide != LogicalSide.CLIENT) {
+            return;
+        }
+        LivingEntity attacker = event.getAttacker();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && player.equals(attacker)) {
             RenderCrosshairEvent.markKillTimestamp();
             KillAmountOverlay.markTimestamp();
             TimelessAPI.getGunDisplay(event.getGunDisplayId(), event.getGunId()).ifPresent(index -> SoundPlayManager.playKillSound(player, index));
             if (event.isHeadShot()) {
-               RenderCrosshairEvent.markHeadShotTimestamp();
+                RenderCrosshairEvent.markHeadShotTimestamp();
             }
-         }
-      }
-   }
+        }
+    }
 }

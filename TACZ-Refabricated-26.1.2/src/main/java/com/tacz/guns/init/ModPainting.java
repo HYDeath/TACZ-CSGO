@@ -1,10 +1,13 @@
 package com.tacz.guns.init;
 
+/**
+ * 26.2: PaintingVariant is now fully data-driven (registered via datapack JSON).
+ * The painting variants should be defined in data/tacz/painting_variant/ directory.
+ * This class is kept as a no-op placeholder.
+ */
 public class ModPainting {
     public static void init() {
-
+        // Painting variants are now data-driven in MC 26.2+
+        // Register via data/tacz/painting_variant/blood_strike_1.json
     }
-
-    // 26.1.2: PaintingVariant 改为数据驱动注册表，已通过
-    // data/tacz/painting_variant/blood_strike_1.json 注册，placeable 标签才能正确绑定。
 }

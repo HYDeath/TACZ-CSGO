@@ -1,29 +1,27 @@
 package com.tacz.guns.block.entity;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
+import com.tacz.guns.GunMod;
 import com.tacz.guns.init.ModBlocks;
-import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+
+import java.util.Set;
 
 import static com.tacz.guns.block.StatueBlock.FACING;
 
 public class StatueBlockEntity extends BlockEntity {
-    public static final BlockEntityType<StatueBlockEntity> TYPE = FabricBlockEntityTypeBuilder.create(StatueBlockEntity::new, ModBlocks.STATUE).build();
+    public static final BlockEntityType<StatueBlockEntity> TYPE = new BlockEntityType<>(StatueBlockEntity::new, Set.of(ModBlocks.STATUE));
     private static final String ITEM_TAG = "Item";
     private ItemStack gunItem = ItemStack.EMPTY;
 
@@ -61,42 +59,61 @@ public class StatueBlockEntity extends BlockEntity {
     }
 
     public void dropItem() {
+        this.dropItem(this.getBlockState(), true);
+    }
+
+    private void dropItem(BlockState state, boolean notify) {
         if (!gunItem.isEmpty() && level != null) {
-            Direction direction = getBlockState().getValue(FACING);
-            Block.popResource(level, worldPosition.relative(direction).above(), gunItem);
+            // 移除回调中的方块状态应使用调用方给出的旧状态，而不是世界里可能已替换的状态。
+            Direction direction = state.hasProperty(FACING) ? state.getValue(FACING) : Direction.NORTH;
+            ItemStack dropped = this.gunItem;
             this.gunItem = ItemStack.EMPTY;
-            if (level != null) {
-                BlockState state = level.getBlockState(worldPosition);
-                level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_ALL);
+            Block.popResource(level, worldPosition.relative(direction).above(), dropped);
+            if (notify) {
+                BlockState current = level.getBlockState(worldPosition);
+                level.sendBlockUpdated(worldPosition, current, current, Block.UPDATE_ALL);
+                this.setChanged();
             }
-            this.setChanged();
         }
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        this.gunItem = input.read(ITEM_TAG, CompoundTag.CODEC).map(ItemNbt::load).orElse(ItemStack.EMPTY);
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level != null && !level.isClientSide()) {
+            // 方块即将消失，不必向客户端发送一次内容物变化包。
+            this.dropItem(state, false);
+        }
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        output.store(ITEM_TAG, CompoundTag.CODEC, ItemNbt.save(gunItem));
+    public void loadAdditional(net.minecraft.world.level.storage.ValueInput input) {
+        // 26.2 data migration: ItemStack.OPTIONAL_CODEC may fail on legacy NBT data
+        // where Item was stored as COMPOUND instead of the new string-based format.
+        // Gracefully handle both formats.
+        try {
+            this.gunItem = input.read(ITEM_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        } catch (Exception e) {
+            GunMod.LOGGER.warn("Failed to load statue gun item (legacy format?), resetting to empty", e);
+            this.gunItem = ItemStack.EMPTY;
+        }
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = super.getUpdateTag(registries);
-        tag.put(ITEM_TAG, ItemNbt.save(gunItem));
+    protected void saveAdditional(net.minecraft.world.level.storage.ValueOutput output) {
+                output.store(ITEM_TAG, ItemStack.OPTIONAL_CODEC, gunItem);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider provider) {
+        CompoundTag tag = super.getUpdateTag(provider);
+        ItemStack.OPTIONAL_CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, gunItem)
+                .result().ifPresent(t -> tag.put(ITEM_TAG, t));
         return tag;
     }
 
-    // TODO
-//    @Override
-//    public AABB getRenderBoundingBox() {
-//        return new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 2, 2));
-//    }
+    // In Minecraft 26.2+, getRenderBoundingBox() is handled differently
+    // Rendering bounds are now typically managed through BlockEntityRenderers
 
     @Override
     public Packet<ClientGamePacketListener> getUpdatePacket() {

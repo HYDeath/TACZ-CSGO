@@ -1,9 +1,0 @@
-{
-  "name": "cs2guns.gun.glock_17_hz.name",
-  "display": "cs2guns:glock_17_hz_display",
-  "data": "cs2guns:cs_glock_data",
-  "tooltip": "cs2guns.gun.glock_17_hz.desc",
-  "type": "pistol",
-  "item_type": "modern_kinetic",
-  "sort": 10
-}

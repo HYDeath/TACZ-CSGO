@@ -21,6 +21,7 @@ import org.slf4j.MarkerFactory;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class LootInjectionManager extends SimplePreparableReloadListener<Map<Identifier, List<JsonElement>>> implements IdentifiableResourceReloadListener {
     private final Map<Identifier, List<LootTableInjection>> injections = Maps.newHashMap();
@@ -53,6 +54,16 @@ public class LootInjectionManager extends SimplePreparableReloadListener<Map<Ide
 
     public List<LootTableInjection> getInjections(Identifier lootTable) {
         return injections.getOrDefault(lootTable, Collections.emptyList());
+    }
+
+    /**
+     * 所有被声明为注入目标的战利品表 ID。
+     *
+     * <p>{@code injections} 本就以目标表 ID 为键，这里直接暴露键集即可，
+     * 无需额外维护状态。返回不可变视图，防止调用方误改。</p>
+     */
+    public Set<Identifier> getInjectionTargets() {
+        return Collections.unmodifiableSet(injections.keySet());
     }
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "loot_injection_loader");

@@ -1,24 +1,32 @@
 package cn.sh1rocu.tacz.util.forge;
 
-import cn.sh1rocu.tacz.util.ItemNbt;
-import cn.sh1rocu.tacz.util.BufUtil;
-import com.google.gson.JsonObject;
-import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredient;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredientSerializer;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
+/**
+ * 26.2: 迁移到 DataComponents 系统。
+ * 原来的 NBT tag 比较改为使用 ItemStack.isSameItemSameComponents()。
+ */
 public class StrictNBTIngredient implements CustomIngredient {
     private final ItemStack stack;
 
@@ -27,32 +35,30 @@ public class StrictNBTIngredient implements CustomIngredient {
     }
 
     /**
-     * Creates a new ingredient matching the given stack and tag
+     * Creates a new ingredient matching the given stack and components
      */
     public static StrictNBTIngredient of(ItemStack stack) {
         return new StrictNBTIngredient(stack);
     }
 
     @Override
-    public boolean test(ItemStack input) {
+    public boolean test(@Nullable ItemStack input) {
         if (input == null)
             return false;
-        //Can't use areItemStacksEqualUsingNBTShareTag because it compares stack size as well
-        return this.stack.getItem() == input.getItem() && this.stack.getDamageValue() == input.getDamageValue() && areShareTagsEqual(this.stack, input);
-    }
-
-    private static boolean areShareTagsEqual(ItemStack stack, ItemStack other) {
-        CompoundTag shareTagA = ItemNbt.getTag(stack);
-        CompoundTag shareTagB = ItemNbt.getTag(other);
-        if (shareTagA == null)
-            return shareTagB == null;
-        else
-            return shareTagB != null && shareTagA.equals(shareTagB);
+        return ItemStack.isSameItemSameComponents(this.stack, input);
     }
 
     @Override
     public Stream<Holder<Item>> items() {
-        return Stream.of(stack.getItem().builtInRegistryHolder());
+        return stack.isEmpty() ? Stream.empty() : Stream.of(stack.typeHolder());
+    }
+
+    @Override
+    public SlotDisplay display() {
+        if (stack.isEmpty()) {
+            return SlotDisplay.Empty.INSTANCE;
+        }
+        return new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(stack.copy()));
     }
 
     @Override
@@ -61,7 +67,7 @@ public class StrictNBTIngredient implements CustomIngredient {
     }
 
     @Override
-    public CustomIngredientSerializer<StrictNBTIngredient> getSerializer() {
+    public CustomIngredientSerializer<?> getSerializer() {
         return Serializer.INSTANCE;
     }
 
@@ -70,21 +76,24 @@ public class StrictNBTIngredient implements CustomIngredient {
     public static class Serializer implements CustomIngredientSerializer<StrictNBTIngredient> {
         public static final Serializer INSTANCE = new Serializer();
 
-        private static final MapCodec<StrictNBTIngredient> CODEC = MapCodec.assumeMapUnsafe(ExtraCodecs.JSON.comapFlatMap(
-                element -> {
-                    try {
-                        return DataResult.success(fromJson(element.getAsJsonObject()));
-                    } catch (Exception e) {
-                        return DataResult.error(e::getMessage);
-                    }
-                },
-                Serializer::toJson
-        ));
-
-        private static final StreamCodec<RegistryFriendlyByteBuf, StrictNBTIngredient> STREAM_CODEC = StreamCodec.of(
-                (buffer, ingredient) -> BufUtil.writeItem(buffer, ingredient.stack),
-                buffer -> new StrictNBTIngredient(BufUtil.readItem(buffer))
-        );
+        private static final MapCodec<StrictNBTIngredient> LEGACY_ITEMS_CODEC = RecordCodecBuilder.mapCodec(codec -> codec.group(
+                BuiltInRegistries.ITEM.holderByNameCodec().listOf().optionalFieldOf("items", List.of()).forGetter(ing ->
+                        ing.stack.isEmpty() ? List.of() : List.of(ing.stack.typeHolder())),
+                BuiltInRegistries.ITEM.holderByNameCodec().optionalFieldOf("id").forGetter(ing ->
+                        ing.stack.isEmpty() ? Optional.empty() : Optional.of(ing.stack.typeHolder())),
+                CustomData.COMPOUND_TAG_CODEC.optionalFieldOf("nbt").forGetter(ing -> {
+                    CustomData data = ing.stack.get(DataComponents.CUSTOM_DATA);
+                    return data != null ? Optional.of(data.copyTag()) : Optional.empty();
+                })
+        ).apply(codec, (holders, idOpt, tagOpt) -> {
+            Holder<Item> holder = !holders.isEmpty() ? holders.getFirst() : idOpt.orElse(null);
+            if (holder == null || holder.value() == Items.AIR) {
+                throw new IllegalArgumentException("Cannot create a StrictNBTIngredient with no valid item");
+            }
+            ItemStack stack = new ItemStack(holder.value());
+            tagOpt.ifPresent(tag -> stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag)));
+            return new StrictNBTIngredient(stack);
+        }));
 
         @Override
         public Identifier getIdentifier() {
@@ -93,26 +102,12 @@ public class StrictNBTIngredient implements CustomIngredient {
 
         @Override
         public MapCodec<StrictNBTIngredient> getCodec() {
-            return CODEC;
+            return LEGACY_ITEMS_CODEC;
         }
 
         @Override
         public StreamCodec<RegistryFriendlyByteBuf, StrictNBTIngredient> getStreamCodec() {
-            return STREAM_CODEC;
-        }
-
-        private static StrictNBTIngredient fromJson(JsonObject json) {
-            return new StrictNBTIngredient(CraftingHelper.getItemStack(json, true));
-        }
-
-        private static JsonObject toJson(StrictNBTIngredient ingredient) {
-            JsonObject json = new JsonObject();
-            json.addProperty("type", ID.toString());
-            json.addProperty("item", BuiltInRegistries.ITEM.getKey(ingredient.stack.getItem()).toString());
-            json.addProperty("count", ingredient.stack.getCount());
-            if (ItemNbt.hasTag(ingredient.stack))
-                json.addProperty("nbt", ItemNbt.getTag(ingredient.stack).toString());
-            return json;
+            return ItemStack.OPTIONAL_STREAM_CODEC.map(StrictNBTIngredient::new, ing -> ing.stack);
         }
     }
 }

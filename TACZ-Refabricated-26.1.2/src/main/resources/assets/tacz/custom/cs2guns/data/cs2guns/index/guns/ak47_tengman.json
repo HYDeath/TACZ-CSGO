@@ -1,9 +1,0 @@
-{
-    "name": "cs2guns.gun.ak47_tengman.name",
-    "display": "cs2guns:ak47_tengman_display",
-    "data": "cs2guns:cs_ak_data",
-    "tooltip": "cs2guns.gun.ak47_tengman.desc",
-    "type": "rifle",
-    "item_type": "modern_kinetic",
-    "sort": 11
-}
