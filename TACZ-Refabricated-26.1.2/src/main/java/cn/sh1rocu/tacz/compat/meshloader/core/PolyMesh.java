@@ -1,5 +1,6 @@
 package cn.sh1rocu.tacz.compat.meshloader.core;
 
+import cn.sh1rocu.tacz.compat.meshloader.config.MeshyConfig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -8,6 +9,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraftforge.common.ForgeConfigSpec;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -18,21 +20,9 @@ import org.joml.Matrix4f;
  * 以裸坐标写入，{@code setNormal} <b>不再</b>传 Pose（26.2 的
  * {@code setNormal(Pose,FFF)} 会再乘一次法线矩阵）。</p>
  *
- * <h2>镜像绕序（下游 1.21.11 分支审查 A10，2026-08-31 采纳）</h2>
- * <p>位置烘焙做了 Y 轴镜像（{@code FLIP_MODEL_Y}），单轴镜像 det&lt;0 ⇒ 每个面的
- * 正反面互换。上游 TML 原始代码<b>不</b>反转发射绕序，于是「烘焙法线朝外」与
- * 「gl_FrontFacing 判为背面」同时成立 —— 原版管线不受影响（GPU 路径
- * NO_CARDINAL_LIGHTING 不读法线；两条路径的 RenderType 均不剔除背面），但光影包
- * 常见的 {@code normal *= gl_FrontFacing ? 1 : -1} 双面自洽写法会把朝外法线取反，
- * 高光/反射跑到错误一侧。修复对照物是本仓 {@code BedrockPolygon}：mirror 时
- * <b>反转顶点顺序</b> + 翻转被镜像轴的法线分量 —— poly_mesh 此前只做了后半截。
- * 绕序反转后：变换后绕序叉积 = det(D)·D·n 再取反 = +D·n = 烘焙法线，两者一致。
- * 无光影视觉零变化（无剔除 + 法线值不变），因此默认开启；
- * {@code MeshPolyMirrorReverseWinding=false} 可回退。</p>
- *
  * <p>三角形按上游 TML 语义展开为「第 4 顶点重复第 3 顶点」的退化 quad
  * （QUADS 拓扑下的标准三角形表达）。纯三角网格因此多付 ~33% 顶点；
- * 导入期三角形配对是后续性能方向（docs/investigations/TML_PERF_DIRECTIONS_2026_08_29.md 方向 2），
+ * 导入期三角形配对是后续性能方向（docs/TML_PERF_DIRECTIONS_2026_08_29.md 方向 2），
  * 本轮保持与上游一致的展开方式，先保正确性。</p>
  *
  * <p>移植自 VellEagle/TacZMeshLoader 1.21.1_fabric (GPL-3.0)。</p>
@@ -44,6 +34,17 @@ public class PolyMesh {
     private static final boolean FLIP_MODEL_Y       = true;
     private static final boolean FLIP_UV_V          = true;
 
+    /**
+     * 位置翻转对法线的效果 = 逐分量乘上翻转符号（{@code D * n}，D=diag(sx,sy,sz)）。
+     * 这是「镜像后该面的朝外法线」，与 {@code BedrockPolygon} 对 mirror 的处理同构
+     * （那边是 {@code normal.mul(-1,1,1)} + 反转顶点顺序）。
+     */
+    private static final float NORMAL_SX = FLIP_MODEL_X ? -1f : 1f;
+    private static final float NORMAL_SY = FLIP_MODEL_Y ? -1f : 1f;
+    private static final float NORMAL_SZ = 1f;
+    /** 翻转了奇数个轴 = 镜像 ⇒ 绕序与法线的一致性需要开关介入（见下面三个配置项）。 */
+    private static final boolean MIRROR = (NORMAL_SX * NORMAL_SY * NORMAL_SZ) < 0f;
+
     private final float[] bakedX, bakedY, bakedZ;
     private final float[] bakedNX, bakedNY, bakedNZ;
     private final float[] bakedU, bakedV;
@@ -51,17 +52,6 @@ public class PolyMesh {
 
     public PolyMesh(JsonObject meshObj, float texWidth, float texHeight, float[] absPivot) {
         float pivotX = absPivot[0], pivotY = absPivot[1], pivotZ = absPivot[2];
-
-        // 构造期读一次配置（PolyMeshSupport 的解析缓存以 geo 为键，改配置需资源重载生效）。
-        final boolean reverseWinding = readToggle(
-                cn.sh1rocu.tacz.compat.meshloader.config.MeshyConfig.POLY_MIRROR_REVERSE_WINDING, true);
-        final boolean invertNormals = readToggle(
-                cn.sh1rocu.tacz.compat.meshloader.config.MeshyConfig.POLY_INVERT_NORMALS, false);
-        final boolean preferPackNormals = readToggle(
-                cn.sh1rocu.tacz.compat.meshloader.config.MeshyConfig.POLY_PREFER_PACK_NORMALS, false);
-        // 位置做了奇数次轴镜像才需要反转绕序（当前 Y 一次 = 奇数）。
-        final boolean mirrored = FLIP_MODEL_X ^ FLIP_MODEL_Y;
-        final boolean reverse = mirrored && reverseWinding;
 
         boolean normalizedUvs = meshObj.has("normalized_uvs") && meshObj.get("normalized_uvs").getAsBoolean();
         float[][] positions = parse2DArray(meshObj.getAsJsonArray("positions"), 3);
@@ -80,17 +70,73 @@ public class PolyMesh {
         this.bakedNX = new float[totalVerts]; this.bakedNY = new float[totalVerts]; this.bakedNZ = new float[totalVerts];
         this.bakedU  = new float[totalVerts]; this.bakedV  = new float[totalVerts];
 
+        // 配置要到客户端 init 才被赋值；解析线程万一线程跑在它前面（或有人在服务端/数据生成里
+        // 直接调 parseMeshMapFromJson），这些静态字段还是 null —— 宁可按声明的默认值烘，也别抛
+        // NPE 把整个 mesh 丢掉（loader 那边 catch 掉之后的症状是「枪没有 poly 部件」+ 一行 WARN）。
+        // 三个开关都在 PolyMesh 构造期读一次 ⇒ 改了要重载资源（F3+T）才生效，见 `docs/MESH_LOADER.md` §5.7。
+        // 枪包给了 normals 数组才有得选，没有就只能平面着色（parse2DArray 对缺失返回空数组）；
+        // 并且要求每个面引用的法线索引都在范围内 —— 少一个元素就整体退回平面着色，而不是在
+        // 烘焙中途抛 AIOOBE（这个构造函数在模型解析线程上跑，抛出 = 整个 mesh 丢失）。
+        boolean preferPackNormals = flag(MeshyConfig.POLY_PREFER_PACK_NORMALS, false)
+                && normals != null && normals.length > 0;
+        if (preferPackNormals) {
+            for (int[][] poly : polys) {
+                for (int[] vi : poly) {
+                    if (vi[1] < 0 || vi[1] >= normals.length) {
+                        preferPackNormals = false;
+                        break;
+                    }
+                }
+                if (!preferPackNormals) {
+                    break;
+                }
+            }
+        }
+        // 整个模型用同一组开关，逐项读配置没有意义（这个循环是 O(面数)）。
+        boolean reverseWinding = MIRROR && flag(MeshyConfig.POLY_MIRROR_REVERSE_WINDING, true);
+        float nSign = flag(MeshyConfig.POLY_INVERT_NORMALS, false) ? -1f : 1f;
+        // 面里最多几个顶点：不逐面 new（这个循环在每个模型的每个 mesh 上跑）。
+        int maxFaceVerts = 4;
+        for (int[][] poly : polys) {
+            if (poly.length > maxFaceVerts) {
+                maxFaceVerts = poly.length;
+            }
+        }
+        int[] faceOrder = new int[maxFaceVerts];
+
         int vIdx = 0;
         for (int[][] poly : polys) {
             if (poly.length < 3) {
                 continue;
             }
-            // 平坦法线：从【原始顶点顺序】求叉积（绕序反转不影响它 ——
-            // 详见类注释的数学推导，反转后两者恰好自洽）。
+            // 发射顺序。三角形要按 QUADS 拓扑展开成「第 4 顶点重复第 3 顶点」；
+            // 需要反绕序时（镜像 + MeshPolyMirrorReverseWinding）整体倒过来即可 ——
+            // 三角形展开后 [0,1,2,2] 反过来是 [2,2,1,0]，退化三角形在前，
+            // 有效三角形 (2,1,0) 的朝向正好相反 ✓。
+            int drawCount = (poly.length == 3) ? 4 : poly.length;
+            int[] order = faceOrder;
+            if (poly.length == 3) {
+                order[0] = 0; order[1] = 1; order[2] = 2; order[3] = 2;
+            } else {
+                for (int i = 0; i < drawCount; i++) {
+                    order[i] = i;
+                }
+            }
+            if (reverseWinding) {
+                for (int a = 0, b = drawCount - 1; a < b; a++, b--) {
+                    int t = order[a]; order[a] = order[b]; order[b] = t;
+                }
+            }
+
+            // 平面法线：始终从**原始（未翻转）顺序**的前三个顶点求叉积，再乘翻转符号
+            // （见 NORMAL_SX 的注释）。发射顺序反过来只影响「哪一面算正面」，不影响朝外方向，
+            // 所以这里刻意**不**跟着 faceOrder 走 —— 跟着走等于把 D 乘两遍，法线会翻回错误的一侧。
             float faceNx = 0, faceNy = 0, faceNz = 0;
-            boolean faceDegenerate = true;
-            {
-                float[] v0 = positions[poly[0][0]], v1 = positions[poly[1][0]], v2 = positions[poly[2][0]];
+            boolean usePackNormals = preferPackNormals;
+            if (!usePackNormals) {
+                float[] v0 = positions[poly[0][0]];
+                float[] v1 = positions[poly[1][0]];
+                float[] v2 = positions[poly[2][0]];
                 float ux = v1[0] - v0[0], uy = v1[1] - v0[1], uz = v1[2] - v0[2];
                 float vx = v2[0] - v0[0], vy = v2[1] - v0[1], vz = v2[2] - v0[2];
                 faceNx = uy * vz - uz * vy;
@@ -101,62 +147,38 @@ public class PolyMesh {
                     faceNx /= len;
                     faceNy /= len;
                     faceNz /= len;
-                    faceDegenerate = false;
+                } else {
+                    // 退化面（三点共线）：叉积给不出方向。留零向量在光影里 normalize() 会出 NaN
+                    // （表现是这一面带随机高光），所以退回枪包的逐顶点法线，实在没有就写一个
+                    // 确定方向 —— 面积为 0 的面画不出像素，方向不影响外观。
+                    usePackNormals = normals != null && normals.length > 0;
+                    if (!usePackNormals) {
+                        faceNx = 0f; faceNy = NORMAL_SY; faceNz = 0f;
+                    }
                 }
             }
-            int drawCount = (poly.length == 3) ? 4 : poly.length;
             for (int i = 0; i < drawCount; i++) {
-                // 绕序反转 = 发射序整体倒过来（quad 的逆循环仍是同一个 quad）。
-                int emitIdx = reverse ? (drawCount - 1 - i) : i;
-                int srcIdx = (poly.length == 3 && emitIdx == 3) ? 2 : emitIdx;
-                int[] vi = poly[srcIdx];
+                int[] vi = poly[order[i]];
                 float[] pos = positions[vi[0]];
                 float[] uv = uvs[vi[2]];
                 bakedX[vIdx] = (FLIP_MODEL_X ? -(pos[0] - pivotX) : (pos[0] - pivotX)) / 16.0f;
                 bakedY[vIdx] = (FLIP_MODEL_Y ? -(pos[1] - pivotY) : (pos[1] - pivotY)) / 16.0f;
                 bakedZ[vIdx] = (pos[2] - pivotZ) / 16.0f;
-
-                float nx, ny, nz;
-                float[] packNormal = (vi[1] >= 0 && vi[1] < normals.length && normals[vi[1]].length >= 3)
-                        ? normals[vi[1]] : null;
-                if (preferPackNormals && packNormal != null) {
-                    // 枪包自带的（可平滑）法线。上游 FORCE_FLAT_SHADING 恒 true，
-                    // normals 数组解析后从不消费 —— 曲面在光影下呈棱角状高光（审查 A10 第二条）。
-                    nx = packNormal[0]; ny = packNormal[1]; nz = packNormal[2];
-                } else if (!faceDegenerate) {
-                    nx = faceNx; ny = faceNy; nz = faceNz;
-                } else if (packNormal != null) {
-                    // 三点共线的退化面：叉积为零向量，光影里 normalize() 出 NaN
-                    // （表现为随机高光）。退回枪包法线。
-                    nx = packNormal[0]; ny = packNormal[1]; nz = packNormal[2];
+                if (usePackNormals) {
+                    float[] n = normals[vi[1]];
+                    bakedNX[vIdx] = nSign * NORMAL_SX * n[0];
+                    bakedNY[vIdx] = nSign * NORMAL_SY * n[1];
+                    bakedNZ[vIdx] = nSign * NORMAL_SZ * n[2];
                 } else {
-                    // 连枪包法线都没有：写确定方向，绝不写零向量。
-                    nx = 0f; ny = 1f; nz = 0f;
+                    bakedNX[vIdx] = nSign * NORMAL_SX * faceNx;
+                    bakedNY[vIdx] = nSign * NORMAL_SY * faceNy;
+                    bakedNZ[vIdx] = nSign * NORMAL_SZ * faceNz;
                 }
-                float outNx = FLIP_MODEL_X ? -nx : nx;
-                float outNy = FLIP_MODEL_Y ? -ny : ny;
-                float outNz = nz;
-                if (invertNormals) {
-                    outNx = -outNx; outNy = -outNy; outNz = -outNz;
-                }
-                bakedNX[vIdx] = outNx;
-                bakedNY[vIdx] = outNy;
-                bakedNZ[vIdx] = outNz;
-
                 bakedU[vIdx] = normalizedUvs ? uv[0] : (uv[0] / texWidth);
                 float v = normalizedUvs ? uv[1] : (uv[1] / texHeight);
                 bakedV[vIdx] = FLIP_UV_V ? 1.0f - v : v;
                 vIdx++;
             }
-        }
-    }
-
-    /** 配置尚未加载时（理论上不发生：资源加载晚于 mod init）退回默认值。 */
-    private static boolean readToggle(net.minecraftforge.common.ForgeConfigSpec.BooleanValue value, boolean fallback) {
-        try {
-            return value.get();
-        } catch (Throwable t) {
-            return fallback;
         }
     }
 
@@ -231,6 +253,11 @@ public class PolyMesh {
             }
         }
         return result;
+    }
+
+    /** 配置项可能还没被赋值（见构造函数里那段注释）—— 取不到就按声明的默认值。 */
+    private static boolean flag(ForgeConfigSpec.BooleanValue value, boolean fallback) {
+        return value == null ? fallback : value.get();
     }
 
     private int[][][] parse3DArray(JsonArray array) {

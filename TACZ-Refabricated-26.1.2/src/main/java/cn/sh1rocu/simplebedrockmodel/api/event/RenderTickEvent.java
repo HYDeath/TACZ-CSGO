@@ -4,8 +4,7 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 
 /**
- * Active in-repo replacement for SimpleBedrockModel's render-tick event on 26.2.
- * GameRendererMixin emits START/END and animation/crosshair listeners subscribe to EVENT.
+ * Local compatibility event replacing the legacy SimpleBedrockModel render-tick callback.
  */
 public class RenderTickEvent {
     public final Phase phase;

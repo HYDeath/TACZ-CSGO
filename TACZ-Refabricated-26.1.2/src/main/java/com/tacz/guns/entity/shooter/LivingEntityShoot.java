@@ -305,11 +305,8 @@ public class LivingEntityShoot {
     }
 
     /**
-     * 消耗射手的备弹。
-     *
-     * <p>已核对调用链：闭膛背包直读上膛时由本类调用；虚拟备弹与物品栏弹药
-     * 分别复用 {@link AbstractGunItem} 的权威扣除函数。这里与脚本 API 有少量
-     * 重复只是重构机会，不是功能未实现。</p>
+     * 消耗备弹。统一复用 {@link AbstractGunItem} 的虚拟弹药与物品处理器提取逻辑，
+     * 以保持服务端射击和普通换弹对弹药箱/背包槽位的处理一致。
      */
     public void consumeAmmoFromPlayer(int neededAmount, ItemStack itemStack, boolean needCheckAmmo) {
         if (!(itemStack.getItem() instanceof AbstractGunItem abstractGunItem)) {

@@ -69,9 +69,6 @@ public abstract class IrisDepthRestoreShaderMixin {
                 + "uniform int tacz_ScopeMaskMode;\n"
                 + "uniform sampler2D tacz_ApertureDepthSampler;\n"
                 + "uniform sampler2D tacz_PostBodyDepthSampler;\n"
-                + "uniform vec2 tacz_ScopeMaskCenter;\n"
-                + "uniform vec2 tacz_ScopeMaskRadius;\n"
-                + "uniform float tacz_ScopeMaskCoverage;\n"
                 + depthtex2Declaration;
         // Once a shader statically writes gl_FragDepth anywhere, OpenGL leaves the value undefined
         // on paths that do not write it. NVIDIA exposes this aggressively: ordinary hand draws can

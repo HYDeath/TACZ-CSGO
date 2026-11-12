@@ -9,13 +9,8 @@ public class CompatRegistry {
     public static final String CARRY_ON_ID = "carryon";
 
     public static void onEnqueue() {
-        // Iris 26.2 is available and the compatibility layer uses reflection only.
-        // This initialization selects the shadow-pass supplier; leaving it commented
-        // made isRenderShadow() permanently false despite the rest of Iris compat running.
         checkModLoad(IRIS, IrisCompat::initCompat);
-
-        // Carry On still has no compile target in this port; its source package remains
-        // excluded until a compatible 26.2 API is available.
+        // Carry On 继续只走 data/carryon/tags/blocks/block_blacklist.json
     }
 
     public static void checkModLoad(String modId, Runnable runnable) {

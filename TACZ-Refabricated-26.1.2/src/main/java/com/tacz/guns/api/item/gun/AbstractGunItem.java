@@ -166,10 +166,6 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         if (useInventoryAmmo(gunItem)) {
             return;
         }
-        // 上游遗留边界（经签名与数据流复核）：这里仍只接受 Player，且只退弹匣内
-        // getCurrentAmmoCount() 记录的弹药；hasBulletInBarrel() 从未读取或清空。
-        // 当前两个调用方都是玩家在改装/卸下弹匣配件时触发，所以“改为 LivingEntity”
-        // 不是现有玩家流程的缺口；“不会退枪膛内弹药”也与本方法 Javadoc 一致。
         int ammoCount = getCurrentAmmoCount(gunItem);
         if (ammoCount <= 0) {
             return;
@@ -301,7 +297,8 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
      *       {@code MinecraftGameProvider#getBuiltinTransforms} 对所有非 Minecraft 的
      *       mod 类返回 {@code STRIP_ENVIRONMENT}，{@code EnvironmentStrippingData} +
      *       {@code ClassStripper} 会把环境不匹配的<b>方法/字段整体删掉</b>
-     *       （2026-08-21 读 fabric-loader master 源码确认；loader pin 为 0.19.3）。
+     *       （2026-08-21 读 fabric-loader master 源码确认；loader pin 为 0.19.3；
+     *       Fabric Wiki「Class loading and transformation」同述）。
      *       所以专服上这个覆写<b>根本不存在</b>，调用落回 {@code Item#getName}，
      *       枪械在所有服务端路径上显示的是原版兜底名（如 {@code item.tacz.modern_kinetic_gun}），
      *       而不是枪包里的名字 —— 这是<b>静默的显示不一致</b>，不是崩服。</li>

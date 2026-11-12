@@ -47,19 +47,25 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import com.tacz.guns.client.renderer.block.GunSmithTableRenderer;
 import com.tacz.guns.client.renderer.block.StatueRenderer;
 import com.tacz.guns.client.renderer.block.TargetRenderer;
-import com.tacz.guns.client.renderer.feature.TaczFeatureRenderers;
 import com.tacz.guns.client.renderer.item.AmmoBoxStatueProperty;
 import com.tacz.guns.client.renderer.item.TaczDynamicItemModel;
+import com.tacz.guns.client.render.scope.ScopeRenderTypes;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
 import com.tacz.guns.init.ModBlocks;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
+import net.minecraft.core.registries.BuiltInRegistries;
+
 public class TaCZFabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
         com.tacz.guns.client.util.TaczHangWatchdog.start();
         com.tacz.guns.util.TaczPerf.startup();
-        // 26.2 client item JSONs use the custom tacz:dynamic_item ItemModel type.
+        // RenderPipelines must be registered before the first ShaderManager resource reload.
+        ScopeRenderTypes.init();
+        // 26.1.2 client item JSONs use the custom tacz:dynamic_item ItemModel type.
         TaczDynamicItemModel.registerType();
         // 弹药盒外观变体属性（tacz:ammo_statue），供 items/ammo_box.json 的 select 使用。
         // 必须在客户端物品 JSON 解码之前注册，否则 select 会因为找不到属性类型而报错。
@@ -68,6 +74,12 @@ public class TaCZFabricClient implements ClientModInitializer {
         com.tacz.guns.csgo.CsgoClientHooks.ARENA_SPEED =
                 com.tacz.guns.csgo.client.CsgoArenaWeaponSpeed::apply;
         ClientSetupEvent.init();
+        // 内置 TacZ Mesh Loader：注册 model_type=mesh 枪模构造器、geo 解析缓存失效监听器，
+        // 以及 ScreenRenderTracker / ShaderStateTracker 两个状态追踪基建。
+        // 必须在任何枪 display 资源加载（ClientAssetsManager 的 reload listener 触发）之前
+        // 把 model_type=mesh 构造器注册进 GunModelTypeManager，否则 checkTextureAndModel
+        // 会落到默认 BedrockGunModel 构造器，mesh 枪退回纯立方体。
+        cn.sh1rocu.tacz.compat.meshloader.TaczMeshyIntegration.onClientSetup();
         ModContainerScreen.registerScreens();
         ModEntitiesRender.registerEntityRenderers();
         ParticleFactories.registerParticles();
@@ -85,16 +97,14 @@ public class TaCZFabricClient implements ClientModInitializer {
                 BuiltinItemRendererRegistry.INSTANCE.register(clientEx, renderer);
             }
         });
-        // 26.2 Feature Rendering: 注册 TACZ 自定义 FeatureRenderers
-        TaczFeatureRenderers.register();
-        // 内置 TacZ Mesh Loader：注册 model_type=mesh 与 geo 解析缓存失效监听器
-        cn.sh1rocu.tacz.compat.meshloader.TaczMeshyIntegration.onClientSetup();
-        // 枪械工作台左侧「旋转预览模型」的 PIP 渲染器。
-        // 26.2 的 GUI 是 extract→绘制两段式，1.21.1 那套直接改 RenderSystem 模型视图矩阵
+        // 枪械工作台左侧「旋转预览模型」的 PIP 渲染器（回移植自 26.2）。
+        // GUI 是 extract→绘制两段式，1.21.1 那套直接改 RenderSystem 模型视图矩阵
         // 再 renderStatic 的做法已不存在；带自定义变换的 GUI 3D 绘制只能走 PictureInPictureRenderer。
         // 不注册的话，GunSmithTableScreen 提交的 GunPreviewRenderState 找不到渲染器 -> 预览框空白。
-        net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry.register(
-                ctx -> new com.tacz.guns.client.gui.preview.GunPreviewRenderer());
+        // 26.1.2 的 PictureInPictureRenderer 基类构造器要求 MultiBufferSource.BufferSource，
+        // 由 Fabric 的 Context 提供（这一点与 26.2 的无参构造不同，是本回移植的适配点）。
+        PictureInPictureRendererRegistry.register(
+                ctx -> new com.tacz.guns.client.gui.preview.GunPreviewRenderer(ctx.bufferSource()));
         subscribeEvents();
         net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) -> dispatcher.register(
@@ -166,17 +176,6 @@ public class TaCZFabricClient implements ClientModInitializer {
 
         ClientTickEvents.START_CLIENT_TICK.register(client -> InventoryEvent.onPlayerChangeSelect(client, false));
         ClientTickEvents.END_CLIENT_TICK.register(client -> InventoryEvent.onPlayerChangeSelect(client, true));
-        // Remote gun-pack sync may finish after JEI/REI's initial registration pass.
-        ClientTickEvents.END_CLIENT_TICK.register(RecipeViewerReloadBridge::tick);
-        // YSM（yes_steve_model）的第一人称渲染归属握手按 tick 失效：外部渲染器漏掉
-        // setExternalGunRender(false) 时最多多抑制一帧视模，不会永久看不到枪。
-        ClientTickEvents.END_CLIENT_TICK.register(
-                client -> com.tacz.guns.compat.ysm.YsmCompat.clearExternalGunRender());
-        // 瞄具自定义管线预热（2026-09-20 光影开镜 NPE 崩溃一案）：
-        // 首用时按需编译会让 vanilla 缓存 miss 撞上 Iris 不做 null 检查的
-        // redirectIrisProgram 处理器，因此把 compile 提前到 tick 循环里。
-        ClientTickEvents.END_CLIENT_TICK.register(
-                com.tacz.guns.client.render.scope.ScopePipelinePrewarm::tick);
         SwapItemWithOffHand.CALLBACK.register(InventoryEvent::onPlayerSwapMainHand);
         ClientPlayerNetworkEvent.LOGGING_OUT.register(InventoryEvent::onPlayerLoggedOut);
 
@@ -289,5 +288,6 @@ public class TaCZFabricClient implements ClientModInitializer {
                 }
             }
         });
+        ClientTickEvents.END_CLIENT_TICK.register(RecipeViewerReloadBridge::tick);
     }
 }

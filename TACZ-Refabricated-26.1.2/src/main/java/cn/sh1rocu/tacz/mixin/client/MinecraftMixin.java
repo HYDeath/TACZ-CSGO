@@ -27,7 +27,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
@@ -196,11 +195,7 @@ public abstract class MinecraftMixin {
         eventRef.set(inputEvent);
         if (inputEvent.isCanceled()) {
             if (inputEvent.shouldSwingHand()) {
-                // 26.3: swing(hand) 没了，签名变成 swing(hand, SwingAnimation, boolean)。
-                // 取值对齐 vanilla 在本方法里的原生调用：主手物品的攻击动画 + 不回传
-                // （swing 的第三参 sendToSwingingEntity=false，见 Minecraft#continueAttack）。
-                this.player.swing(InteractionHand.MAIN_HAND,
-                        this.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
+                this.player.swing(InteractionHand.MAIN_HAND);
             }
             ci.cancel();
         }
@@ -217,16 +212,14 @@ public abstract class MinecraftMixin {
 
         if (inputEvent.get().isCanceled()) {
             if (inputEvent.get().shouldSwingHand())
-                // 26.3: 同 continueAttack，对齐 vanilla startAttack 里的原生调用。
-                this.player.swing(InteractionHand.MAIN_HAND,
-                        this.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
+                this.player.swing(InteractionHand.MAIN_HAND);
 
             cir.setReturnValue(flag);
         }
     }
 
-    @WrapWithCondition(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
-    private boolean tacz$swingHandIfEventPermits(LocalPlayer instance, InteractionHand interactionHand, SwingAnimation swingAnimation, boolean sendToSwingingEntity, @Share("inputEvent") LocalRef<InputEvent.InteractionKeyMappingTriggered> inputEvent) {
+    @WrapWithCondition(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"))
+    private boolean tacz$swingHandIfEventPermits(LocalPlayer instance, InteractionHand interactionHand, @Share("inputEvent") LocalRef<InputEvent.InteractionKeyMappingTriggered> inputEvent) {
         return inputEvent.get() == null || inputEvent.get().shouldSwingHand();
     }
 
@@ -236,9 +229,7 @@ public abstract class MinecraftMixin {
 
         if (inputEvent.get().isCanceled()) {
             if (inputEvent.get().shouldSwingHand())
-                // 26.3: 使用（右键）路径 vanilla 取的是 getInteractAnimation，
-                // 与攻击路径的 getAttackAnimation 不同，见 Minecraft#startUseItem。
-                this.player.swing(hand, this.player.getItemInHand(hand).getInteractAnimation(), false);
+                this.player.swing(hand);
             // 瑶光：LR 近战兼容物品右键（重击）间隔 20 tick，其它保持原版 4 tick
             this.rightClickDelay = this.player != null
                     && com.tacz.guns.compat.lrtactical.MeleeCompatItem.isCompatItem(this.player.getMainHandItem())
@@ -247,8 +238,9 @@ public abstract class MinecraftMixin {
         }
     }
 
-    @WrapWithCondition(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
-    private boolean tacz$onlySwingHandIfNeeded(LocalPlayer instance, InteractionHand interactionHand, SwingAnimation animation, boolean fromServer, @Share("inputEvent") LocalRef<InputEvent.InteractionKeyMappingTriggered> inputEvent) {
+    // 26.1.2: startUseItem 里的挥手仍是 LocalPlayer#swing(InteractionHand)V（字节码核实），26.3 才改成三参版。
+    @WrapWithCondition(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"))
+    private boolean tacz$onlySwingHandIfNeeded(LocalPlayer instance, InteractionHand interactionHand, @Share("inputEvent") LocalRef<InputEvent.InteractionKeyMappingTriggered> inputEvent) {
         return inputEvent.get() == null || inputEvent.get().shouldSwingHand();
     }
 

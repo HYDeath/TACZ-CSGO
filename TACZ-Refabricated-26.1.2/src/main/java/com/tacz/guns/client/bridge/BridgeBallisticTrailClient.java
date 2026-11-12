@@ -100,7 +100,7 @@ public final class BridgeBallisticTrailClient {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || TRAILS.isEmpty()) return;
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Vec3 cameraPosition = client.gameRenderer.mainCamera().position();
+        Vec3 cameraPosition = client.gameRenderer.getMainCamera().position();
         List<VisualBullet> snapshot = new ArrayList<>(TRAILS);
         PoseStack poseStack = context.poseStack();
         for (VisualBullet trail : snapshot) {

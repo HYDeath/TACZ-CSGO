@@ -6,8 +6,7 @@ package com.tacz.guns.api.client.animation.statemachine;
  */
 public class AnimationConstant {
     /*
-     * Intentionally empty upstream extension point. LuaAnimationConstant reflects public
-     * fields from this class; TACZ currently defines all concrete gun-state constants in
-     * GunAnimationConstant instead, so the resulting base library has no entries.
+     * Reserved public namespace for script-facing primitive constants. No generic constants are
+     * currently needed; concrete state machines expose their values from GunAnimationConstant.
      */
 }

@@ -87,7 +87,7 @@ public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockA
         // 从渲染原点 (0, 24, 0) 移动到模型原点 (0, 0, 0)
         poseStack.translate(0.5, 1.5f, 0.5);
         // 基岩版模型上下颠倒，翻转过来
-        poseStack.rotate(Axis.ZP.rotationDegrees(180f));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
         model.submit(poseStack, ctx, collector, RenderTypes.entityCutout(getTextureLocation(stack)), light, overlay);
         poseStack.popPose();
     }

@@ -190,7 +190,7 @@ public final class MeleeCombatServer {
         if (!(target.level() instanceof ServerLevel level)) return false;
         DamageSource source = player.damageSources().playerAttack(player);
         if (!target.hurtServer(level, source, Math.clamp(damage, 0.0f, 100.0f))) return false;
-        target.knockback(knockback, Math.sin(Math.toRadians(player.getYRot())), -Math.cos(Math.toRadians(player.getYRot())), source, 0.0F);
+        target.knockback(knockback, Math.sin(Math.toRadians(player.getYRot())), -Math.cos(Math.toRadians(player.getYRot())));
         return true;
     }
 

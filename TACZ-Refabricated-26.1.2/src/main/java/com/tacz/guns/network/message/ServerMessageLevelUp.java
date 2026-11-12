@@ -11,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 public class ServerMessageLevelUp implements FabricPacket {
@@ -47,30 +46,12 @@ public class ServerMessageLevelUp implements FabricPacket {
 
     @Environment(EnvType.CLIENT)
     private static void onLevelUp(ServerMessageLevelUp message) {
-        int level = message.getLevel();
-        ItemStack gun = message.getGun();
-        Player player = Minecraft.getInstance().player;
-        if (player == null) {
-            return;
-        }
-        // UPSTREAM-INCOMPLETE[gun-level]: this payload has no sender, ModernKineticGunItem
-        // returns 0 for every level/exp query, and GunLevelExp has no writer. The toast body is
-        // preserved as upstream design evidence, not as a port task that can be safely "unsealed"
-        // in isolation; a real implementation first needs an XP source, curve, cap and modifiers.
-                /*
-                if (GunLevelManager.DAMAGE_UP_LEVELS.contains(level)) {
-                    Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
-                            Component.translatable("toast.tacz.level_up"),
-                            Component.translatable("toast.tacz.sub.damage_up")));
-                } else if (level >= GunLevelManager.MAX_LEVEL) {
-                    Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
-                            Component.translatable("toast.tacz.level_up"),
-                            Component.translatable("toast.tacz.sub.final_level")));
-                } else {
-                    Minecraft.getInstance().getToasts().addToast(new GunLevelUpToast(gun,
-                            Component.translatable("toast.tacz.level_up"),
-                            Component.translatable("toast.tacz.sub.level_up")));
-                }*/
+        /*
+         * Reserved protocol from upstream TACZ 1.1.8. There is no GunLevelManager, no experience
+         * writer and no server-side sender in either the official 1.20.1 tree or Refabricated
+         * 1.21.1, so inventing a toast here would falsely imply that progression exists. Keep the
+         * payload decoder for binary/API compatibility, but deliberately perform no client action.
+         */
     }
 
     public ItemStack getGun() {

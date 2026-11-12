@@ -17,7 +17,7 @@ public abstract class MouseHandlerMixin {
     @Final
     private Minecraft minecraft;
 
-    @Inject(method = "onButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay;"), cancellable = true)
+    @Inject(method = "onButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;getOverlay()Lnet/minecraft/client/gui/screens/Overlay;"), cancellable = true)
     private void tacz$onMouseButtonPre(long windowPointer, MouseButtonInfo mouseButtonInfo, int action, CallbackInfo ci) {
         InputEvent.MouseButton.Pre event = new InputEvent.MouseButton.Pre(mouseButtonInfo.button(), action, mouseButtonInfo.modifiers());
         InputEvent.MouseButton.Pre.EVENT.invoker().onMousePre(event);

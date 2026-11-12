@@ -73,7 +73,7 @@ public final class SmokeVisualStore {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || ACTIVE.isEmpty() || client.player == null) return;
         if (client.player.isSpectator()) return;
-        Camera camera = client.gameRenderer.mainCamera();
+        Camera camera = client.gameRenderer.getMainCamera();
         Vec3 cameraPos = camera.position();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         PoseStack pose = context.poseStack();
@@ -126,7 +126,7 @@ public final class SmokeVisualStore {
         for (Billboard billboard : billboards) {
             pose.pushPose();
             pose.translate(billboard.x - cameraPos.x, billboard.y - cameraPos.y, billboard.z - cameraPos.z);
-            pose.rotate(camera.rotation());
+            pose.mulPose(camera.rotation());
             PoseStack snapshot = copyPose(pose);
             float radius = billboard.radius;
             int color = billboard.color;
@@ -140,7 +140,7 @@ public final class SmokeVisualStore {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || client.player == null || client.player.isSpectator()
                 || client.player.getHealth() <= 0.0f) return;
-        Camera camera = client.gameRenderer.mainCamera();
+        Camera camera = client.gameRenderer.getMainCamera();
         Vec3 cameraPos = camera.position();
         float strongest = 0.0f;
         for (Volume volume : ACTIVE.values()) {
@@ -164,7 +164,7 @@ public final class SmokeVisualStore {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || client.player == null || client.player.isSpectator()
                 || ACTIVE.isEmpty()) return false;
-        Vec3 cameraPos = client.gameRenderer.mainCamera().position();
+        Vec3 cameraPos = client.gameRenderer.getMainCamera().position();
         for (Volume volume : ACTIVE.values()) {
             if (volume.dimension != client.level.dimension()) continue;
             float growth = (float) Math.min(1.0, volume.ageTicks / (float) EXPAND_TICKS);

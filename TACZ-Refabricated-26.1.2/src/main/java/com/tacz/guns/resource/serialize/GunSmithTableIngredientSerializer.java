@@ -56,7 +56,7 @@ public class GunSmithTableIngredientSerializer implements JsonDeserializer<GunSm
             Map.entry("tacz:rods/blaze", new ItemLike[]{Items.BLAZE_ROD}),
             Map.entry("tacz:storage_blocks/iron", new ItemLike[]{Items.IRON_BLOCK}),
             Map.entry("tacz:storage_blocks/gold", new ItemLike[]{Items.GOLD_BLOCK}),
-            Map.entry("tacz:storage_blocks/copper", new ItemLike[]{Items.COPPER_BLOCK.weathering().unaffected()}),
+            Map.entry("tacz:storage_blocks/copper", new ItemLike[]{Items.COPPER_BLOCK}),
             Map.entry("tacz:storage_blocks/redstone", new ItemLike[]{Items.REDSTONE_BLOCK}),
             Map.entry("tacz:storage_blocks/coal", new ItemLike[]{Items.COAL_BLOCK}),
             Map.entry("tacz:storage_blocks/lapis", new ItemLike[]{Items.LAPIS_BLOCK}),
@@ -65,20 +65,20 @@ public class GunSmithTableIngredientSerializer implements JsonDeserializer<GunSm
             Map.entry("tacz:raw_materials/iron", new ItemLike[]{Items.RAW_IRON}),
             Map.entry("tacz:raw_materials", new ItemLike[]{Items.RAW_IRON}),
             Map.entry("tacz:ores/netherite_scrap", new ItemLike[]{Items.ANCIENT_DEBRIS}),
-            Map.entry("tacz:dyes/red", new ItemLike[]{Items.DYE.red()}),
-            Map.entry("tacz:dyes/orange", new ItemLike[]{Items.DYE.orange()}),
-            Map.entry("tacz:dyes/lime", new ItemLike[]{Items.DYE.lime()}),
-            Map.entry("tacz:dyes/white", new ItemLike[]{Items.DYE.white()}),
-            Map.entry("tacz:dyes/gray", new ItemLike[]{Items.DYE.gray()}),
-            Map.entry("tacz:dyes/yellow", new ItemLike[]{Items.DYE.yellow()}),
-            Map.entry("tacz:dyes/brown", new ItemLike[]{Items.DYE.brown()}),
-            Map.entry("tacz:dyes/blue", new ItemLike[]{Items.DYE.blue()}),
-            Map.entry("tacz:dyes/black", new ItemLike[]{Items.DYE.black()}),
-            Map.entry("tacz:dyes/purple", new ItemLike[]{Items.DYE.purple()}),
-            Map.entry("tacz:dyes/light_blue", new ItemLike[]{Items.DYE.lightBlue()}),
+            Map.entry("tacz:dyes/red", new ItemLike[]{Items.RED_DYE}),
+            Map.entry("tacz:dyes/orange", new ItemLike[]{Items.ORANGE_DYE}),
+            Map.entry("tacz:dyes/lime", new ItemLike[]{Items.LIME_DYE}),
+            Map.entry("tacz:dyes/white", new ItemLike[]{Items.WHITE_DYE}),
+            Map.entry("tacz:dyes/gray", new ItemLike[]{Items.GRAY_DYE}),
+            Map.entry("tacz:dyes/yellow", new ItemLike[]{Items.YELLOW_DYE}),
+            Map.entry("tacz:dyes/brown", new ItemLike[]{Items.BROWN_DYE}),
+            Map.entry("tacz:dyes/blue", new ItemLike[]{Items.BLUE_DYE}),
+            Map.entry("tacz:dyes/black", new ItemLike[]{Items.BLACK_DYE}),
+            Map.entry("tacz:dyes/purple", new ItemLike[]{Items.PURPLE_DYE}),
+            Map.entry("tacz:dyes/light_blue", new ItemLike[]{Items.LIGHT_BLUE_DYE}),
             Map.entry("minecraft:logs", new ItemLike[]{Items.OAK_LOG, Items.BIRCH_LOG, Items.SPRUCE_LOG, Items.JUNGLE_LOG, Items.ACACIA_LOG, Items.DARK_OAK_LOG, Items.MANGROVE_LOG, Items.CHERRY_LOG}),
             Map.entry("minecraft:planks", new ItemLike[]{Items.OAK_PLANKS}),
-            Map.entry("minecraft:wool", new ItemLike[]{Items.WOOL.white()}),
+            Map.entry("minecraft:wool", new ItemLike[]{Items.WHITE_WOOL}),
             Map.entry("c:ingots/copper", new ItemLike[]{Items.COPPER_INGOT}),
             Map.entry("c:ingots/iron", new ItemLike[]{Items.IRON_INGOT}),
             Map.entry("c:gunpowders", new ItemLike[]{Items.GUNPOWDER})
@@ -177,7 +177,7 @@ public class GunSmithTableIngredientSerializer implements JsonDeserializer<GunSm
             } else if (path.equals("leather")) {
                 holders.add(Items.LEATHER.builtInRegistryHolder());
             } else if (path.equals("wool") || id.toString().equals("minecraft:wool")) {
-                holders.add(Items.WOOL.white().builtInRegistryHolder());
+                holders.add(Items.WHITE_WOOL.builtInRegistryHolder());
             }
         }
 

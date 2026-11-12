@@ -33,7 +33,7 @@ public final class TaczKeys {
     }
 
     public static boolean keyDown(int keyCode) {
-        return InputConstants.isKeyDown(keyCode);
+        return InputConstants.isKeyDown(net.minecraft.client.Minecraft.getInstance().getWindow(), keyCode);
     }
 
     public static boolean keyDown(String keyName) {

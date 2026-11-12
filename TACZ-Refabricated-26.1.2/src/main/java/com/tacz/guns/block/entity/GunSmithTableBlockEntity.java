@@ -25,13 +25,11 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
-public class GunSmithTableBlockEntity extends BlockEntity implements MenuProvider, ExtendedMenuProvider<Identifier> {
-    public static final BlockEntityType<GunSmithTableBlockEntity> TYPE = FabricBlockEntityTypeBuilder.create(GunSmithTableBlockEntity::new,
-            ModBlocks.GUN_SMITH_TABLE,
-            ModBlocks.WORKBENCH_111,
-            ModBlocks.WORKBENCH_121,
-            ModBlocks.WORKBENCH_211
-    ).build();
+import java.util.Set;
+
+public class GunSmithTableBlockEntity extends BlockEntity implements ExtendedMenuProvider<Identifier> {
+    public static final BlockEntityType<GunSmithTableBlockEntity> TYPE = net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder.create(GunSmithTableBlockEntity::new,
+            ModBlocks.GUN_SMITH_TABLE, ModBlocks.WORKBENCH_111, ModBlocks.WORKBENCH_121, ModBlocks.WORKBENCH_211).build();
 
     private static final String ID_TAG = "BlockId";
 

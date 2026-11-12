@@ -5,8 +5,8 @@
     "taczmeshloader"
   ],
   "version": "${version}",
-  "name": "Timeless & Classics Guns: Zero Refabricated (瑶光 CSGO)",
-  "description": "An unofficial Fabric port of Timeless & Classics Guns: Zero for Minecraft 26.3, based on q14433686-arch/TaCZ_Refabricated_Unofficial 26.3 (TACZ 1.1.8 line) with the 瑶光 CSGO gameplay layer. Not affiliated with or endorsed by the TACZ Dev Team.",
+  "name": "Timeless & Classics Guns: Zero Refabricated (瑶光 CSGO, 26.1.2)",
+  "description": "An unofficial Fabric port of Timeless & Classics Guns: Zero for Minecraft 26.1.2, based on q14433686-arch/TaCZ_Refabricated_Unofficial 26.1.2 (TACZ 1.1.8 line) with the 瑶光 CSGO gameplay layer. Not affiliated with or endorsed by the TACZ Dev Team.",
   "authors": [
     "Sh1roCu"
   ],
@@ -58,10 +58,10 @@
   "accessWidener": "tacz.accesswidener",
   "depends": {
     "fabricloader": ">=${loader_version}",
-    "fabric-api": "*",
-    "minecraft": "~26.3",
+    "fabric-api": ">=0.155.2",
+    "minecraft": "~26.1.2",
     "java": ">=25",
-    "forgeconfigapiport": ">=26.3.0"
+    "forgeconfigapiport": ">=26.1.5"
   },
   "suggests": {
     "carryon": ">=2.11.0"

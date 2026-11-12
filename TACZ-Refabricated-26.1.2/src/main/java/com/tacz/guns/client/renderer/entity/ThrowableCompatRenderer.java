@@ -55,11 +55,11 @@ public final class ThrowableCompatRenderer extends EntityRenderer<ThrowableCompa
 
         poseStack.pushPose();
         try {
-            poseStack.rotate(Axis.YP.rotationDegrees(state.yRot));
-            poseStack.rotate(Axis.XP.rotationDegrees(state.xRot));
-            poseStack.rotate(Axis.ZP.rotationDegrees(state.spin * 18.0F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(state.yRot));
+            poseStack.mulPose(Axis.XP.rotationDegrees(state.xRot));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(state.spin * 18.0F));
             poseStack.translate(0, 1.5f, 0);
-            poseStack.rotate(Axis.ZP.rotationDegrees(180f));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
             model.submit(poseStack, ItemDisplayContext.GROUND, collector, RenderTypes.entityCutout(texture), state.lightCoords, OverlayTexture.NO_OVERLAY);
         } finally {
             model.cleanAnimationTransform();

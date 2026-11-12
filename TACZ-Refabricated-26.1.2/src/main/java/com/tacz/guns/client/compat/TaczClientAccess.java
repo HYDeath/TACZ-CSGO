@@ -9,7 +9,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.component.SwingAnimation;
 
 /**
  * Minecraft 26.3 accessors: screen/camera moved.
@@ -19,17 +18,17 @@ public final class TaczClientAccess {
     private TaczClientAccess() {}
 
     public static Screen screen(Minecraft mc) {
-        return mc == null || mc.gui == null ? null : mc.gui.screen();
+        return mc == null ? null : mc.screen;
     }
 
     public static void setScreen(Minecraft mc, Screen screen) {
         if (mc != null && mc.gui != null) {
-            mc.gui.setScreen(screen);
+            mc.setScreen(screen);
         }
     }
 
     public static Camera mainCamera(Minecraft mc) {
-        return mc.gameRenderer.mainCamera();
+        return mc.gameRenderer.getMainCamera();
     }
 
     /**
@@ -43,12 +42,12 @@ public final class TaczClientAccess {
     }
 
     public static boolean hideGui(Minecraft mc) {
-        return mc != null && mc.gui != null && mc.gui.overlay() != null;
+        return mc != null && mc.getOverlay() != null;
     }
 
     public static void swing(LivingEntity entity, InteractionHand hand) {
         if (entity != null) {
-            entity.swing(hand, SwingAnimation.DEFAULT, true);
+            entity.swing(hand, true);
         }
     }
 }

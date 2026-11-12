@@ -7,7 +7,7 @@ import com.tacz.guns.compat.immediatelyfast.ImmediatelyFastCompat;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -18,8 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-// 26.3 把快捷栏、准心和状态条从 Gui 挪到了 Hud。
-@Mixin(Hud.class)
+@Mixin(Gui.class)
 public class GuiMixin {
     @Inject(method = "extractSlot", at = @At("HEAD"))
     private void tacz$renderHotbarItemPre(GuiGraphicsExtractor context, int x, int y, DeltaTracker deltaTracker, Player player, ItemStack stack, int seed, CallbackInfo ci) {
@@ -57,17 +56,17 @@ public class GuiMixin {
     }
 
     @Inject(method = "extractPlayerHealth", at = @At("HEAD"), cancellable = true)
-    private void tacz$hideCsgoVanillaHealth(GuiGraphicsExtractor context, CallbackInfo ci) {
+    private void tacz$hideCsgoVanillaHealth(CallbackInfo ci) {
         if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) ci.cancel();
     }
 
     @Inject(method = "extractFood", at = @At("HEAD"), cancellable = true)
-    private void tacz$hideCsgoVanillaFood(GuiGraphicsExtractor context, Player player, int x, int y, CallbackInfo ci) {
+    private void tacz$hideCsgoVanillaFood(CallbackInfo ci) {
         if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) ci.cancel();
     }
 
     @Inject(method = "extractAirBubbles", at = @At("HEAD"), cancellable = true)
-    private void tacz$hideCsgoVanillaAir(GuiGraphicsExtractor context, Player player, int y, int x, int air, CallbackInfo ci) {
+    private void tacz$hideCsgoVanillaAir(CallbackInfo ci) {
         if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) ci.cancel();
     }
 }

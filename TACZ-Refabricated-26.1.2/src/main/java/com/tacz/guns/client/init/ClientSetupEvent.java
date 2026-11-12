@@ -5,6 +5,7 @@ import com.tacz.guns.client.gui.overlay.GunHudOverlay;
 import com.tacz.guns.client.gui.overlay.HeatBarOverlay;
 import com.tacz.guns.client.gui.overlay.InteractKeyTextOverlay;
 import com.tacz.guns.client.gui.overlay.KillAmountOverlay;
+
 import com.tacz.guns.client.input.*;
 import com.tacz.guns.csgo.client.CsgoBuyKey;
 import com.tacz.guns.csgo.client.CsgoLobbyKey;
@@ -17,7 +18,6 @@ import com.tacz.guns.client.tooltip.ClientBlockItemTooltip;
 import com.tacz.guns.client.tooltip.ClientGunTooltip;
 import com.tacz.guns.compat.ar.ARCompat;
 import com.tacz.guns.compat.controllable.ControllableCompat;
-import com.tacz.guns.compat.firstperson.FirstPersonAnimationCompat;
 import com.tacz.guns.compat.immediatelyfast.ImmediatelyFastCompat;
 import com.tacz.guns.compat.playeranimator.PlayerAnimatorCompat;
 import com.tacz.guns.compat.shouldersurfing.ShoulderSurfingCompat;
@@ -127,21 +127,18 @@ public class ClientSetupEvent {
         // 注册自己的的硬编码第三人称动画
         ThirdPersonManager.registerDefault();
 
-        // 注册颜色
-        // 26.1.2: ColorProviderRegistry 已移除；弹药箱染色 tint 待迁移到数据驱动 item model tint source
+        com.tacz.guns.compat.firstperson.FirstPersonAnimationCompat.init();
 
-        // 注册变种
-        // noinspection deprecation
-        // 26.1.2: ItemProperties 已被数据驱动 item model properties 取代, 弹药箱变种改由资源包 select property 定义
+        // 26.2 已解决: ColorProviderRegistry.ITEM 与 ItemProperties 均已移除。
+        // 弹药箱染色改由 items/ammo_box.json 模型里的 minecraft:dye tint 完成；
+        // 变体选择改由 minecraft:select + tacz:ammo_statue 属性完成
+        // （属性实现见 AmmoBoxStatueProperty，注册点在 TaCZFabricClient）。
 
         // 初始化自己的枪包下载器
 //       ClientGunPackDownloadManager.init();
 
 //        // 与 player animator 的兼容
 //       PlayerAnimatorCompat.init();
-
-        // 第一人称身体/手部动画 Mod：持有 TACZ 动画物品时交还 viewmodel 渲染权。
-        FirstPersonAnimationCompat.init();
 
         // 与 Shoulder Surfing Reloaded 的兼容
         ShoulderSurfingCompat.init();

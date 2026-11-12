@@ -25,26 +25,24 @@ public final class PapiManager {
     }
 
     /**
-     * 解析瞄具/枪模文字（display json 的 {@code text_show}）：
-     * 先查语言表，再替换 {@code %ammo_count%} 等占位符。
+     * 解析瞄具 / 枪模文字（display json 里的 {@code text_show}）：先查语言表，再替换
+     * {@code %ammo_count%} 这类占位符。
      *
-     * <h3>为什么必须用 {@code Language.getOrDefault} 而不是 {@code I18n.get}（2026-08-30 修复）</h3>
-     * 上游 1.20.1 原文就是 {@code I18n.language.getOrDefault(textKey)} ——
-     * 纯查表，键不存在时原样返回键本身。移植 26.2 时该字段没了，曾误换成
-     * {@code I18n.get(textKey)}，但那是【格式化】接口（字节码实读）：
-     * <pre>
-     * String s = Language.getInstance().getOrDefault(key);
-     * try { return String.format(Locale.ROOT, s, args); }
-     * catch (IllegalFormatException e) { return "Format error: " + s; }
-     * </pre>
-     * 枪包的 textKey 常常不是语言键而是【直接内联的显示串】，例如 MK5HD 的
-     * {@code "%ammo_count%"}：查表落空原样返回后，{@code String.format} 把
-     * {@code %a...} 当格式说明符解析 → {@code IllegalFormatException} →
-     * 返回 <b>"Format error: %ammo_count%"</b>。于是镜内文字先冒出一长串
-     * "Format error: ..."，占位符替换后才在末尾剩下真正的弹药数
-     * （用户实测，MK5HD + 光影下裁剪修复后暴露）。
-     * 语言文件里若真有含 % 的译文（如 "%s发"）同样会炸。
-     * 这里回到上游语义：只查表，不格式化。
+     * <h2>为什么必须是纯查表，不能是 {@code I18n.get}（2026-09-01 修；对齐 1.21.11 的
+     * {@code c9b8ba1} 与 26.2 的 {@code ec51f556}， lineage 见
+     * {@code docs/lineage/SCOPE_TEXT_SHOW_1211_20260901.md} §5）</h2>
+     * {@code I18n.get(key, args...)} 是<b>格式化</b>接口：它先查表，再对查到的串跑
+     * {@code String.format}，失败时返回 {@code "Format error: " + 原文}。而枪包的 {@code textKey}
+     * 往往不是语言键而是<b>直接内联的显示串</b> —— MK5HD 用的就是 {@code "%ammo_count%"}：查表落空
+     * 原样返回之后，{@code String.format} 会把 {@code %a...} 当格式说明符解析 ⇒
+     * {@code IllegalFormatException} ⇒ 返回 {@code "Format error: %ammo_count%"}；随后占位符替换又在
+     * 这串尾部拼上真实弹药数，于是镜内看到的是「一长串 Format error + 末尾一个数字」。语言文件里
+     * 若真有含 {@code %} 的译文（例如 {@code "%s发"}）同样会炸。
+     *
+     * <p>{@code Language#getInstance().getOrDefault(key)} 是同一个查表入口但<b>不格式化</b>，
+     * 键不存在时原样返回键 —— 也就是上游 1.20.1 的语义（上游原文写的就是
+     * {@code I18n.language.getOrDefault(textKey)}）。1.21.11 侧对该成员做过 CI javap 探针核实；
+     * 本分支与 1.21.11 同以 {@code net.minecraft.locale.Language} 为 {@code I18n.language} 的静态类型。</p>
      */
     public static String getTextShow(String textKey, ItemStack stack) {
         String text = Language.getInstance().getOrDefault(textKey);

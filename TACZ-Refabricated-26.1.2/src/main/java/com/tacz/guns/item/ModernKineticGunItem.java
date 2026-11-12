@@ -580,7 +580,7 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
         if (!(target.level() instanceof ServerLevel serverLevel) || !target.hurtServer(serverLevel, damageSource, damage)) {
             return false;
         }
-        target.knockback(knockback, Math.sin(Math.toRadians(user.getYRot())), -Math.cos(Math.toRadians(user.getYRot())), damageSource, 0.0F);
+        target.knockback(knockback, Math.sin(Math.toRadians(user.getYRot())), -Math.cos(Math.toRadians(user.getYRot())));
         if (user.level() instanceof ServerLevel enchantLevel) {
             EnchantmentHelper.doPostAttackEffects(enchantLevel, target, damageSource);
         }
@@ -648,10 +648,11 @@ public class ModernKineticGunItem extends AbstractGunItem implements GunItemData
         });
     }
 
-    /**
-     * Upstream 1.21.1 / 1.1.8-hotfix leaves weapon progression as a dormant API
-     * scaffold: there is no XP writer, curve, cap, stat modifier, or level-up packet
-     * sender. Returning zero here is therefore upstream behavior, not a lost port.
+    /*
+     * Weapon leveling is only a reserved API in TACZ 1.1.8: the official 1.20.1 tree and the
+     * Refabricated 1.21.1 tree both return zero here, never write GunLevelExp, and never send the
+     * level-up packet. A max level of zero is therefore the explicit "progression disabled" value,
+     * not a missing piece of this 26.1.2 port.
      */
     @Override
     public int getLevel(int exp) {

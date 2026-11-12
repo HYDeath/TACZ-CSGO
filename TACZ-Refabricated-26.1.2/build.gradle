@@ -1,34 +1,22 @@
-buildscript {
-    repositories {
-        maven { url "https://maven.fabricmc.net/" }
-        maven { url "https://maven.architectury.dev/" }
-        maven { url "https://maven.minecraftforge.net/" }
-        gradlePluginPortal()
-        mavenCentral()
-    }
-    dependencies {
-        // Patched architectury-loom that supports MC 26.1.x (no-remap, identity mappings)
-        classpath files("${rootDir}/../../architectury-api-1.21.11/gradle/architectury-loom-1.14.10001.jar")
-        classpath 'dev.architectury:architectury-loom:1.14.473'
-    }
-}
-
 plugins {
-    id 'com.gradleup.shadow' version '9.2.2'
+    // Stock Fabric Loom (MC 26.x is unobfuscated; no mappings / remap needed).
+    // Pinned to the version verified against upstream TaCZ_Refabricated_Unofficial 26.3.
+    id 'net.fabricmc.fabric-loom' version '1.17.21'
     id 'maven-publish'
 }
-
-apply plugin: 'dev.architectury.loom-no-remap'
-apply plugin: 'java'
 
 version = project.mod_version
 group = project.maven_group
 
-// Non-ASCII path workaround: relocate build output to ASCII path so worker @argfile stays decodable
-layout.buildDirectory = file('C:/gbuild/tacz-refabricated-2612')
+// Optional ASCII-only build dir (Windows: worker @argfile breaks on non-ASCII paths).
+// Set `asciiBuildDir=C:/gbuild` in ~/.gradle/gradle.properties on Windows; leave unset on macOS/Linux.
+def asciiBuildDir = findProperty('asciiBuildDir')
+if (asciiBuildDir) {
+    layout.buildDirectory = file("${asciiBuildDir}/tacz-refabricated-26.1.2")
+}
 
 base {
-    archivesName = "${archives_base_name}-mc26.1.2-fabric"
+    archivesName = "${archives_base_name}-mc${minecraft_version}-fabric"
 }
 
 loom {
@@ -38,18 +26,34 @@ loom {
             sourceSet sourceSets.main
         }
     }
+    runs {
+        client {
+            // Built-in gun packs are large; the upstream default (768m) is too small for our 13 packs.
+            vmArg "-Xmx3G"
+        }
+        server {
+            vmArg "-Xmx1G"
+        }
+    }
 }
 
+// Repositories follow upstream TaCZ_Refabricated_Unofficial 26.3 (only the ones our dependencies use).
 repositories {
-    // Local intermediary maven for 26.3 (net.fabricmc:intermediary:26.3)
     maven {
-        name = "Local26Intermediary"
-        url = uri('/tmp/nonexistent')
-        content { includeGroup "net.fabricmc" }
+        url = uri("https://maven.aliyun.com/repository/public/")
+        content { includeGroup 'org.apache.commons' }
     }
-    mavenCentral()
-    maven { url "https://maven.fabricmc.net/" }
-    maven { url "https://maven.aliyun.com/repository/public" }
+    maven { url "https://maven.blamejared.com/" }
+    maven {
+        name = "Modrinth"
+        url "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
+    maven { url "https://maven.shedaniel.me/" }          // cloth config, REI
+    maven {
+        url = "https://maven.architectury.dev"
+        content { includeGroup "dev.architectury" }
+    }
     maven {
         url 'https://jitpack.io'
         content {
@@ -57,119 +61,111 @@ repositories {
             includeGroup "com.github.FiguraMC.luaj"
         }
     }
-    maven { url "https://maven.blamejared.com/" }
+    maven {
+        name = "Fuzs Mod Resources"
+        url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
+    }
+    maven { url "https://maven.terraformersmc.com/" }
+    maven {
+        url "https://cursemaven.com"
+        content { includeGroup "curse.maven" }
+    }
+    mavenCentral()
     flatDir { dir 'libs' }
 }
 
-configurations {
-    shadowBundle {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-}
-
-// Runtime SimpleBedrockModel is built from the adjacent 26.3 Fabric port.
-def simpleBedrockModelRuntimeJar = file('libs/simplebedrockmodel-fabric-mc26.1.2-2.4.6-fabric26.1.2-port.jar')
-def simpleBedrockModelProjectDir = file('../SimpleBedrockModel-Fabric')
-
 dependencies {
+    // MC 26.x is unobfuscated: no mappings dependency
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    // loom-no-remap auto-provides identity mappings for 26.x (no explicit mappings needed)
-
     implementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
-
-    // simplebedrockmodel: compile against the API jar and launch development clients with the matching runtime.
-    compileOnly name: 'simplebedrockmodel-compileonly-2.4.6'
-    implementation files(simpleBedrockModelRuntimeJar)
-    runtimeOnly 'com.maydaymemory:mae:1.1.4'
-
-    // night-config：config shim（ForgeConfigSpec 最小实现）直接读写 toml
-    implementation 'com.electronwill.night-config:toml:3.6.7'
-    shadowBundle 'com.electronwill.night-config:toml:3.6.7'
     annotationProcessor 'com.google.code.findbugs:jsr305:3.0.2'
+
+    // ---- Libraries bundled as jar-in-jar ----
+    // MAE animation engine
+    implementation(include("com.maydaymemory:mae:1.1.1")) {
+        exclude group: 'com.google.code.findbugs', module: 'jsr305'
+        exclude group: 'it.unimi.dsi', module: 'fastutil'
+        exclude group: 'org.joml', module: 'joml'
+    }
+    // Apache Commons Math (interpolation)
+    implementation(include('org.apache.commons:commons-math3:3.6.1'))
+    // LuaJ: gun logic and animation state machine scripts
+    implementation(include('com.github.FiguraMC.luaj:luaj-core:3.0.8-figura')) {
+        exclude group: 'org.apache.commons', module: 'commons-lang3'
+    }
+    implementation(include('com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura')) {
+        exclude group: 'org.apache.commons', module: 'commons-lang3'
+    }
+    implementation(include('org.apache.bcel:bcel:6.6.1')) {
+        exclude group: 'org.apache.commons', module: 'commons-lang3'
+    }
+
+    // ---- Required mod dependencies (users must install) ----
+    // Forge Config API Port: ForgeConfigSpec + config registry
+    implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forgeconfigapiport_version}"
+    // Cloth Config (config screen)
+    implementation "me.shedaniel.cloth:cloth-config-fabric:${cloth_config_fabric}"
+    // ModMenu
+    implementation "maven.modrinth:modmenu:${modmenu_version}"
+
+    // ---- Optional integrations: compile only, detected at runtime ----
+    compileOnly "maven.modrinth:jei:${jei_version}"
+    compileOnly "dev.architectury:architectury-fabric:${architectury_version}"
+    compileOnly "me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}"
+    compileOnly "me.shedaniel:RoughlyEnoughItems-default-plugin-fabric:${rei_version}"
+    compileOnly "maven.modrinth:player-animation-library:${player_animation_lib}"
+    compileOnly "maven.modrinth:zoomify:${zoomify_version}"
+    compileOnly("maven.modrinth:shoulder-surfing-reloaded:${shoulder_surfing_version}") {
+        transitive = false
+    }
+    // Controllable has a 26.1.2 build (not 26.3), so this line compiles its integration here.
+    compileOnly "curse.maven:controllable-317269:${controllable_curse_file}"
+    if (project.hasProperty("withIris")) {
+        runtimeOnly "curse.maven:irisshaders-455508:${iris_curse_file}"
+        runtimeOnly "curse.maven:sodium-394468:${sodium_curse_file}"
+    }
+
+    // ---- Tests ----
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'com.google.code.gson:gson:2.11.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-
-    // ---- Core runtime libraries (bundled into final jar) ----
-    // Apache Commons Math：插值运算
-    implementation 'org.apache.commons:commons-math3:3.6.1'
-    shadowBundle 'org.apache.commons:commons-math3:3.6.1'
-
-    // MAE 动画引擎
-    implementation('com.maydaymemory:mae:1.1.1') {
-        exclude group: 'com.google.code.findbugs', module: 'jsr305'
-        exclude group: 'it.unimi.dsi', module: 'fastutil'
-        exclude group: 'org.joml', module: 'joml'
-    }
-    shadowBundle('com.maydaymemory:mae:1.1.1') {
-        exclude group: 'com.google.code.findbugs', module: 'jsr305'
-        exclude group: 'it.unimi.dsi', module: 'fastutil'
-        exclude group: 'org.joml', module: 'joml'
-    }
-
-    // LuaJ：枪械逻辑与动画状态机脚本
-    implementation('com.github.FiguraMC.luaj:luaj-core:3.0.8-figura') {
-        exclude group: 'org.apache.commons', module: 'commons-lang3'
-    }
-    implementation('com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura') {
-        exclude group: 'org.apache.commons', module: 'commons-lang3'
-    }
-    implementation('org.apache.bcel:bcel:6.6.1') {
-        exclude group: 'org.apache.commons', module: 'commons-lang3'
-    }
-    shadowBundle('com.github.FiguraMC.luaj:luaj-core:3.0.8-figura') {
-        exclude group: 'org.apache.commons', module: 'commons-lang3'
-    }
-    shadowBundle('com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura') {
-        exclude group: 'org.apache.commons', module: 'commons-lang3'
-    }
-    shadowBundle('org.apache.bcel:bcel:6.6.1') {
-        exclude group: 'org.apache.commons', module: 'commons-lang3'
-    }
-
-    // NOTE: 以下第三方兼容依赖在 MC 26.3 上无对应版本，最小可用核方案已全部移除：
-    //   JEI / REI / KubeJS / Rhino / architectury / cloth-config / iris / embeddium
-    //   carry-on / shoulder-surfing / controllable / zoomify / immediatelyfast
-    //   accelerated-rendering / player-animation-lib / ModMenu / Cardinal Components
-    //   Forge Config API Port / simplebedrockmodel(外部)
-    // 对应 compat 源码包与 mixin 已一并删除；能力系统改用 Fabric 原生 attachment。
 }
 
-tasks.register('simplebedrockmodelRuntime') {
-    outputs.file(simpleBedrockModelRuntimeJar)
-    doLast {
-        if (!simpleBedrockModelRuntimeJar.isFile()) {
-            throw new GradleException("Missing 26.1.2 SimpleBedrockModel runtime jar: ${simpleBedrockModelRuntimeJar}")
+// Integrations whose target mods have no 26.1.2 Fabric build (same exclusions as upstream 26.1.2).
+// Facades stay compiled in a disabled state; only the hard-dependency implementations are excluded.
+sourceSets {
+    main {
+        java {
+            exclude 'com/tacz/guns/compat/ar/ARCompatImpl.java'
+            exclude 'com/tacz/guns/compat/ar/AcceleratedBeamRenderer.java'
+            exclude 'com/tacz/guns/compat/kubejs/**'
+            exclude 'com/tacz/guns/compat/playeranimator/animation/**'
+            exclude 'com/tacz/guns/compat/playeranimator/PlayerAnimatorAssetManager.java'
+            exclude 'com/tacz/guns/compat/optifine/**'
+            exclude 'com/tacz/guns/mixin/client/ar/**'
         }
     }
 }
 
-tasks.named('compileJava') {
-    dependsOn tasks.named('simplebedrockmodelRuntime')
-}
-
 tasks.named('runClient') {
-    dependsOn tasks.named('simplebedrockmodelRuntime')
-    // 开发机 (Windows + JDK 25) 上 JIT 代码的栈探测可能直接 0xC0000005 闪退，预触栈页规避；玩家启动器自带 StackShadowPages=32。
+    // 开发机 (Windows + JDK 25 + RTX 50) 上 JIT 代码的栈探测写到未提交的栈页会直接 0xC0000005 闪退，
+    // 实际玩家用的启动器已带 -XX:StackShadowPages=32。开发运行默认预触栈页规避。
     jvmArgs '-XX:+UnlockDiagnosticVMOptions', '-XX:+AlwaysPreTouchStacks', '-Xss4m'
     if (project.hasProperty('taczDev')) {
-        jvmArgs '-Xmx2G', '-Dtacz.dev.autoOpenSingleplayer=true', '-Dtacz.dev.autoCreateWorld=true'
+        // ./gradlew runClient -PtaczDev ：标题 → 单人列表 → 创建世界界面，用来验证 26.3 的注册表加载
+        jvmArgs '-Dtacz.dev.autoOpenSingleplayer=true', '-Dtacz.dev.autoCreateWorld=true'
     }
     if (project.hasProperty('taczPerf')) {
+        // ./gradlew runClient -PtaczPerf=标签 ：自动进固定种子世界，依次采样 空手/持枪/满背包/开镜 的 FPS 与分配速率
         jvmArgs '-Xmx4G', "-Dtacz.dev.perf=${project.property('taczPerf')}"
     }
 }
 
 processResources {
-    dependsOn tasks.named('simplebedrockmodelRuntime')
-    from(simpleBedrockModelRuntimeJar) {
-        into 'META-INF/jars'
-    }
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
     inputs.property "loader_version", project.fabric_loader_version
@@ -180,6 +176,7 @@ processResources {
                 "minecraft_version": project.minecraft_version,
                 "loader_version": project.fabric_loader_version
     }
+    // CS2 weapon schema (frozen authority data) is bundled from the sibling project.
     from("${rootProject.projectDir}/../cs2-weapon-schema-v3") {
         include 'weapons.json'
         include 'weapons/*.json'
@@ -194,7 +191,7 @@ processResources {
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
     it.options.release = 25
-    it.options.compilerArgs.addAll(['-Xlint:none', '-nowarn'])
+    it.options.compilerArgs << "-Xmaxerrs" << "5000"
 }
 
 test {
@@ -208,42 +205,33 @@ java {
 }
 
 jar {
-    archiveClassifier = 'dev'
     from("LICENSE") {
         rename { "${it}_${project.archives_base_name}" }
     }
 }
 
-shadowJar {
-    configurations = [project.configurations.shadowBundle]
-    archiveClassifier = ''
-    mergeServiceFiles()
-}
-
-tasks.named('assemble') { dependsOn tasks.named('shadowJar') }
-tasks.named('build') { dependsOn tasks.named('shadowJar') }
-
-// ── 构建产物复制到统一输出目录 ────────────────────────────────────────────────
-// 注意：目标路径含非ASCII字符，不能作为 buildDirectory（argfile 编码问题）。
-// 这里只做文件 Copy，不经过 Gradle Worker argfile，所以可以写中文路径。
-def unifiedOutputDir = 'E:/开发项目/瑶光/CSGO专属/构建'
-def clientModsDir = 'F:/我的世界主客户端/3Wind客户端/.minecraft/versions/26.3-Fabric 0.19.5/mods'
+// ── Optional artifact copies ────────────────────────────────────────────────
+// Pass -PoutputDir=<dir> and/or -PclientModsDir=<dir> (or set them in ~/.gradle/gradle.properties).
+// Without them, `build` only produces build/libs/*.jar.
+def outputDirProp = findProperty('outputDir')
+def clientModsDirProp = findProperty('clientModsDir')
 
 tasks.register('copyToUnifiedOutput', Copy) {
-    description = '将 shadowJar 产物复制到统一构建输出目录'
-    doNotTrackState('统一输出目录还包含其他项目和不可读的 Gradle 锁文件')
-    dependsOn tasks.named('shadowJar')
-    from(tasks.named('shadowJar').map { it.archiveFile })
-    into(unifiedOutputDir)
+    description = '将 jar 产物复制到 -PoutputDir'
+    onlyIf { outputDirProp != null }
+    doNotTrackState('输出目录还包含其他项目文件')
+    from(tasks.named('jar').map { it.archiveFile })
+    into(outputDirProp ?: layout.buildDirectory.dir('unused-output'))
 }
 
 tasks.register('copyToClientMods') {
-    description = '将 shadowJar 产物复制到客户端 mods 目录（先写 .new，避免游戏占用时写坏 zip）'
+    description = '将 jar 产物复制到 -PclientModsDir（先写 .new，避免游戏占用时写坏 zip）'
+    onlyIf { clientModsDirProp != null }
     doNotTrackState('客户端 mods 目录包含其他模组文件')
-    dependsOn tasks.named('shadowJar')
+    dependsOn tasks.named('jar')
     doLast {
-        def src = tasks.named('shadowJar').get().archiveFile.get().asFile
-        def destDir = file(clientModsDir)
+        def src = tasks.named('jar').get().archiveFile.get().asFile
+        def destDir = file(clientModsDirProp)
         destDir.mkdirs()
         def dest = new File(destDir, src.name)
         def tmp = new File(destDir, src.name + '.new')
@@ -260,8 +248,10 @@ tasks.register('copyToClientMods') {
 }
 
 tasks.register('copyToOutput') {
-    description = '将 26.1.2 shadowJar 只复制到统一输出目录，避免写进 26.3 客户端'
-    dependsOn tasks.named('copyToUnifiedOutput')
+    description = '复制产物到 -PoutputDir / -PclientModsDir（均未设置时什么也不做）'
+    dependsOn tasks.named('copyToUnifiedOutput'), tasks.named('copyToClientMods')
 }
 
-tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
+if (outputDirProp != null || clientModsDirProp != null) {
+    tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
+}

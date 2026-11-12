@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 一次 submit 的 poly_mesh 冻结快照。延迟回调只写顶点。
  *
- * <p>26.2 的 {@code SubmitNodeCollector} 是「先收集、后绘制」的延迟提交：
+ * <p>{@code SubmitNodeCollector} 是「先收集、后绘制」的延迟提交：
  * 回调执行时动画系统可能已推进到下一帧，骨骼矩阵必须在 submit 当刻拷贝冻结
  * （与 {@code BedrockRenderSnapshot} 同一理由）。</p>
  *

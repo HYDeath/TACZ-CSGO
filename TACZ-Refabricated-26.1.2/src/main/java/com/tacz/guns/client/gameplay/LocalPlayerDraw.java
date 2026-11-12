@@ -83,7 +83,7 @@ public class LocalPlayerDraw {
     private void doPutAway(ItemStack lastItem, long putAwayTime) {
         if (BuiltinItemRendererRegistry.INSTANCE.get(lastItem.getItem()) instanceof AnimateGeoItemRenderer<?, ?> renderer) {
             // Keep the old viewmodel alive in ItemInHandRenderer for the whole put-away window.
-            // Without this, the Minecraft 26.2 hand renderer immediately switches to the new
+            // Without this, the Minecraft 26.1.2 hand renderer immediately switches to the new
             // main-hand stack, so the state machine's put_away animation has nothing to render.
             //
             // 为什么放在这里（而不是还原上游那两处被注释掉的调用）：
@@ -101,10 +101,8 @@ public class LocalPlayerDraw {
             // tryExit 里的 INPUT_PUT_AWAY 真的会触发）才开窗口。否则（刚进世界、第三人称
             // 下切枪、上一把枪的窗口未过期所以这把从没被画过）开出来的是「旧枪静止一瞬」
             // 的空窗口 —— 上游把 keep() 写在 isInitialized() 之内正是这个意思。
-            // 26.3: getRenderer() 依赖本地玩家存在（实例改由 LocalPlayer 持有），可能为 null。
-            KeepingItemRenderer keepingRenderer = KeepingItemRenderer.getRenderer();
-            if (keepingRenderer != null && renderer.hasInitializedStateMachine(lastItem)) {
-                keepingRenderer.keep(lastItem, putAwayTime);
+            if (renderer.hasInitializedStateMachine(lastItem)) {
+                KeepingItemRenderer.getRenderer().keep(lastItem, putAwayTime);
             }
             renderer.tryExit(lastItem, putAwayTime);
         }

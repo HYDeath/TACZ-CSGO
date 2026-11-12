@@ -67,7 +67,7 @@ public final class BridgeCorpseClient {
         PlayerModel wide = wideModel();
         PlayerModel slim = slimModel();
         if (wide == null || slim == null) return;
-        Vec3 camera = client.gameRenderer.mainCamera().position();
+        Vec3 camera = client.gameRenderer.getMainCamera().position();
         PoseStack pose = context.poseStack();
         for (Marker marker : List.copyOf(ACTIVE)) {
             if (marker.dimension != null && marker.dimension != client.level.dimension()) continue;
@@ -78,8 +78,8 @@ public final class BridgeCorpseClient {
             pose.pushPose();
             pose.translate(marker.position.x - camera.x, marker.position.y - camera.y + 0.12,
                     marker.position.z - camera.z);
-            pose.rotate(Axis.YP.rotationDegrees(-marker.yaw));
-            pose.rotate(Axis.XP.rotationDegrees(90.0F));
+            pose.mulPose(Axis.YP.rotationDegrees(-marker.yaw));
+            pose.mulPose(Axis.XP.rotationDegrees(90.0F));
             pose.translate(0.0, 0.0, -0.08);
             submitBody(model, pose, context, skin);
             pose.popPose();

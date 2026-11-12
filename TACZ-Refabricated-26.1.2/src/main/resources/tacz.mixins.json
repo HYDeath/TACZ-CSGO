@@ -4,7 +4,6 @@
   "package": "com.tacz.guns.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
-    "common.LivingEntityDamageCooldownAccessor",
     "common.LivingEntityMixin",
     "common.ServerGamePacketListenerImplMixin",
     "common.ServerPlayerMixin",
@@ -13,25 +12,20 @@
   "client": [
     "client.AbstractButtonMixin",
     "client.CameraMixin",
-    "client.FeatureRenderDispatcherMixin",
     "client.GameRendererMixin",
-    "client.LevelExtractorScopePassMixin",
-    "client.GameRendererProjectionAccessor",
-    "client.LevelRendererAccessor",
-    "client.SkyRendererMixin",
+    "client.FeatureRenderDispatcherMixin",
+    "client.GlCommandEncoderScopeDepthCopyMixin",
     "client.ItemInHandLayerMixin",
-    "client.FirstPersonHandsAndItemsMixin",
-    "client.FirstPersonHandsAndItemsRendererMixin",
+    "client.ItemInHandRendererMixin",
+    "client.ForgeConfigSpecAccessor",
+    "client.LevelRendererAccessor",
     "client.LanguageMixin",
     "client.LocalPlayerMixin",
-    "client.LevelRendererWorldPassMixin",
-    "client.PreparedFrameAccessor",
-    "client.SimpleFeatureRenderPhaseMixin",
-    "client.TranslucentFeatureRenderPhaseMixin",
     "client.MouseHandlerMixin",
     "client.PlayerModelMixin",
     "client.SoundManagerPreparationsMixin",
     "client.StairBlockAccessor",
+    "client.LevelRendererAllChangedScopePassMixin",
     "client.EntityRendererNametagMixin",
     "client.EntityRendererTextDisplayMixin",
     "client.ArmedEntityRenderStateMixin",
@@ -39,11 +33,8 @@
     "client.KeyboardInputWalkMixin",
     "client.EntityStepSoundMixin"
   ],
-  "_comment": "26.3: vanilla split ItemInHandRenderer into the state class FirstPersonHandsAndItems (holds mainHandItem, drives tick) and the renderer FirstPersonHandsAndItemsRenderer (submitHandsWithItems/submitArmWithItem), so the old ItemInHandRendererMixin is split accordingly: FirstPersonHandsAndItemsMixin carries KeepingItemRenderer, FirstPersonHandsAndItemsRendererMixin owns the submitArmWithItem call site for TACZ viewmodels so generic first-person hand transforms yield without affecting ordinary items. PlayerModelMixin applies TACZ/PAL third-person poses from AvatarRenderState.",
+  "_comment": "26.1.2: ItemInHandRendererMixin and ItemInHandLayerMixin restored against SubmitNodeCollector signatures; PlayerModelMixin applies TACZ/PAL third-person poses from AvatarRenderState.",
   "injectors": {
     "defaultRequire": 1
-  },
-  "mixinextras": {
-    "minVersion": "0.5.0"
   }
 }

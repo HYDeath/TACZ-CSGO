@@ -158,10 +158,10 @@ public final class ProxyItemStackUtil {
         boolean changed = false;
         BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
         if (bundle != null && !bundle.isEmpty()) {
-            List<ItemStack> items = bundle.itemCopies().map(ProxyItemStackUtil::toProxyIfNeeded).toList();
-            if (!ItemStack.listMatches(bundle.itemCopies().toList(), items)) {
+            List<ItemStack> items = bundle.itemCopyStream().map(ProxyItemStackUtil::toProxyIfNeeded).toList();
+            if (!ItemStack.listMatches(bundle.itemCopyStream().toList(), items)) {
                 stack = stack.copy();
-                BundleContents.Mutable mutable = new BundleContents.Mutable();
+                BundleContents.Mutable mutable = new BundleContents.Mutable(BundleContents.EMPTY);
                 for (ItemStack item : items) {
                     if (!item.isEmpty()) mutable.tryInsert(item.copy());
                 }
@@ -171,7 +171,7 @@ public final class ProxyItemStackUtil {
         }
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container != null) {
-            List<ItemStack> original = container.itemCopies().toList();
+            List<ItemStack> original = container.allItemsCopyStream().toList();
             List<ItemStack> proxied = original.stream().map(ProxyItemStackUtil::toProxyIfNeeded).toList();
             if (!ItemStack.listMatches(original, proxied)) {
                 if (!changed) stack = stack.copy();

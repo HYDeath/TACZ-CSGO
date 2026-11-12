@@ -153,8 +153,7 @@ public class BulletHoleParticle extends SingleQuadParticle {
      * 颜色则通过 {@code rCol/gCol/bCol/alpha} 字段传递（父类 {@code extractRotatedQuad}
      * 内部用 {@code ARGB.colorFromFloat(this.alpha, this.rCol, this.gCol, this.bCol)} 取值）。</p>
      *
-     * <p>弹孔朝向修复同步自姊妹仓 TaCZ_Renovated 26.3 的 9e2ad58f0a97（经 26.2 R3-hotfix3 回移后
-     * 于 2026-10-21 同步回本线）：{@code Direction#getRotation()} 把局部 +Y 转到命中面法线，
+     * <p>弹孔朝向修复：{@code Direction#getRotation()} 把局部 +Y 转到命中面法线，
      * 但 {@code QuadParticleRenderState} 从 XY 平面四角（局部 +Z 法线）生成顶点。
      * 因此先做 Rx(-90°) 的 +Z→+Y 基变换，末尾 Rz(180°) 保留原 XZ 四边形的 UV 走向。
      * 原实现局部 Y 的 0.01×quadSize 防 z-fighting 偏移，改为沿命中面法线移动位置，

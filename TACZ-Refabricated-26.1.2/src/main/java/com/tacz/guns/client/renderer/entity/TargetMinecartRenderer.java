@@ -1,5 +1,6 @@
 package com.tacz.guns.client.renderer.entity;
 
+import com.tacz.guns.client.renderer.TargetSkinResolver;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.tacz.guns.client.model.bedrock.BedrockModel;
@@ -9,7 +10,6 @@ import com.tacz.guns.entity.TargetMinecart;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.PlayerSkinRenderCache;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.entity.AbstractMinecartRenderer;
@@ -18,7 +18,6 @@ import net.minecraft.client.renderer.entity.state.MinecartRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -53,11 +52,8 @@ public class TargetMinecartRenderer extends AbstractMinecartRenderer<TargetMinec
     private static final String HEAD_NAME = "head";
     private static final String HEAD_2_NAME = "head2";
 
-    private final PlayerSkinRenderCache skinCache;
-
     public TargetMinecartRenderer(EntityRendererProvider.Context ctx) {
         super(ctx, ModelLayers.TNT_MINECART);
-        this.skinCache = ctx.getPlayerSkinRenderCache();
         this.shadowRadius = 0.25F;
     }
 
@@ -66,9 +62,9 @@ public class TargetMinecartRenderer extends AbstractMinecartRenderer<TargetMinec
         return new TargetMinecartRenderState();
     }
 
-    /** 皮肤在 extract 阶段解析，submit 阶段只读取本帧的纹理。 */
+    /** 扩展 vanilla 状态，携带由 PlayerSkinRenderCache 异步解析的档案。 */
     public static class TargetMinecartRenderState extends MinecartRenderState {
-        public Identifier skinTexture;
+        public ResolvableProfile profile;
     }
 
     @Override
@@ -76,16 +72,7 @@ public class TargetMinecartRenderer extends AbstractMinecartRenderer<TargetMinec
         // 让父类填好位置、朝向、受击摇晃、沿轨道姿态等全部 vanilla 状态。
         super.extractRenderState(entity, state, partialTicks);
         if (state instanceof TargetMinecartRenderState targetState) {
-            ResolvableProfile owner = entity.getOwnerProfile();
-            if (owner == null) {
-                targetState.skinTexture = null;
-            } else {
-                try {
-                    targetState.skinTexture = this.skinCache.getOrDefault(owner).playerSkin().body().texturePath();
-                } catch (RuntimeException exception) {
-                    targetState.skinTexture = DefaultPlayerSkin.get(owner.partialProfile()).body().texturePath();
-                }
-            }
+            targetState.profile = entity.getResolvableProfile();
         }
     }
 
@@ -120,15 +107,16 @@ public class TargetMinecartRenderer extends AbstractMinecartRenderer<TargetMinec
             // 局部变换与上游逐行一致（父类已处理世界位置与朝向）。
             stack.translate(0.5, 1.875, 0.5);
             stack.scale(1.5f, 1.5f, 1.5f);
-            stack.rotate(Axis.ZN.rotationDegrees(180));
-            stack.rotate(Axis.YN.rotationDegrees(90));
+            stack.mulPose(Axis.ZN.rotationDegrees(180));
+            stack.mulPose(Axis.YN.rotationDegrees(90));
 
             RenderType renderType = RenderTypes.entityTranslucent(InternalAssetLoader.TARGET_MINECART_TEXTURE_LOCATION);
             model.submit(stack, ItemDisplayContext.NONE, collector, renderType, packedLight, OverlayTexture.NO_OVERLAY);
 
-            Identifier skin = state instanceof TargetMinecartRenderState t ? t.skinTexture : null;
-            if (skin != null) {
+            ResolvableProfile profile = state instanceof TargetMinecartRenderState t ? t.profile : null;
+            if (profile != null) {
                 stack.translate(0, 1, -4.5 / 16d);
+                Identifier skin = TargetSkinResolver.lookup(profile).playerSkin().body().texturePath();
                 RenderType skullRenderType = RenderTypes.entityTranslucent(skin);
 
                 headModel.visible = true;

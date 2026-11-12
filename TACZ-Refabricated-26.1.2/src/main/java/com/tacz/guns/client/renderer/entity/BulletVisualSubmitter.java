@@ -49,13 +49,13 @@ public final class BulletVisualSubmitter {
             Vector3f viewOffset = new Vector3f(
                     com.tacz.guns.client.renderer.item.GunItemRendererWrapper.muzzleRenderOffset);
             if (isFiniteOffset(viewOffset)) {
-                viewOffset.rotate(Minecraft.getInstance().gameRenderer.mainCamera().rotation());
+                viewOffset.rotate(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
                 double reducer = Math.max(0.0, 50.0 - distanceToEye) / 50.0;
                 poseStack.translate(viewOffset.x() * reducer, viewOffset.y() * reducer, viewOffset.z() * reducer);
             }
         }
-        poseStack.rotate(Axis.YP.rotationDegrees(yaw - 180.0F));
-        poseStack.rotate(Axis.XP.rotationDegrees(pitch));
+        poseStack.mulPose(Axis.YP.rotationDegrees(yaw - 180.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         poseStack.translate(0, firstPerson ? 0 : -0.2, trailLength / 2.0);
         float width = 0.005F * tracerSize * (float) Math.max(1.0, distanceToEye / 3.5);
         poseStack.scale(width, width, (float) trailLength);
@@ -87,8 +87,8 @@ public final class BulletVisualSubmitter {
         Identifier texture = ammo.get().getAmmoEntityTextureLocation();
         if (model == null || texture == null) return false;
         poseStack.pushPose();
-        poseStack.rotate(Axis.YP.rotationDegrees(yaw - 180.0F));
-        poseStack.rotate(Axis.XP.rotationDegrees(pitch));
+        poseStack.mulPose(Axis.YP.rotationDegrees(yaw - 180.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         poseStack.translate(0, 1.5, 0);
         poseStack.scale(-1, -1, 1);
         model.submit(poseStack, ItemDisplayContext.GROUND, collector,

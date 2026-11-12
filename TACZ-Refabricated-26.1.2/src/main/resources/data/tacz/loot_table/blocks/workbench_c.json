@@ -2,35 +2,41 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "condition": {
-        "type": "minecraft:survives_explosion"
-      },
+      "bonus_rolls": 0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "functions": [
+        {
+          "function": "minecraft:copy_custom_data",
+          "source": "block_entity",
+          "ops": [
+            {
+              "op": "replace",
+              "source": "BlockId",
+              "target": "BlockId"
+            }
+          ]
+        }
+      ],
       "entries": [
         {
           "type": "minecraft:item",
-          "condition": {
-            "type": "minecraft:match_block",
-            "blocks": "tacz:workbench_c",
-            "state": {
-              "half": "lower"
-            }
-          },
-          "modifier": {
-            "type": "minecraft:copy_custom_data",
-            "source": "block_entity",
-            "ops": [
-              {
-                "op": "replace",
-                "source": "BlockId",
-                "target": "BlockId"
+          "name": "tacz:workbench_c",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "tacz:workbench_c",
+              "properties": {
+                "half": "lower"
               }
-            ]
-          },
-          "name": "tacz:workbench_c"
+            }
+          ]
         }
       ],
       "rolls": 1
     }
-  ],
-  "random_sequence": "tacz:blocks/workbench_c"
+  ]
 }

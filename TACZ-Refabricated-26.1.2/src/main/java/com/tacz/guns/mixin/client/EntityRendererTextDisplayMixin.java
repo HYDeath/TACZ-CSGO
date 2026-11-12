@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityRendererTextDisplayMixin<T extends Entity, S extends EntityRenderState> {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private void tacz$hideCnPassengerNameplates(T entity, Frustum frustum, double camX, double camY, double camZ,
-                                               float partialTick, CallbackInfoReturnable<Boolean> cir) {
+                                               CallbackInfoReturnable<Boolean> cir) {
         if (CsgoNametagHider.shouldHidePassengerNameplate(entity)) {
             cir.setReturnValue(false);
         }

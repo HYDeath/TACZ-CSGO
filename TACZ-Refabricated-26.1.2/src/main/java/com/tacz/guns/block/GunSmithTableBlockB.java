@@ -1,5 +1,6 @@
 package com.tacz.guns.block;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -22,11 +23,17 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
  * 双方块的枪械工作台，2x1x1
  */
 public class GunSmithTableBlockB extends AbstractGunSmithTableBlock {
+    public static final MapCodec<GunSmithTableBlockB> CODEC = simpleCodec(GunSmithTableBlockB::new);
     public static final EnumProperty<BedPart> PART = BlockStateProperties.BED_PART;
 
     public GunSmithTableBlockB(Properties properties) {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, BedPart.FOOT));
+    }
+
+    @Override
+    protected MapCodec<? extends GunSmithTableBlockB> codec() {
+        return CODEC;
     }
 
     private static Direction getNeighbourDirection(BedPart bedPart, Direction direction) {
@@ -63,12 +70,11 @@ public class GunSmithTableBlockB extends AbstractGunSmithTableBlock {
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState blockState, Player player) {
-        // 战利品表只让 FOOT 掉落。创造模式挖 HEAD 时，要先无掉落地移除 FOOT，
-        // 否则它会在邻居更新中走自己的战利品表。
+        // 抑制创造模式下摧毁 head 时，邻接更新连带移除 foot 所触发的 loot。
         if (!level.isClientSide() && player.isCreative()) {
             BedPart bedPart = blockState.getValue(PART);
             if (bedPart == BedPart.HEAD) {
-                BlockPos blockpos = pos.relative(getNeighbourDirection(bedPart, blockState.getValue(FACING)));
+                BlockPos blockpos = pos.relative(getNeighbourDirection(BedPart.HEAD, blockState.getValue(FACING)));
                 BlockState blockstate = level.getBlockState(blockpos);
                 if (blockstate.is(this) && blockstate.getValue(PART) == BedPart.FOOT) {
                     level.setBlock(blockpos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);

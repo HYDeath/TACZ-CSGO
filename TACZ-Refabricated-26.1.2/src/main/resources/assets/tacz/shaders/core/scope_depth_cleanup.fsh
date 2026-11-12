@@ -1,18 +1,13 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 
 // Vanilla cleanup shader. Iris replaces this program, but receives an equivalent dormant branch through
 // IrisDepthRestoreShaderMixin. Color writes are disabled by the pipeline; only gl_FragDepth matters.
-layout(std140) uniform TaczDepthRestore {
-    int tacz_DepthRestoreMode;
-};
-
-uniform sampler2D Sampler0;
+uniform int tacz_DepthRestoreMode;
 uniform sampler2D tacz_DepthBackupSampler;
 uniform sampler2D tacz_ApertureDepthSampler;
 uniform sampler2D tacz_PostBodyDepthSampler;
 
-layout(location = 0) out vec4 fragColor;
+out vec4 fragColor;
 
 void main() {
     if (tacz_DepthRestoreMode != 0) {

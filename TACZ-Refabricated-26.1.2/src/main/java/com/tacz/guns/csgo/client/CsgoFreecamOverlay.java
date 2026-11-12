@@ -14,7 +14,7 @@ public final class CsgoFreecamOverlay {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) return;
-        Vec3 camera = mc.gameRenderer.mainCamera().position();
+        Vec3 camera = mc.gameRenderer.getMainCamera().position();
         Vec3 eye = player.getEyePosition(partialTick);
         if (!CsgoFreecamPolicy.shouldBlackout(
                 CsgoNametagHider.matchActive(),

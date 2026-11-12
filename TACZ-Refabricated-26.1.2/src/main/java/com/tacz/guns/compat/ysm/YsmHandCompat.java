@@ -112,7 +112,7 @@ public final class YsmHandCompat {
     }
 
     static void cancelTaczSteveHandRotation(PoseStack poseStack) {
-        poseStack.rotate(Axis.ZP.rotationDegrees(180.0f));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(180.0f));
     }
 
     static void applySteveArmPartOffset(PoseStack poseStack, HumanoidArm hand) {

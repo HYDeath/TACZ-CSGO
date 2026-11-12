@@ -101,7 +101,7 @@ public final class BridgeBombClient {
     public static void collectSubmits(LevelRenderContext context) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || ACTIVE.isEmpty()) return;
-        Vec3 camera = client.gameRenderer.mainCamera().position();
+        Vec3 camera = client.gameRenderer.getMainCamera().position();
         ThrowableItemRenderer renderer = new ThrowableItemRenderer();
         ItemStack stack = ModItems.LRTACTICAL_THROWABLE.createStack(C4_ID);
         BedrockAnimatedModel model = renderer.getModel(stack);
@@ -118,13 +118,13 @@ public final class BridgeBombClient {
                 pose.scale(0.72F, 0.72F, 0.72F);
                 pose.translate(0.0, 0.28, 0.0);
             } else {
-                pose.rotate(Axis.YP.rotationDegrees(bomb.site == 0 ? 0.0F : 90.0F));
+                pose.mulPose(Axis.YP.rotationDegrees(bomb.site == 0 ? 0.0F : 90.0F));
                 pose.translate(0.0, bomb.grounded ? 0.12F : 0.08F, 0.0);
             }
             pose.translate(0.0, 1.5F, 0.0);
-            pose.rotate(Axis.ZP.rotationDegrees(180.0F));
+            pose.mulPose(Axis.ZP.rotationDegrees(180.0F));
             if (!bomb.dropped) {
-                pose.rotate(Axis.XP.rotationDegrees(45.0F));
+                pose.mulPose(Axis.XP.rotationDegrees(45.0F));
                 pose.translate(0.0, 5.0F / 16.0F, 0.0);
             }
             model.submit(pose, ItemDisplayContext.GROUND, context.submitNodeCollector(),
