@@ -50,9 +50,9 @@ public final class UsingProgressOverlay {
                         int life = data.getEntityData().getLifeTime();
                         int maxCookTicks = Math.max(1, life);
                         if (data.isCookable() && life > 0 && usingTicks >= data.getPrepareTime()) {
-                            // Matches ThrowableItem: in-hand detonation at prepare + full lifeTime.
-                            // Keep this denominator in lockstep with that threshold, or the bar
-                            // will read full before (or after) the grenade actually cooks out.
+                            // Matches ThrowableItem#onUseTick: in-hand detonation happens at
+                            // prepareTime + the full lifeTime (official 0.4.3), not at 90% of it.
+                            // The bar filling up must coincide with the grenade going off.
                             float cooked = Mth.clamp(
                                     (usingTicks - data.getPrepareTime()) / (float) maxCookTicks,
                                     0.0F, 1.0F);

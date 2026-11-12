@@ -4,10 +4,12 @@ import cn.sh1rocu.tacz.api.event.*;
 import cn.sh1rocu.tacz.util.forge.EnumArgument;
 import cn.sh1rocu.tacz.util.forge.PartialNBTIngredient;
 import cn.sh1rocu.tacz.util.forge.StrictNBTIngredient;
+import cn.sh1rocu.tacz.util.forge.TaczNbtIngredient;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.CustomIngredientSerializer;
 import com.tacz.guns.GunMod;
 import com.tacz.guns.api.event.server.AmmoHitBlockEvent;
 import com.tacz.guns.config.ClientConfig;
+import com.tacz.guns.config.ConfigPersist;
 import com.tacz.guns.config.CommonConfig;
 import com.tacz.guns.config.PreLoadConfig;
 import com.tacz.guns.config.ServerConfig;
@@ -35,6 +37,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.config.ModConfig;
+import net.minecraftforge.common.ForgeConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
@@ -58,19 +61,28 @@ public class TaCZFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        // 确保配置文件加载，这个阶段将比标准的forge配置文件加载早
-        PreLoadConfig.init();
-
-        // 【时序硬约束】Fabric 上 FCAP 的 CLIENT/COMMON 配置在 register 里【当场加载】
-        // （ConfigTracker.registerConfig 直接 openConfig，26.2.x 源码 :96 实读），
-        // loading 回调必须先挂好 —— 挂晚了初次 loading 事件收不到，
-        // ConfigPersist 就记不到 ModConfig 实例（保存断桥修复随之失效）。
+        // 【时序硬约束】FCAP 在 Fabric 上是在 ConfigRegistry.register 里【当场加载】配置的
+        // （ConfigTracker.registerConfig 直接 openConfig），也就是说 loading/reloading 回调
+        // 必须在任何一次 register 之前挂好，否则第一次加载事件根本没人接 ——
+        // PreLoadConfig.init() 是最先注册的那一份，晚挂就正好漏掉它。
+        // （同步自 26.2 线 7227ff9 的同款时序修正。）
         ModConfigEvents.loading(GunMod.MOD_ID).register(LoadingConfigEvent::onLoadingConfig);
         ModConfigEvents.reloading(GunMod.MOD_ID).register(LoadingConfigEvent::onReloadingConfig);
 
-        ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.COMMON, CommonConfig.init());
+        // 确保配置文件加载，这个阶段将比标准的forge配置文件加载早
+        PreLoadConfig.init();
+
+        // spec 引用交给 ConfigPersist：FCAP v26.1.5 的 ConfigValue.set 只改内存、
+        // ForgeConfigSpec.save() 在新架构下是 no-op，Cloth 保存后的落盘由
+        // ConfigPersist.saveAll() 显式写回 TOML 闭合（根因见该类 javadoc）。
+        // 文件名用 Forge 惯例 <modid>-<type>.toml 显式钉死（与 FCAP 默认命名一致）。
+        ForgeConfigSpec commonSpec = CommonConfig.init();
+        ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.COMMON, commonSpec,
+                ConfigPersist.record(ModConfig.Type.COMMON, commonSpec));
         ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.SERVER, ServerConfig.init());
-        ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.CLIENT, ClientConfig.init());
+        ForgeConfigSpec clientSpec = ClientConfig.init();
+        ConfigRegistry.INSTANCE.register(GunMod.MOD_ID, ModConfig.Type.CLIENT, clientSpec,
+                ConfigPersist.record(ModConfig.Type.CLIENT, clientSpec));
 
         GunMod.setup();
 
@@ -96,42 +108,11 @@ public class TaCZFabric implements ModInitializer {
         // 材料格空白且无法合成。
         CustomIngredientSerializer.register(PartialNBTIngredient.Serializer.INSTANCE);
         CustomIngredientSerializer.register(StrictNBTIngredient.Serializer.INSTANCE);
-        // 上游 1.21.1+ 的 tacz:nbt（partial 布尔二合一）。社区枪包升级工具
-        // TaCZPackUpgrader 把旧包的 forge:nbt/forge:partial_nbt 批量转换成它 ——
-        // 经它升级过的附属包（跨包合成 bug 的实机日志所示）没有这行就整条配方失败。
-        CustomIngredientSerializer.register(cn.sh1rocu.tacz.util.forge.TaczNbtIngredient.Serializer.INSTANCE);
-
-        // 【专服 JEI · 2026-09-21 实机】把 vanilla 配方序列化器登记进 Fabric 的 opt-in
-        // 配方同步（fabric-recipe-api-v1 `RecipeSynchronization`）。
-        //
-        // 26.3 起服务端不再把配方全量发给客户端（ClientboundUpdateRecipesPacket 只剩
-        // 物品属性集 + 切石机）。JEI 的做法：它自己的 Fabric 主初始化器把所有
-        // minecraft:* 序列化器 synchronizeRecipeSerializer，服务端装了 JEI 时
-        // `fabric:recipe_sync` 载荷就带上全部 crafting_shaped/shapeless…，
-        // 客户端 JEI 用 Internal.setClientSyncedRecipes 接住。
-        // 服务端【没装】JEI（用户专服，log: "This fabric server does not have JEI installed"）
-        // ⇒ 服务端 SYNCED_SERIALIZERS 为空 ⇒ 不发 ⇒ 客户端 JEI 退回
-        // VanillaClientRecipeLoader（只读 vanilla 数据包）⇒ 我们数据包里的
-        // gun_smith_table / ammo_workbench / iron_ammo_box… 这些 minecraft:crafting_*
-        // 配方在 JEI 里一律查不到（本条症状），单人局（内存连接、JEI 两端都有）看不出来。
-        //
-        // 我们自己在两端都调用一遍（Fabric 只同步「两端都登记」的序列化器；JEI
-        // 重复登记同一实例是 Set 幂等），服务端只装 TACZ 也能把 vanilla 配方
-        // 送到客户端 JEI。
-        // 【注意】这里只登记 minecraft:*，【绝不】登记 tacz:gun_smith_table_crafting：
-        //   1. 客户端（GunSmithTableScreen / GunSmithTableMenu / JEI GunModPlugin / TimelessAPI）
-        //      从来不读原版 RecipeManager 里的 GunSmithTableRecipe，工作台配方有独立的
-        //      TableRecipeManager -> ServerMessageSyncGunPack -> CommonNetworkCache 同步链路；
-        //   2. c8837d2 把 GunSmithTableSerializer.INGREDIENT_CODEC 改成了延迟解析
-        //      （ExtraCodecs.JSON），使单数 data/<ns>/recipe/ 下含未解析材料（跨包缺前置、
-        //      未绑定/空标签、forge:nbt、数组内嵌标签）的枪匠台配方也能留在 RecipeManager 中；
-        //   3. 若把 tacz:gun_smith_table_crafting 登记进 RecipeSynchronization，玩家进档时
-        //      Fabric 编码 `fabric:recipe_sync` 会对每条 GunSmithTableRecipe 调用
-        //      GunSmithTableSerializer.STREAM_CODEC.encode -> getIngredientOrThrow() /
-        //      CustomIngredientStreamCodec.encode，只要任一枪包里有 1 条无法解析或空标签的材料，
-        //      就会直接抛出 EncoderException: Failed to encode packet 'clientbound/minecraft:custom_payload' (fabric:recipe_sync)
-        //      踢出玩家（且因为是编码异常而非包体超 64MB 上限，装 PacketFixer 完全无效）。
-        registerRecipeSync();
+        // 【上游 1.21.1+ 的 tacz:nbt —— 跨包合成 bug 的真凶】同步自 26.2 线 61345c5。
+        // 社区升级工具 TaCZPackUpgrader 把旧包批量改写成 tacz:nbt（并把 items 写成单个
+        // 字符串），本仓移植自 1.20.1 线、只认两个旧 forge:* 类型 ⇒ 被升级过的配方全灭。
+        // 语义与归一化见 TaczNbtIngredient / GunSmithTableIngredient#normalizeLegacy。
+        CustomIngredientSerializer.register(TaczNbtIngredient.Serializer.INSTANCE);
 
         Class<? extends EnumArgument<?>> enumArgumentClass = (Class<? extends EnumArgument<?>>) (Class) EnumArgument.class;
         ArgumentTypeRegistry.registerArgumentType(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "enum_argument"), enumArgumentClass,
@@ -142,24 +123,6 @@ public class TaCZFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register((server) -> TaCZFabric.server = new WeakReference<>(server));
 
         subscribeEvents();
-    }
-
-    private static void registerRecipeSync() {
-        int count = 0;
-        for (var entry : net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER.entrySet()) {
-            String ns = entry.getKey().identifier().getNamespace();
-            if (!"minecraft".equals(ns)) {
-                continue;
-            }
-            try {
-                net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization.synchronizeRecipeSerializer(entry.getValue());
-                count++;
-            } catch (RuntimeException | LinkageError e) {
-                GunMod.LOGGER.warn("[TACZ Recipe Sync] Failed to opt {} into Fabric recipe sync", entry.getKey().identifier(), e);
-            }
-        }
-        GunMod.LOGGER.info("[TACZ Recipe Sync] Opted {} vanilla recipe serializer(s) into Fabric recipe sync "
-                + "(so dedicated servers without JEI still send vanilla-type recipes to client JEI).", count);
     }
 
     private void subscribeEvents() {
@@ -183,7 +146,7 @@ public class TaCZFabric implements ModInitializer {
 
         LivingKnockBackEvent.CALLBACK.register(KnockbackChange::onKnockback);
 
-        // （loading/reloading 回调已在 ConfigRegistry.register 之前挂好，见上方时序注释。）
+        // （loading/reloading 回调已在本方法最开头注册，见那里的时序注释。）
 
         ServerPlayerEvents.AFTER_RESPAWN.register(PlayerRespawnEvent::onPlayerRespawn);
 

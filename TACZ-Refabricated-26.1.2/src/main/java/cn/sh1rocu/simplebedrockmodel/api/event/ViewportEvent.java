@@ -5,9 +5,7 @@ import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.client.Camera;
 
 /**
- * In-repo 26.2 compatibility implementation of SimpleBedrockModel's viewport events.
- * CameraMixin/GameRendererMixin emit these events and TACZ listeners consume them; this is
- * an active replacement API, not an empty stub.
+ * Local compatibility event replacing the legacy SimpleBedrockModel viewport callback.
  */
 public class ViewportEvent {
 

@@ -29,7 +29,11 @@ import java.util.stream.Stream;
 /**
  * 上游 TACZ <b>1.21.1+ 的 {@code tacz:nbt}</b> 自定义材料类型 —— 跨包合成 bug 的真凶补齐。
  *
- * <h2>证据链（2026-09-02 实机日志 + TaCZPackUpgrader 源码实读）</h2>
+ * <p>本类是 <b>26.2 线 {@code 61345c5}</b> 的同形移植（26.1.2 与 26.2 的 Fabric
+ * CustomIngredient 接口面一致，逐字搬；已核对 {@link PartialNBTIngredient} 在本分支
+ * 使用同一套 {@code CustomIngredient}/{@code CustomIngredientSerializer} 签名）。</p>
+ *
+ * <h2>证据链（26.2 线 2026-09-01 实机日志 + TaCZPackUpgrader 源码实读）</h2>
  * <ol>
  *   <li>维护者实机日志：{@code {"type":"tacz:nbt","nbt":{...},"partial":true,
  *       "items":"tacz:attachment"}} 解析失败 —— Fabric 的 CODEC 里没有
@@ -52,6 +56,9 @@ import java.util.stream.Stream;
  * （等价 {@link StrictNBTIngredient} 的 tag 部分）。JSON 归一化
  * （{@code items} 字符串→数组、{@code fabric:type} 判别键）由
  * {@code GunSmithTableIngredient.normalizeLegacy} 负责，本类 codec 只认数组。
+ *
+ * <p><b>证据级别（AGENTS §2）</b>：机制与证据全部来自 26.2 线的实机日志与上游源码；
+ * 本分支这一份是<b>同形移植、编译门通过、实机未验</b>（本沙箱无运行环境）。</p>
  */
 public class TaczNbtIngredient implements CustomIngredient {
     private final Set<Item> items;

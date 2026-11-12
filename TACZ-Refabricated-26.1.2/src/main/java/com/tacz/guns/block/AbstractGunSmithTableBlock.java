@@ -116,16 +116,6 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
     }
 
     @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        // 多方块工作台不在这里手工掉落。挖掉任一半时，另一半经 updateShape 变 AIR →
-        // Block.updateOrDestroy → level.destroyBlock(pos, dropResources=true) 走自己的战利品表；
-        // 战利品表用 match_block 只让根方块（foot/lower）那一半掉落，并从根的方块实体拷 BlockId。
-        // 早前这里对「挖非根半边」额外 popResource 一个克隆物品，与根半边的战利品表掉落叠加 →
-        // 挖上半/头部时爆出两个工作台（2026-09-20 实测），已移除。
-        return super.playerWillDestroy(level, pos, state, player);
-    }
-
-    @Override
     protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeEntity) {
         BlockPos blockPos = getRootPos(pos, state);
         BlockEntity blockentity = level.getBlockEntity(blockPos);
@@ -137,6 +127,9 @@ public abstract class AbstractGunSmithTableBlock extends BaseEntityBlock {
         }
         return super.getCloneItemStack(level, pos, state, false);
     }
+
+    // Multi-block drops are handled exclusively by loot tables. The companion half is removed
+    // through updateShape and its own loot table; manually spawning a clone here duplicates drops.
 
     public abstract boolean isRoot(BlockState blockState);
 

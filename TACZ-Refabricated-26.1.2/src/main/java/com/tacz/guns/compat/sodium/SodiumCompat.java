@@ -12,7 +12,9 @@ import org.jetbrains.annotations.Nullable;
 import java.lang.reflect.Method;
 
 /**
- * Sodium 兼容：同步它自己那份地形投影矩阵快照。
+ * Sodium 兼容：同步它自己那份地形投影矩阵快照，并重开它的区块 uniform 上传闸。
+ * （26.2 同名类的移植；纯反射对 Sodium 自有类，不含任何 Minecraft 版本 API，
+ * 因此 26.1.2 与 26.2 的差异只可能来自 Sodium 本身的改名 —— 全部安静降级。）
  *
  * <h2>为什么需要这个</h2>
  * 「镜内二次渲染」要用一个更窄的 FOV 再画一遍世界。原版路径靠
@@ -20,7 +22,7 @@ import java.lang.reflect.Method;
  *
  * <pre>
  * Sodium GameRendererMixin
- *   @WrapOperation ProjectionMatrixBuffer#getBuffer(Matrix4f)   // 在 renderLevel 里
+ *   &#64;WrapOperation ProjectionMatrixBuffer#getBuffer(Matrix4f)   // 在 renderLevel 里
  *       → this.projection.set(那个矩阵)                          // 存进自己的字段
  *   GameRendererStorage.sodium$getProjectionMatrix() → 该字段
  *
@@ -29,9 +31,11 @@ import java.lang.reflect.Method;
  *       → SodiumWorldRenderer.drawChunkLayer(...)                // 地形就用这份
  * </pre>
  *
- * 第一版 PIP 只改了 {@code RenderSystem} 那一份，于是<b>地形用宽 FOV、
- * 原版路径的实体用窄 FOV</b>，镜内两套比例叠在一起 —— 这正是当时实测到的
- * 「部分物件放大、大部分方块没放大，画面糊在一起」。
+ * 我们的二次渲染传给 {@code RenderSystem.setProjectionMatrix} 的是
+ * <b>自建 {@code ProjectionMatrixBuffer} 实例</b>的 slice —— 不经过 vanilla
+ * {@code renderLevel} 里那个被 Sodium 包住的调用点，所以 Sodium 的快照纹丝不动。
+ * 第一版 B1 于是镜内地形用宽 FOV（快照）、原版实体用窄 FOV（槽位），
+ * 两套比例糊在一起 —— 实机表现为「镜内实体相对镜内世界错位/独立于视界」。
  *
  * <h2>做法</h2>
  * {@code sodium$getProjectionMatrix()} 返回的是那个字段<b>本身</b>（声明类型
@@ -42,7 +46,7 @@ import java.lang.reflect.Method;
  *   <li>返回值不是 {@code Matrix4f}（比如哪天换成不可变实现）就直接放弃，不硬来；</li>
  *   <li>调用方必须用 try/finally 保证 {@link #restoreProjection} 一定执行。</li>
  * </ul>
- * 降级的后果是「镜内地形不跟着放大」，与第一版的表现一致 —— 难看，但不崩。
+ * 降级的后果是「镜内地形不跟着放大」，与第一版 B1 的表现一致 —— 难看，但不崩。
  */
 @Environment(EnvType.CLIENT)
 public final class SodiumCompat {
@@ -52,6 +56,8 @@ public final class SodiumCompat {
 
     private static boolean loggedFailure = false;
     private static boolean loggedSuccess = false;
+    private static boolean loggedResetSuccess = false;
+    private static boolean loggedResetFailure = false;
 
     /** 改写前的原值备份；{@code null} 表示本次没有改写成功，restore 时不必做事。 */
     @Nullable
@@ -116,7 +122,7 @@ public final class SodiumCompat {
     /**
      * 让 Sodium 相信「本帧还没上传过区块 uniform」，好让紧随其后的 vanilla 那一遍重新上传。
      *
-     * <h2>这修的是什么 —— 也是「溢出」的真正病因</h2>
+     * <h2>这修的是什么 —— 也是「镜内画面溢出」的真正病因</h2>
      * {@code UniformBufferManager.update} 的第一句就是一道<b>每帧只做一次</b>的闸：
      * <pre>
      * public void update(ChunkRenderMatrices m, FogParameters fog) {
@@ -126,23 +132,16 @@ public final class SodiumCompat {
      * }
      * public void prepareFrame() { this.hasUpdatedThisFrame = false; }
      * </pre>
-     * 一帧里跑两遍世界渲染时，<b>镜内那一遍先到</b>：它带着窄 FOV 矩阵调 update，
+     * 一帧里跑两遍世界渲染时，<b>镜内那一遍先到</b>：它带着自己的矩阵调 update，
      * 上传成功并把闸关上。接着 vanilla 那一遍带着正常矩阵再调 update ——
-     * <b>直接 return</b>。于是主画面里 Sodium 的地形<b>全部用镜内那份窄投影绘制</b>。
-     *
-     * <p>这就是长期被当成「镜内画面溢出到镜外」的东西的真相：<b>根本不是溢出</b>。
-     * 没有任何像素跑出镜片，是<b>主画面自己的地形被用错了投影</b>画出来，
-     * 于是近处的水和冰柱被拉伸放大，而远处由 Voxy LOD 负责的地形（另一套 uniform 通路）
-     * 完好无损 —— 用户截图里「远山正常、旁边的冰柱却是放大的」正是这个签名。
-     *
-     * <p>之前所有「谁把画面画到主 target 上」的排查方向从一开始就找错了对象：
-     * 渲染目标的重定向<b>一直是对的</b>（诊断日志里镜内那一遍全程解析到离屏 target，
-     * 一次 MAIN 都没有）。错的是投影矩阵的<b>上传时机</b>。
+     * <b>直接 return</b>。于是主画面里 Sodium 的地形继续用镜内那一遍上传的
+     * uniform 绘制。
      *
      * <p>解法就是在两遍之间调一次 {@code prepareFrame()} 把闸重新打开。
      * 该方法是 public 的；拿到实例要走 {@code SodiumWorldRenderer.instanceNullable()}
      * 再反射取 private 的 {@code uniformBufferManager} 字段。
-     * 反射失败就安静降级 —— 后果是回到当前这个已知症状，不会更糟。
+     * 反射失败就安静降级 —— 后果是回到「主画面地形沿用镜内 uniform」这个已知症状，
+     * 不会更糟。
      */
     public static void resetChunkUniformUpload() {
         if (!isLoaded()) {
@@ -165,15 +164,12 @@ public final class SodiumCompat {
             if (!loggedResetSuccess) {
                 loggedResetSuccess = true;
                 GunMod.LOGGER.info("[TACZ Scope] Sodium chunk uniforms will be re-uploaded for the main pass "
-                        + "(this is what kept the main view on the scope's projection).");
+                        + "(this is what kept the main view on the scope pass's uniforms).");
             }
         } catch (Throwable t) {
             logResetFailureOnce(t);
         }
     }
-
-    private static boolean loggedResetSuccess = false;
-    private static boolean loggedResetFailure = false;
 
     private static void logResetFailureOnce(Throwable t) {
         if (loggedResetFailure) {
@@ -181,7 +177,7 @@ public final class SodiumCompat {
         }
         loggedResetFailure = true;
         GunMod.LOGGER.warn("[TACZ Scope] Could not reset Sodium's per-frame chunk uniform flag ({}). "
-                + "The main view's terrain will keep rendering with the scope's projection.", t.toString());
+                + "The main view's terrain will keep rendering with the scope pass's uniforms.", t.toString());
     }
 
     private static void logFailureOnce(String detail) {

@@ -8,6 +8,7 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.client.model.BedrockAttachmentModel;
 import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.model.IFunctionalSubmitter;
+import com.tacz.guns.client.render.scope.ScopeRenderTypes;
 import com.tacz.guns.client.renderer.item.AttachmentItemRenderer;
 import com.tacz.guns.util.RenderDistance;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -52,17 +53,14 @@ public class AttachmentRender implements IFunctionalSubmitter {
                     model = lodModel.getLeft();
                     texture = lodModel.getRight();
                 }
-                // 多传一个 texture：瞄具镜身可能要换成「被目镜掩码裁剪」的 RenderType，
-                // 而那需要按贴图构造。model 内部会自行判断要不要用（见 resolveBodyRenderType）。
-                RenderType bodyType = RenderTypes.entityCutout(texture);
-                // 【镜内裁切 · 非瞄具配件】「透视瞄具」成立的条件是目镜投影内一切视模像素
-                // 都 discard（颜色+深度都不写），否则镜片里看得见护木/激光盒等穿过镜面。
-                // 瞄具自身的镜身裁剪在 BedrockAttachmentModel 内部处理；这里给其余配件
-                // （握把/枪口/激光盒…）接上同一张掩码。不满足条件时原样返回 entityCutout。
-                bodyType = com.tacz.guns.client.render.scope.ScopeBodyRenderTypes.clipForViewmodel(
-                        bodyType, texture, transformType.firstPerson());
+                RenderType renderType = RenderTypes.entityCutout(texture);
+                // The scope itself reaches this call before it marks the aperture, so it keeps its
+                // dedicated depth-body sequence. Non-scope attachments are traversed afterwards and
+                // use the same screen-space outside mask as the gun body when the aperture is active.
+                renderType = ScopeRenderTypes.clipForViewmodel(renderType, texture,
+                        transformType != null && transformType.firstPerson());
                 model.submit(attachmentItem, gunItem, poseStack, transformType, collector,
-                        bodyType, texture, light, overlay);
+                        renderType, texture, light, overlay);
             }
         }, () -> collector.submitCustomGeometry(
                 poseStack,

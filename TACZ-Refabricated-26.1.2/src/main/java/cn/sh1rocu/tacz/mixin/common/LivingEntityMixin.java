@@ -14,14 +14,12 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.SwingAnimation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
@@ -33,20 +31,12 @@ public abstract class LivingEntityMixin {
         return original.add(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(ModAttributes.BULLET_RESISTANCE));
     }
 
-    // 26.3: swing 的签名由 (InteractionHand, boolean)V 变为
-    // (InteractionHand, SwingAnimation, boolean)Z —— 单参/双参重载均已删除，
-    // 全仓只剩这一个挥手入口，所以注入点仍是唯一且等价的。
-    // 返回值语义（LivingEntity:2031-2047 实读）：true = 挥手动画真的起了，
-    // false = swingState.startIfAble 拒绝（已在挥同一只手）。事件取消挥手时
-    // 回 false 正是「本次没有起挥手」，与取消前 void 版不执行任何动作等价。
-    @Inject(method = "swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z",
-            at = @At("HEAD"), cancellable = true)
-    private void tacz$swingHand(InteractionHand hand, SwingAnimation animation, boolean sendToSwingingEntity,
-                                CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "swing(Lnet/minecraft/world/InteractionHand;Z)V", at = @At("HEAD"), cancellable = true)
+    private void tacz$swingHand(InteractionHand hand, boolean bl, CallbackInfo ci) {
         ItemStack stack = this.getItemInHand(hand);
         if (!stack.isEmpty() && stack.getItem() instanceof IItem swing) {
             if (swing.tacz$onEntitySwing(stack, (LivingEntity) (Object) this))
-                cir.setReturnValue(false);
+                ci.cancel();
         }
     }
 
@@ -66,8 +56,8 @@ public abstract class LivingEntityMixin {
             ci.cancel();
     }
 
-    @ModifyVariable(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At("HEAD"), ordinal = 0, argsOnly = true)
-    private double tacz$modifyKnockbackStrength(double strength, double ogstrength, double xRatio, double zRatio, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
+    @ModifyVariable(method = "knockback(DDD)V", at = @At("HEAD"), ordinal = 0, argsOnly = true)
+    private double tacz$modifyKnockbackStrength(double strength, double xRatio, double zRatio, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
         LivingKnockBackEvent event = new LivingKnockBackEvent((LivingEntity) (Object) this, (float) strength, xRatio, zRatio);
         LivingKnockBackEvent.CALLBACK.invoker().onLivingKnockBack(event);
         eventRef.set(event);
@@ -77,7 +67,7 @@ public abstract class LivingEntityMixin {
         return strength;
     }
 
-    @ModifyVariable(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At("HEAD"), ordinal = 1, argsOnly = true)
+    @ModifyVariable(method = "knockback(DDD)V", at = @At("HEAD"), ordinal = 1, argsOnly = true)
     private double tacz$modifyRatioX(double ratioX, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
         var event = eventRef.get();
         if (event.getOriginalRatioX() != event.getRatioX())
@@ -85,7 +75,7 @@ public abstract class LivingEntityMixin {
         return ratioX;
     }
 
-    @ModifyVariable(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At("HEAD"), ordinal = 2, argsOnly = true)
+    @ModifyVariable(method = "knockback(DDD)V", at = @At("HEAD"), ordinal = 2, argsOnly = true)
     private double tacz$modifyRatioZ(double ratioZ, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
         var event = eventRef.get();
         if (event.getOriginalRatioZ() != event.getRatioZ())
@@ -93,8 +83,8 @@ public abstract class LivingEntityMixin {
         return ratioZ;
     }
 
-    @Inject(method = "knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getAttributeValue(Lnet/minecraft/core/Holder;)D"), cancellable = true)
-    private void tacz$shouldCancelKnockback(double strength, double xRatio, double zRatio, DamageSource source, float damage, boolean comesFromEffect, CallbackInfo ci, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
+    @Inject(method = "knockback(DDD)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getAttributeValue(Lnet/minecraft/core/Holder;)D"), cancellable = true)
+    private void tacz$shouldCancelKnockback(double strength, double xRatio, double zRatio, CallbackInfo ci, @Share("event") LocalRef<LivingKnockBackEvent> eventRef) {
         if (eventRef.get().isCanceled())
             ci.cancel();
     }

@@ -6,7 +6,7 @@
   "mixinextras": {
     "minVersion": "0.5.0"
   },
-  "_comment": "LRTactical (unofficial 26.2 port) mixins. Kept separate from tacz.*.mixins.json because those are bound to the cn.sh1rocu.tacz.mixin package.",
+  "_comment": "LRTactical (unofficial 26.1.2 port) mixins. Kept separate from tacz.*.mixins.json because those are bound to the cn.sh1rocu.tacz.mixin package.",
   "mixins": [],
   "client": [
     "client.GuiGraphicsExtractorMixin",

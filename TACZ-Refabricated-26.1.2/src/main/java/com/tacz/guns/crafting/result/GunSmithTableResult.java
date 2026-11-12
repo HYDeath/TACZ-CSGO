@@ -54,12 +54,13 @@ public class GunSmithTableResult {
             this.raw = null;
         }
         if (rawCustomItem != null) {
-            // 容错边界：本方法会在「收集全部配方 → 逐条 init()」的循环里被调用
-            // （JEI GunModPlugin、REI REIClientPlugin、GunSmithTableScreen、GunSmithTableMenu）。
-            // 若此处因 JSON 格式错误抛出（例如内层键误写成 "id" 而非 "item"），
-            // 一条坏配方就会中断整个循环，导致全部工作台配方从 JEI/REI 消失。
-            // raw 路径（RawGunTableResult.init）对坏数据一向降级为 EMPTY + 空页签而非抛出，
-            // 这里对齐同样语义：归入 EMPTY_GROUP 后，各处的页签过滤会自然剔除本条配方。
+            // 第三方枪包可能写 26.x 风格 {"id": ...} 或字符串简写 —— 序列化器已尽量归一,
+            // 但对意外形状绝不能炸:这里一旦抛出,开合成台界面时会把玩家以「网络协议错误」
+            // 踢出(实际崩溃点 CraftingHelper.getItemStack 的 "Missing item"),JEI/REI 的
+            // 收集循环也会被第一条坏配方整个打断(所有工作台配方一起消失)。
+            // 失败降级为 EMPTY + 空页签组:等价于该条配方不显示,其余配方不受影响;
+            // group 若不重置,坏配方会带着原页签(如 tacz:misc)混进页签过滤,
+            // 在 JEI/REI/界面里显示成一个没有结果的空条目。
             try {
                 this.result = CraftingHelper.getItemStack(rawCustomItem, true);
             } catch (RuntimeException e) {

@@ -35,10 +35,6 @@ public interface GunItemDataAccessor extends IGun {
     String COMPONENTS_TAG = "components";
     /** {@code DataComponents.CUSTOM_DATA.toString()} 的值，已实测确认。 */
     String CUSTOM_DATA_KEY = "minecraft:custom_data";
-    /**
-     * Reserved by upstream's unfinished weapon-level API. Current upstream and this
-     * port only read it; no production code writes XP or applies level bonuses.
-     */
     String GUN_EXP_TAG = "GunLevelExp";
     String GUN_DUMMY_AMMO = "DummyAmmo";
     String GUN_MAX_DUMMY_AMMO = "MaxDummyAmmo";
@@ -185,11 +181,10 @@ public interface GunItemDataAccessor extends IGun {
     default int getExpCurrentLevel(ItemStack gun) {
         int exp = getExp(gun);
         int level = getLevel(exp);
-        if (level <= 0) {
-            return exp;
-        } else {
-            return exp - getExp(level - 1);
-        }
+        // getExp(level) is documented as the cumulative threshold at which this level starts.
+        // The inherited level - 1 subtraction was inconsistent with getExpToNextLevel() and would
+        // over-count one whole level as soon as a future gun implementation enables progression.
+        return Math.max(0, exp - getExp(level));
     }
 
     @Override

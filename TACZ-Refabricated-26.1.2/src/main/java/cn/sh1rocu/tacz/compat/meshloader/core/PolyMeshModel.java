@@ -1,6 +1,7 @@
 package cn.sh1rocu.tacz.compat.meshloader.core;
 
 import cn.sh1rocu.tacz.compat.meshloader.api.IPolyMeshBone;
+import cn.sh1rocu.tacz.compat.meshloader.config.PolyRenderPolicy;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -27,15 +28,17 @@ import java.util.function.Predicate;
  * <p>骨骼树遍历只下潜「子树里有网格」的分支（{@code meshAncestorBones} 预计算），
  * 高骨骼数模型的每帧遍历成本因此与网格骨骼数相关而非总骨骼数。</p>
  *
- * <p>{@code visitBones} 的 visitor 返回 false 只表示「不要继续往下走」，
- * 不要用它表达「这根骨骼不画」——父骨骼一旦返回 false 会把整棵子树剪掉
- * （关 PR #33 的坑之一）。</p>
- *
  * <p>移植自 VellEagle/TacZMeshLoader 1.21.1_fabric (GPL-3.0)。</p>
  */
 @Environment(EnvType.CLIENT)
 public class PolyMeshModel {
 
+    /**
+     * 上游遗留的「最大亮度」常量；实际取值现在统一走
+     * {@link cn.sh1rocu.tacz.compat.meshloader.config.PolyRenderPolicy#illuminatedLight(int)}
+     * （光影下会把 sky 换成环境真值，见 docs/MESH_LOADER.md §5.8）。保留常量是为了与上游对齐、
+     * 也让别人一眼看出「原本用的是这个数」。
+     */
     public static final int FULL_BRIGHT = 15728880;
 
     private final IPolyMeshBone root;
@@ -159,6 +162,37 @@ public class PolyMeshModel {
     }
 
     /**
+     * 遍历骨骼树（GPU 路径按骨骼登记绘制项用）。回调在骨骼变换已压入
+     * poseStack 之后触发。visitor 返回 false = 不要继续往下走（不是「这根不画」）。
+     */
+    public void visitBones(PoseStack poseStack, boolean checkExcluded, BiPredicate<String, PoseStack> visitor) {
+        visitBone(root, poseStack, checkExcluded, visitor);
+    }
+
+    private void visitBone(IPolyMeshBone bone, PoseStack poseStack, boolean checkExcluded,
+                           BiPredicate<String, PoseStack> visitor) {
+        if (!bone.isVisible()) {
+            return;
+        }
+        if (!meshAncestorBones.contains(bone.getName())) {
+            return;
+        }
+        if (checkExcluded && !excludedBones.isEmpty() && excludedBones.contains(bone.getName())) {
+            return;
+        }
+
+        poseStack.pushPose();
+        bone.applyTransform(poseStack);
+        boolean descend = visitor.test(bone.getName(), poseStack);
+        if (descend) {
+            for (IPolyMeshBone child : bone.getChildren()) {
+                visitBone(child, poseStack, checkExcluded, visitor);
+            }
+        }
+        poseStack.popPose();
+    }
+
+    /**
      * 与 {@link #captureBone} 的差别只有一处：<b>不</b>套用根骨骼自己的
      * pivot/rot 变换 —— 调用方（换弹留在枪上的弹匣）已把该节点及其祖先的
      * 变换乘进了 rootPose，这里再套一遍会双重变换。
@@ -201,46 +235,16 @@ public class PolyMeshModel {
         poseStack.popPose();
     }
 
-    /**
-     * 遍历骨骼树（GPU 路径按骨骼登记绘制项用）。回调在骨骼变换已压入
-     * poseStack 之后触发。visitor 返回 false = 不要继续往下走（不是「这根不画」）。
-     */
-    public void visitBones(PoseStack poseStack, boolean checkExcluded, BiPredicate<String, PoseStack> visitor) {
-        visitBone(root, poseStack, checkExcluded, visitor);
-    }
-
-    private void visitBone(IPolyMeshBone bone, PoseStack poseStack, boolean checkExcluded,
-                           BiPredicate<String, PoseStack> visitor) {
-        if (!bone.isVisible()) {
-            return;
-        }
-        if (!meshAncestorBones.contains(bone.getName())) {
-            return;
-        }
-        if (checkExcluded && !excludedBones.isEmpty() && excludedBones.contains(bone.getName())) {
-            return;
-        }
-
-        poseStack.pushPose();
-        bone.applyTransform(poseStack);
-        boolean descend = visitor.test(bone.getName(), poseStack);
-        if (descend) {
-            for (IPolyMeshBone child : bone.getChildren()) {
-                visitBone(child, poseStack, checkExcluded, visitor);
-            }
-        }
-        poseStack.popPose();
-    }
-
     private void drawBoneMeshes(IPolyMeshBone bone, PoseStack poseStack, int light,
                                 List<PolyMeshSnapshot.Command> cutout, List<PolyMeshSnapshot.Command> translucent) {
         List<PolyMesh> meshes = meshMap.get(bone.getName());
         if (meshes == null || meshes.isEmpty()) {
             return;
         }
-        // 光影下发光骨骼 sky 列走环境真值（IlluminatedRealSky，与立方体层同一开关）。
+        // 自发光部件：无光影下就是上游的 (15,15)；装了光影包时 sky 用环境真值，
+        // 免得「常亮」被光影包读成「晒得到太阳月亮」（屋顶遮不住）。见 PolyRenderPolicy#illuminatedLight。
         int actualLight = (bone.isIlluminated() || illuminatedBones.contains(bone.getName()))
-                ? com.tacz.guns.util.IlluminatedLights.resolve(light) : light;
+                ? PolyRenderPolicy.illuminatedLight(light) : light;
         PolyMeshSnapshot.Command command = new PolyMeshSnapshot.Command(
                 new Matrix4f(poseStack.last().pose()),
                 new Matrix3f(poseStack.last().normal()),
@@ -339,5 +343,18 @@ public class PolyMeshModel {
             }
         }
         return null;
+    }
+
+    /**
+     * {@code ShaderStateTracker} 的失效钩子：光影包开关翻转时被调用。
+     *
+     * <p>第 1 步的 GPU 静态烘焙缓存由 {@code PolyMeshGpuRenderer#beginFrame} 的
+     * 烘焙世代号（bakeGeneration）机制失效——持有 VBO 的 {@code TaczPolyMeshGunModel}
+     * 在 submit 时比对世代号、不匹配立即重烘（见 26.2 {@code 9f7412e} 的修法）。
+     * 本方法因此保持空操作：真正的失效链路不经过这里，保留仅为将来若需要
+     * 按模型粒度主动释放时接入。</p>
+     */
+    public void invalidateVboCache() {
+        // 第 1 步：GPU 缓存的失效走 bakeGeneration（PolyMeshGpuRenderer.beginFrame）。
     }
 }

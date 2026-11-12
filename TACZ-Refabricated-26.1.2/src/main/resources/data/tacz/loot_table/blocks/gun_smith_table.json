@@ -2,24 +2,28 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "condition": {
-        "type": "minecraft:survives_explosion"
-      },
+      "bonus_rolls": 0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
       "entries": [
         {
           "type": "minecraft:item",
-          "condition": {
-            "type": "minecraft:match_block",
-            "blocks": "tacz:gun_smith_table",
-            "state": {
-              "part": "foot"
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "tacz:gun_smith_table",
+              "properties": {
+                "part": "foot"
+              }
             }
-          },
+          ],
           "name": "tacz:gun_smith_table"
         }
       ],
       "rolls": 1
     }
-  ],
-  "random_sequence": "tacz:blocks/gun_smith_table"
+  ]
 }

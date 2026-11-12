@@ -4,8 +4,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FileUtil;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.AbstractPackMetadataResources;
-import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.AbstractPackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -25,19 +24,12 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class PathPackResources extends AbstractPackMetadataResources implements PackResources {
+public class PathPackResources extends AbstractPackResources {
     private static final Logger LOGGER = LogUtils.getLogger();
     private final Path source;
 
     public PathPackResources(String packId, boolean isBuiltin, final Path source) {
-        this(packId, Component.literal(packId), isBuiltin, source);
-    }
-
-    /**
-     * @param title 展示名；{@code GunPackLoader} 传入枪包目录 / 文件名，便于日志中定位是哪个枪包
-     */
-    public PathPackResources(String packId, Component title, boolean isBuiltin, final Path source) {
-        super(new PackLocationInfo(packId, title, PackSource.DEFAULT, Optional.empty()));
+        super(new PackLocationInfo(packId, Component.literal(packId), PackSource.DEFAULT, Optional.empty()));
         this.source = source;
     }
 
@@ -63,14 +55,14 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
     }
 
     @Override
-    public void listResources(PackType type, String namespace, String path, PackResources.ResourceOutput resourceOutput) {
+    public void listResources(PackType type, String namespace, String path, ResourceOutput resourceOutput) {
         // 26.2 单复数兼容：recipe/loot_table/tags 等
         if (type == PackType.SERVER_DATA) {
             String legacy = cn.sh1rocu.tacz.util.RecipeCompat.getLegacyForCurrent(path);
             boolean isRecipe = "recipe".equals(path);
             if (isRecipe) {
                 // recipe 需要转换包装
-                PackResources.ResourceOutput transformingOutput = (location, supplier) -> {
+                ResourceOutput transformingOutput = (location, supplier) -> {
                     var wrapped = cn.sh1rocu.tacz.util.RecipeCompat.wrapSupplierForRecipe(location, supplier);
                     resourceOutput.accept(location, wrapped);
                 };
@@ -78,7 +70,7 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
                         net.minecraft.server.packs.PathPackResources.listPath(namespace, resolve(type.getDirectory(), namespace).toAbsolutePath(), parts, transformingOutput));
                 if (legacy != null) {
                     FileUtil.decomposePath(legacy).result().ifPresent(legacyParts -> {
-                        PackResources.ResourceOutput legacyOutput = (location, supplier) -> {
+                        ResourceOutput legacyOutput = (location, supplier) -> {
                             var remapped = cn.sh1rocu.tacz.util.RecipeCompat.remapLegacyToCurrent(location);
                             try {
                                 try (var in = supplier.get()) {
@@ -118,7 +110,7 @@ public class PathPackResources extends AbstractPackMetadataResources implements 
                 FileUtil.decomposePath(path).result().ifPresent(parts ->
                         net.minecraft.server.packs.PathPackResources.listPath(namespace, resolve(type.getDirectory(), namespace).toAbsolutePath(), parts, resourceOutput));
                 FileUtil.decomposePath(legacy).result().ifPresent(legacyParts -> {
-                    PackResources.ResourceOutput legacyOutput = (location, supplier) -> {
+                    ResourceOutput legacyOutput = (location, supplier) -> {
                         var remapped = cn.sh1rocu.tacz.util.RecipeCompat.remapLegacyToCurrent(location);
                         resourceOutput.accept(remapped, supplier);
                     };

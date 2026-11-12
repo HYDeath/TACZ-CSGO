@@ -154,10 +154,8 @@ public abstract class ThrowableItemEntity extends Projectile
     }
 
     /**
-     * 默认物品。
-     *
-     * <p>物品层现已完成。基类仍把它声明为抽象，是为了让各实体显式选择回退物品；
-     * 当前所有五种实体最终都返回 {@code ModItems.THROWABLE}。这不是未接线状态。
+     * 默认物品。保持为抽象，让每个实体类型显式声明自己的回退栈；当前投掷物子类
+     * 都返回已注册的 {@code ModItems.THROWABLE}，不会依赖错误的通用占位物。
      */
     protected abstract Item getDefaultItem();
 
@@ -185,9 +183,10 @@ public abstract class ThrowableItemEntity extends Projectile
                 if (speed > 0.1) {
                     this.level().playSound(null, result.getLocation().x, result.getLocation().y, result.getLocation().z,
                             event, SoundSource.AMBIENT, 2.0F, 1.0F);
-                    // 有意差异（非代码待办）：上游还会播放 GRENADE_BOUNCE；该音效
-                    // 属原作 All Rights Reserved 素材，本移植不能打包，故以被撞方块
-                    // 的脚步声提供反馈。内容包若提供自有音效，可另行扩展。
+                    // Audited limitation: upstream plays its ARR grenade-bounce asset here; that
+                    // sound is intentionally not redistributed by this code-only LRTactical port.
+                    //  音效资源属原作 All Rights Reserved 素材，本移植不打包，
+                    //  故只保留方块本身的脚步声。内容包可自行提供弹跳音效。
                 }
                 state.onProjectileHit(this.level(), state, blockResult, this);
             }
@@ -348,15 +347,18 @@ public abstract class ThrowableItemEntity extends Projectile
 
         this.setPos(x, y, z);
 
-        // 引信超时。判定必须是 life >= 0 && tickCount >= life：
+        // 【引信到期】life >= 0 才参与超时判定。
         //
-        // 旧写法 tickCount >= life && life > 0 把「剩余引信 0」也当成永不爆炸 ——
-        // 而 0 恰恰是满预燃（cook 到进度条满）时被 ThrowableItem#onThrow 夹出来的值
-        // （Math.max(life - cooked, 0)）。症状：温雷进度条满 → 扔出去 → 永不主动爆炸。
+        // 这里曾写作 life > 0，与 ThrowableItem#onThrow 的
+        // setLife(max(life - cooked, 0)) 直接冲突：预燃（cook）拉满时剩余引信被
+        // clamp 到 0，实体扔出去后 life == 0 永远不满足 life > 0，
+        // 于是「进度条已满的温压/手雷扔出后永不主动爆炸」——只能靠命中或连锁引爆。
         //
-        // 负值才是真正的「不超时」：遥控起爆物（C4，life_time = -1）靠
-        // DetonatorItem 手动引爆，不能被超时判定吃掉。
-        if (this.life >= 0 && this.tickCount >= this.life && !this.level().isClientSide()) {
+        // 改为 life >= 0 后：
+        //   life == 0  -> 落地即刻（下一 tick）引爆，符合「引信烧完了」的语义；
+        //   life <  0  -> 仍然永不超时，这是 C4 / 遥控起爆（life_time = -1）
+        //                 赖以存在的约定，必须保留，不能写成 life != 0。
+        if (life >= 0 && this.tickCount >= life && !this.level().isClientSide()) {
             this.onDeath(null);
         }
 
@@ -384,9 +386,8 @@ public abstract class ThrowableItemEntity extends Projectile
      */
     public void onDeath(@Nullable HitResult hitResult) {
         this.discard();
-        // 有意差异（非代码待办）：上游经 SCustomSound 播放 display 中声明的
-        // death 音效。本移植未移植通用自定义音效包，且不分发原作 ARR 音源，
-        // 因此生命周期结束时只销毁实体。
+        // Audited limitation: upstream broadcasts an ARR death-sound asset here. The index network
+        // layer is complete, but this code-only port deliberately neither redistributes nor requests that asset.
     }
 
     @Override

@@ -25,12 +25,10 @@ import java.util.Optional;
 /**
  * 近战武器 —— 用「同一个物品 id + NBT」承载多把不同的刀。
  *
- * <h2>当前能力（2026-08-12 复核）</h2>
- * 身份、动作配置、服务端索敌、伤害/暴击/附魔后效与耐久结算均已在本接口实现；
- * 旧注释仍声称“只提供身份、攻击逻辑留到第 3 步”，与下方
- * {@link #performAttack} 的在役实现矛盾，现已更正。
+ * <p>身份读写、索引查询、目标收集、服务端伤害结算、暴击/附魔与耐久消耗均在本接口中
+ * 提供默认实现；{@code MeleeItem} 不需要用空方法冒充已实现行为。</p>
  *
- * <h2>26.2 移植要点</h2>
+ * <h2>26.1.2 移植要点</h2>
  * NBT 读取 API 全面变化（与 {@code IThrowable} 同源，字节码确认）：
  * <ul>
  *   <li>{@code CompoundTag#contains(String, int)} 带类型 id 的重载<b>已移除</b>；</li>
@@ -243,11 +241,9 @@ public interface IMeleeWeapon extends ICustomItem {
         DamageSource source = attacker.damageSources().playerAttack(attacker);
         damage = EnchantmentHelper.modifyDamage(level, attacker.getMainHandItem(), target, source, damage);
 
-        // 清受击间隔：近战连招的间隔常常短于原版 10 tick 的无敌时间，
+        // 清无敌帧：近战连招的间隔常常短于原版 10 tick 的无敌时间，
         // 不清的话第二段会被静默吞掉。与本仓库 ExplodeUtil 的处理同源。
-        // 26.3: LivingEntity 的闸门换成 damageCooldownTime + lastHurt，
-        // 只清 invulnerableTime 对生物是空操作 —— 见 DamageCooldownUtil。
-        com.tacz.guns.util.DamageCooldownUtil.clear(target);
+        target.invulnerableTime = 0;
 
         // 26.2: Entity#hurt 返回 void，服务端判定入口是 hurtServer -> boolean（字节码确认）
         boolean hurt = target.hurtServer(level, source, damage);

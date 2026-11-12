@@ -864,10 +864,8 @@ public class ModernKineticGunScriptAPI {
         return 0f;
     }
 
-    // Compatibility API, not an unfinished implementation: existing gun-pack Lua can
-    // compare this stable integer without importing/coercing a Java enum userdata.
-    // Keep both forms; removing getBoltByInt() would break old scripts even though
-    // getBolt() is usable by Java-aware Lua code.
+    // Keep the numeric form as part of the gun-pack Lua ABI. LuaJ can wrap Java enums, but external
+    // packs already use stable primitive values and removing this bridge would be a compatibility break.
     public int getBoltByInt() {
         Bolt bolt = gunIndex.getGunData().getBolt();
         if (bolt == Bolt.MANUAL_ACTION) {

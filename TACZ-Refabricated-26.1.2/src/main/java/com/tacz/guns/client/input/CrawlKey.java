@@ -11,18 +11,19 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import org.lwjgl.glfw.GLFW;
 
 import static com.tacz.guns.util.InputExtraCheck.isInGame;
 
 @Environment(EnvType.CLIENT)
 public class CrawlKey {
     public static final KeyMapping CRAWL_KEY = new KeyMapping("key.tacz.crawl.desc",
-            InputConstants.Type.KEYBOARD,
-            InputConstants.KEY_C,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_C,
             TaCZKeyCategory.TACZ);
 
     public static void onCrawlPress(InputEvent.Key event) {
-        if (isInGame() && CRAWL_KEY.matches(InputConstants.Type.KEYBOARD.getOrCreate(event.getKey()))) {
+        if (isInGame() && CRAWL_KEY.matches(new net.minecraft.client.input.KeyEvent(event.getKey(), event.getScanCode(), event.getModifiers()))) {
             if (!SyncConfig.ENABLE_CRAWL.get()) {
                 return;
             }
@@ -43,10 +44,10 @@ public class CrawlKey {
                 if (!KeyConfig.HOLD_TO_CRAWL.get()) {
                     action = !operator.isCrawl();
                 }
-                if (event.getAction() == InputConstants.PRESS) {
+                if (event.getAction() == GLFW.GLFW_PRESS) {
                     IClientPlayerGunOperator.fromLocalPlayer(player).crawl(action);
                 }
-                if (KeyConfig.HOLD_TO_CRAWL.get() && event.getAction() == InputConstants.RELEASE) {
+                if (KeyConfig.HOLD_TO_CRAWL.get() && event.getAction() == GLFW.GLFW_RELEASE) {
                     IClientPlayerGunOperator.fromLocalPlayer(player).crawl(false);
                 }
             }

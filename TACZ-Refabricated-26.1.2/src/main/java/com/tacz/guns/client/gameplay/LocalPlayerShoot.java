@@ -315,9 +315,9 @@ public class LocalPlayerShoot {
             ClientPlayNetworking.send(new ClientMessagePlayerShoot(data.clientShootTimestamp - data.clientBaseTimestamp, chargeProgress));
         }
 
-        // 已核实：本段运行在 ScheduledExecutorService 线程，而动画状态机、声音
-        // 与 Fabric 事件都属于客户端主线程状态；必须经 Minecraft 的事件循环提交，
-        // 否则会并发修改集合。将具名 hook 整体提交，不能把效果移回 scheduler 线程。
+        // The burst scheduler runs off-thread. Sound managers, animation state and Fabric event
+        // listeners are client-thread state, so hand them back to Minecraft's event loop to avoid CME.
+        // 播放声音和状态机触发需要从异步线程上传到主线程执行，否则会引起cme
         ((BlockableEventLoopAccessor) Minecraft.getInstance()).tacz$submitAsync(
                 () -> applyClientFireEffects(display, mainHandItem, gunData));
 

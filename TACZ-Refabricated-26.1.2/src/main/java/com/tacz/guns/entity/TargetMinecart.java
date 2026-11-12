@@ -2,7 +2,6 @@ package com.tacz.guns.entity;
 
 import cn.sh1rocu.tacz.api.LogicalSide;
 import cn.sh1rocu.tacz.api.extension.IMinecart;
-import com.mojang.authlib.GameProfile;
 import com.tacz.guns.api.entity.ITargetEntity;
 import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
 import com.tacz.guns.config.client.RenderConfig;
@@ -44,8 +43,7 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity, I
             .clientTrackingRange(8)
             .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("tacz", "target_minecart")));
 
-    private @Nullable ResolvableProfile ownerProfile;
-    private @Nullable String ownerProfileName;
+    private @Nullable ResolvableProfile resolvableProfile = null;
 
     public TargetMinecart(EntityType<TargetMinecart> type, Level world) {
         super(type, world);
@@ -134,28 +132,18 @@ public class TargetMinecart extends AbstractMinecart implements ITargetEntity, I
         return itemStack;
     }
 
-    /** Keep the public partial-profile accessor for integrations, without a null UUID. */
     @Nullable
-    public GameProfile getGameProfile() {
-        ResolvableProfile profile = this.getOwnerProfile();
-        return profile == null ? null : profile.partialProfile();
-    }
-
-    /** A dynamic profile lets the 26.3 client resolve a name and its skin asynchronously. */
-    @Nullable
-    public ResolvableProfile getOwnerProfile() {
+    public ResolvableProfile getResolvableProfile() {
         Component customName = this.getCustomName();
-        String name = customName == null ? null : customName.getString();
-        if (name == null || name.isEmpty()) {
-            this.ownerProfile = null;
-            this.ownerProfileName = null;
+        if (customName == null) {
+            this.resolvableProfile = null;
             return null;
         }
-        if (!name.equals(this.ownerProfileName)) {
-            this.ownerProfile = ResolvableProfile.createUnresolved(name);
-            this.ownerProfileName = name;
+        String name = customName.getString();
+        if (this.resolvableProfile == null || this.resolvableProfile.name().filter(name::equals).isEmpty()) {
+            this.resolvableProfile = ResolvableProfile.createUnresolved(name);
         }
-        return this.ownerProfile;
+        return this.resolvableProfile;
     }
 
     @Override

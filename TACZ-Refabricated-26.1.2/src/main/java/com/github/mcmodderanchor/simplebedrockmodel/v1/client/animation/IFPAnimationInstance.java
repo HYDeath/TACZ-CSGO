@@ -6,8 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
 
 /**
- * Minimal ABI compatibility surface for the unavailable 26.2 SimpleBedrockModel build.
- * AnimateGeoItemRenderer supplies a real implementation backed by TACZ's state machine.
+ * active minimal ABI replacement
  */
 public interface IFPAnimationInstance {
     ItemStack currentItem();

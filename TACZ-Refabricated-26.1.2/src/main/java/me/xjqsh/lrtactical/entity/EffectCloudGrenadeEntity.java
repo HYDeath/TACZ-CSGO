@@ -160,11 +160,11 @@ public class EffectCloudGrenadeEntity extends ThrowableItemEntity {
                                  double factor, Entity source, EffectCloudThrowableData.CloudData data) {
         for (MobEffectInstance effect : effects) {
             Holder<MobEffect> holder = effect.getEffect();
-            // 26.2: isInstantenous -> isInstantaneous（拼写修正）
-            if (holder.value().isInstantaneous()) {
+            // 26.1.2: isInstantenous (historical spelling)
+            if (holder.value().isInstantenous()) {
                 if (this.level() instanceof ServerLevel serverLevel) {
-                    // 26.2: applyInstantaneousEffect 新增 ServerLevel 首参（字节码确认）
-                    holder.value().applyInstantaneousEffect(
+                    // 26.1.2: applyInstantenousEffect requires ServerLevel as first parameter (historical spelling)
+                    holder.value().applyInstantenousEffect(
                             serverLevel, this, this.getOwner(), target, effect.getAmplifier(), factor);
                 }
             } else {

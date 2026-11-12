@@ -6,7 +6,7 @@ import com.tacz.guns.client.gui.overlay.GunHudOverlay;
 import com.tacz.guns.client.gui.overlay.HeatBarOverlay;
 import com.tacz.guns.client.gui.overlay.InteractKeyTextOverlay;
 import com.tacz.guns.client.gui.overlay.KillAmountOverlay;
-import com.tacz.guns.client.gui.overlay.ScopeMaskDebugOverlay;
+
 import com.tacz.guns.client.input.*;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.tooltip.ClientAmmoBoxTooltip;
@@ -15,7 +15,6 @@ import com.tacz.guns.client.tooltip.ClientBlockItemTooltip;
 import com.tacz.guns.client.tooltip.ClientGunTooltip;
 import com.tacz.guns.compat.ar.ARCompat;
 import com.tacz.guns.compat.controllable.ControllableCompat;
-import com.tacz.guns.compat.firstperson.FirstPersonAnimationCompat;
 import com.tacz.guns.compat.immediatelyfast.ImmediatelyFastCompat;
 import com.tacz.guns.compat.playeranimator.PlayerAnimatorCompat;
 import com.tacz.guns.compat.shouldersurfing.ShoulderSurfingCompat;
@@ -93,8 +92,6 @@ public class ClientSetupEvent {
         HudElementRegistry.addLast(id("heat_bar"), (graphics, deltaTracker) -> HeatBarOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
         HudElementRegistry.addLast(id("interact_key_text"), (graphics, deltaTracker) -> InteractKeyTextOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
         HudElementRegistry.addLast(id("kill_amount"), (graphics, deltaTracker) -> KillAmountOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
-        // 【Step 1 调试】瞄具掩码预览，由 RenderConfig.SCOPE_MASK_DEBUG 控制，默认关闭。
-        HudElementRegistry.addLast(id("scope_mask_debug"), (graphics, deltaTracker) -> ScopeMaskDebugOverlay.render(graphics, deltaTracker.getRealtimeDeltaTicks()));
     }
 
     private static Identifier id(String path) {
@@ -104,6 +101,8 @@ public class ClientSetupEvent {
     public static void onClientSetup() {
         // 注册自己的的硬编码第三人称动画
         ThirdPersonManager.registerDefault();
+
+        com.tacz.guns.compat.firstperson.FirstPersonAnimationCompat.init();
 
         // 26.2 已解决: ColorProviderRegistry.ITEM 与 ItemProperties 均已移除。
         // 弹药箱染色改由 items/ammo_box.json 模型里的 minecraft:dye tint 完成；
@@ -115,9 +114,6 @@ public class ClientSetupEvent {
 
 //        // 与 player animator 的兼容
 //       PlayerAnimatorCompat.init();
-
-        // 第一人称身体/手部动画 Mod：持有 TACZ 动画物品时交还 viewmodel 渲染权。
-        FirstPersonAnimationCompat.init();
 
         // 与 Shoulder Surfing Reloaded 的兼容
         ShoulderSurfingCompat.init();

@@ -17,6 +17,7 @@ import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
 import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -36,14 +37,12 @@ public class REIClientPlugin implements me.shedaniel.rei.api.client.plugins.REIC
 
     @Override
     public void registerCategories(CategoryRegistry registry) {
-        displays.clear();
         var map = TimelessAPI.getAllCommonBlockIndex();
         for (var entry : map) {
             BlockItem item = entry.getValue().getBlock();
             ItemStack icon = BlockItemBuilder.create(item).setId(entry.getKey()).build();
-            // 根据需要的枪械工作台类型生成动态id
             CategoryIdentifier<GunSmithTableDisplay> id = CategoryIdentifier.of(GunMod.MOD_ID, "plugins/gun_smith_table/" + entry.getKey().toString().replace(':', '_'));
-            registry.add(new GunSmithTableCategory(item.getName(icon), icon, id));
+            registry.add(new GunSmithTableCategory(Component.translatable(entry.getValue().getPojo().getName()), icon, id));
             displays.put(entry.getKey(), id);
             registry.addWorkstations(id, EntryStacks.of(icon));
         }
@@ -54,19 +53,6 @@ public class REIClientPlugin implements me.shedaniel.rei.api.client.plugins.REIC
     @Override
     public void registerDisplays(DisplayRegistry registry) {
         if (Minecraft.getInstance().level == null) return;
-        // 第 20 轮修复：本类此前一直沿用 CommonAssetsManager.getInstance() + RecipeManager，
-        // 那是**纯服务端**路径（recipeManager 只在 AddReloadListenerEvent 里由
-        // event.getServerResources() 赋值），在多人客户端上恒为 null ——
-        // 于是 REI 用户连专用服务器时看不到任何 TACZ 配方，且因上面有 return 保护而**静默为空**。
-        //
-        // 第 12/13 轮已把 GunSmithTableScreen 与 JEI 的 GunModPlugin 迁到同步来的
-        // DataType.RECIPES 通道，但**漏了 REI 这一处**（fabric.mod.json 里 rei_client
-        // 与 rei_common 两个 entrypoint 都是活的，所以这条路径确实会被执行）。
-        // 此处与 GunModPlugin#registerRecipes 保持逐行一致。
-        //
-        // 注意 init() 不可省：GunSmithTableResult 是两阶段初始化，Gson 只填 RawGunTableResult，
-        // 不调 init() 则 getResult() 恒为 ItemStack.EMPTY、getGroup() 为 null，
-        // 会在下面的 tabs 匹配处被全部过滤掉（第 13 轮踩过的坑）。init() 幂等。
         List<GunSmithTableRecipe> recipes = new java.util.ArrayList<>();
         for (var e : com.tacz.guns.resource.CommonAssetsManager.get().getAllTableRecipes()) {
             if (e.getValue() != null && e.getValue().getResult() != null) {
@@ -74,7 +60,6 @@ public class REIClientPlugin implements me.shedaniel.rei.api.client.plugins.REIC
                 try {
                     r.init();
                 } catch (RuntimeException ex) {
-                    // 一条坏配方绝不能中断整个循环 —— 否则全部工作台配方都会从 REI 消失。
                     GunMod.LOGGER.error("Failed to init gun smith table recipe {} for REI, skipping it", e.getKey(), ex);
                     continue;
                 }

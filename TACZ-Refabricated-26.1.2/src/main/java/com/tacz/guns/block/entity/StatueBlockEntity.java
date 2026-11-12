@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -21,7 +22,7 @@ import java.util.Set;
 import static com.tacz.guns.block.StatueBlock.FACING;
 
 public class StatueBlockEntity extends BlockEntity {
-    public static final BlockEntityType<StatueBlockEntity> TYPE = new BlockEntityType<>(StatueBlockEntity::new, Set.of(ModBlocks.STATUE));
+    public static final BlockEntityType<StatueBlockEntity> TYPE = net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder.create(StatueBlockEntity::new, ModBlocks.STATUE).build();
     private static final String ITEM_TAG = "Item";
     private ItemStack gunItem = ItemStack.EMPTY;
 
@@ -59,31 +60,26 @@ public class StatueBlockEntity extends BlockEntity {
     }
 
     public void dropItem() {
-        this.dropItem(this.getBlockState(), true);
+        dropItem(getBlockState());
     }
 
-    private void dropItem(BlockState state, boolean notify) {
-        if (!gunItem.isEmpty() && level != null) {
-            // 移除回调中的方块状态应使用调用方给出的旧状态，而不是世界里可能已替换的状态。
-            Direction direction = state.hasProperty(FACING) ? state.getValue(FACING) : Direction.NORTH;
-            ItemStack dropped = this.gunItem;
-            this.gunItem = ItemStack.EMPTY;
-            Block.popResource(level, worldPosition.relative(direction).above(), dropped);
-            if (notify) {
-                BlockState current = level.getBlockState(worldPosition);
-                level.sendBlockUpdated(worldPosition, current, current, Block.UPDATE_ALL);
-                this.setChanged();
-            }
+    private void dropItem(BlockState state) {
+        if (gunItem.isEmpty() || level == null || level.isClientSide()) {
+            return;
         }
+        Direction direction = state.hasProperty(FACING) ? state.getValue(FACING) : Direction.NORTH;
+        Block.popResource(level, worldPosition.relative(direction).above(), gunItem);
+        this.gunItem = ItemStack.EMPTY;
+        BlockState currentState = level.getBlockState(worldPosition);
+        level.sendBlockUpdated(worldPosition, currentState, currentState, Block.UPDATE_ALL);
+        this.setChanged();
     }
 
+    /** Drop the stored gun whenever the statue block entity is removed (break, explosion, piston, etc.). */
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
-        if (level != null && !level.isClientSide()) {
-            // 方块即将消失，不必向客户端发送一次内容物变化包。
-            this.dropItem(state, false);
-        }
+        dropItem(state);
     }
 
     @Override

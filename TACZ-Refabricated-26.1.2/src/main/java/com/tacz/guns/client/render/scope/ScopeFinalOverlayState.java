@@ -1,15 +1,15 @@
 package com.tacz.guns.client.render.scope;
 
 import com.mojang.blaze3d.ProjectionType;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.tacz.guns.GunMod;
+import com.tacz.guns.client.model.IFunctionalSubmitter;
 import com.tacz.guns.client.renderer.snapshot.BedrockRenderSnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
+import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -21,184 +21,264 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 光影 + PIP 下把物理目镜框（ocular_ring）的最终着色<b>延后到 PIP 合成之后</b>重画。
+ * Draws frozen scope reticle/rim geometry after Iris has completed every composite and final pass.
  *
- * <h2>为什么需要（26.2 光影遮光环半透明 bug 的真因）</h2>
- * 「合成 vs 手持」的先后关系在两条路径上是<b>反的</b>：
- * <pre>
- * 无光影：compositeAtPhaseBoundary() 在 renderAllFeatures 里 executeSolid() 之前
- *         = 合成画在手持之【前】 ⇒ 手持（含案例⑨ 无裁剪重画的 ocular_ring）
- *           盖在合成之上，一切正常；
- * 有光影：Iris 把整个手部 pass 搬进 LevelRenderer#render 内部，最终画面要等
- *         整条 Iris 管线收工才存在，compositeAfterLevelUnderShaders() 只能排在
- *         LevelRenderer#render 的返回处 = 合成画在手持之【后】
- *         ⇒ 把刚画好的物理目镜框整片盖掉。
- * </pre>
- * 被盖掉的正是案例⑨救回来的那部分：ocular_ring 的内圈与目镜投影（掩码）重叠。
- * 对着光才看得见 —— 露出来的是放大的世界拷贝，世界暗时与黑环无异。
+ * <p>部分光影包（含 Complementary Reimagined）会在 {@code HAND_TRANSLUCENT} 之后再执行一次
+ * 屏幕空间雾 pass，且采样的是早于手部（或其他不可变）的世界深度快照——延后的手部深度写入
+ * 影响不到它的输入。因此这里保留原始 3D 快照与精确的手部投影/模型视图变换，把真正的
+ * vanilla 管线绘制推迟到 {@code IrisRenderingPipeline#finalizeLevelRendering()} 返回之后。</p>
  *
- * <h2>机制来源</h2>
- * 本仓 1.21.11 分支 commit 2710c7c「render reticle after Iris final composite」的
- * ScopeFinalOverlayState / queueOcularRing 同源形态，按 26.2 API 重写（不照抄）：
- * <ol>
- *   <li>26.2 不自建 FeatureRenderDispatcher（构造函数改吃 RenderBuffers）——
- *       用官方的 {@code gameRenderer.featureRenderDispatcher().renderAllFeatures(storage)}；</li>
- *   <li>26.2 的 {@code SubmitNodeStorage} 没有 endFrame()/clear() —— 每次用全新实例，
- *       renderAllFeatures 的 prepareFrame 会消费它；</li>
- *   <li>刷新点不是 finalizeLevelRendering TAIL（那跑在 LevelRenderer#render 内部、
- *       早于 PIP 合成，挂在那里等于没延后）—— 挂在
- *       {@code compositeAfterLevelUnderShaders()} 之后（GameRendererMixin 同一注入点内）。</li>
- * </ol>
+ * <p>这不是 HUD 准星：顶点依旧是原始的基岩模型几何，ADS、后坐力与视图摆动已冻结在快照里。
+ * 只有最终的颜色提交越过光影包后处理。</p>
  *
- * <h2>矩阵语义（坑 B）</h2>
- * 几何快照顶点是已套 poseStack 的坐标、节点 pose 是单位矩阵 —— 落点完全取决于
- * 绘制那一刻 RenderSystem 里挂的投影与模型视图。手持的这两个矩阵必须在
- * <b>阶段边界</b>（与画掩码同一个位置，executeSolid 之前）取；submit 阶段
- * RenderSystem 里挂的还是世界那套，取到它目镜框会整个飘出画面。
- * 投影只存切片对象（{@link GpuBufferSlice}），不 map() 读回 —— 那 64 字节光影下不可读。
- *
- * <h2>两个「别做」</h2>
- * <ul>
- *   <li>ring-final 管线<b>不</b>注册给 Iris 的 HAND 程序：注册了就被塞回光影管线，
- *       既拿不到无雾语义又会被后置 pass 再盖一次；</li>
- *   <li><b>不</b>无条件延后：只在 {@code ScopePipRenderer.wantsIrisComposite()} 为真时
- *       排队（BedrockAttachmentModel 的调用点把关）；其余路径（无光影 / 未开 PIP /
- *       关着 AllowShaderPacks / 第三人称）逐位保持原样。队列在帧首清空
- *       （{@link #beginFrame()}），否则某帧没走到刷新点时残留快照会画到下一帧。</li>
- * </ul>
+ * <p>26.1.2 适配（相对 1.21.11 的差异，均已对官方未混淆 jar 逐符号核对）：
+ * {@code FeatureRenderDispatcher} 的构造器是八参
+ * {@code (SubmitNodeStorage, ModelManager, BufferSource, AtlasManager, OutlineBufferSource,
+ * BufferSource, Font, GameRenderState)}——第二参是 {@code ModelManager}（1.21.11 为
+ * {@code BlockRenderer}），并多出末尾的 {@code GameRenderState}；
+ * {@code RenderBuffers} 在 {@code net.minecraft.client.renderer}（两版相同）；
+ * {@code RenderSystem.getModelViewMatrix()} 在 26.1.2 仍是这个名字（26.2 才改名为
+ * {@code getModelViewMatrixCopy()}）。</p>
  */
 public final class ScopeFinalOverlayState {
-
-    /** 与 1.21.11 母本一致：目镜框排在准星（20_000，若将来补）之后，后画者盖前画者。 */
+    private static final int FINAL_RETICLE_ORDER = 20_000;
     private static final int FINAL_OCULAR_RING_ORDER = 20_001;
 
+    private static final List<ReticleDraw> PENDING_RETICLES = new ArrayList<>();
     private static final List<RingDraw> PENDING_RINGS = new ArrayList<>();
-    @Nullable
-    private static HandTransform handTransform;
+    private static final List<IFunctionalSubmitter.SubmitTask> PENDING_TEXT = new ArrayList<>();
+    private static @Nullable HandTransform handTransform;
+    private static @Nullable RenderBuffers renderBuffers;
+    private static @Nullable SubmitNodeStorage submitNodes;
+    private static @Nullable FeatureRenderDispatcher featureDispatcher;
+    private static boolean loggedQueued;
     private static boolean loggedRendered;
     private static boolean loggedFailure;
 
     private ScopeFinalOverlayState() {
     }
 
-    /** 帧首清空（挂 GameRenderer#extract HEAD）：残留快照绝不许跨帧。 */
-    public static void beginFrame() {
+    /** Clears a deferred frame that could not reach Iris' finalization hook. */
+    public static void beginSolidSubmission() {
+        PENDING_RETICLES.clear();
         PENDING_RINGS.clear();
+        PENDING_TEXT.clear();
         handTransform = null;
     }
 
     /**
-     * 登记一份冻结的目镜框快照。只应在 {@code wantsIrisComposite()} 为真的
-     * 第一人称手持 submit 里调用（调用点把关，这里不重复判定）。
+     * Discards the pending deferred overlays <b>without drawing them</b>.
+     *
+     * <p>Rerender mode: the narrow mirror pass runs the same {@code finalizeLevelRendering}
+     * tail hook as the wide pass (it fires once per world render, and there are two per frame).
+     * Compositing/drawing overlays inside the narrow pass is pure contamination — the paste
+     * lands on the main target only to be overwritten by the wide pass, and worse, the
+     * subsequent {@code renderScopeView} capture would copy the previous lens picture plus the
+     * ocular shade INTO the new lens image, feeding the composite back into itself (on-device:
+     * lens frozen at the first full-ADS frame, shade copy-pasted every frame while moving,
+     * 2026-09-01). The narrow pass must only render the narrow-FOV world; the wide pass
+     * re-queues its own overlays and flushes them at its own finalize as usual.</p>
      */
+    public static void discardPendingOverlays() {
+        PENDING_RETICLES.clear();
+        PENDING_RINGS.clear();
+        PENDING_TEXT.clear();
+        handTransform = null;
+    }
+
+    public static int pendingReticleCount() {
+        return PENDING_RETICLES.size();
+    }
+
+    public static boolean hasPendingReticles() {
+        return !PENDING_RETICLES.isEmpty();
+    }
+
+    /** @return whether anything (reticle or bare physical rim) waits to be drawn after the final cover. */
+    public static boolean hasPendingOverlay() {
+        return !PENDING_RETICLES.isEmpty() || !PENDING_RINGS.isEmpty() || !PENDING_TEXT.isEmpty();
+    }
+
+    /**
+     * Queues one scope-model functional task (in practice a {@code TextShowRender} ammo-counter
+     * submit) for the post-composite flush, mirroring {@link #queueOcularRing}. Scope text rides
+     * the same deferral as the reticle/rim so the PIP lens picture (drawn at the hand-pass end)
+     * or a shader pack's post passes cannot cover it: physical order becomes picture -> text ->
+     * reticle -> shade. The hand transform is captured here so a text-only queue can flush too.
+     */
+    public static void queueFunctionalTask(IFunctionalSubmitter.SubmitTask task) {
+        captureHandTransform();
+        if (handTransform == null) {
+            return;
+        }
+        PENDING_TEXT.add(task);
+    }
+
+    static void queueReticle(BedrockRenderSnapshot snapshot, RenderType renderType) {
+        if (snapshot.isEmpty()) {
+            return;
+        }
+        captureHandTransform();
+        if (handTransform == null) {
+            return;
+        }
+        PENDING_RETICLES.add(new ReticleDraw(snapshot, renderType));
+        if (!loggedQueued) {
+            loggedQueued = true;
+            GunMod.LOGGER.info("[TACZ Scope] Queued reticle for post-composite overlay (Iris or PIP lens).");
+        }
+    }
+
     public static void queueOcularRing(BedrockRenderSnapshot snapshot, RenderType renderType) {
         if (!snapshot.isEmpty()) {
+            // Normally a ring is queued only after a reticle captured the hand transform, but the
+            // PIP lens can also defer a bare rim (scope with shade and no visible reticle, or a
+            // reticle filtered out during fade-in). Capture here so a ring-only queue can flush too.
+            captureHandTransform();
+            if (handTransform == null) {
+                return;
+            }
             PENDING_RINGS.add(new RingDraw(snapshot, renderType));
         }
     }
 
     /**
-     * 在手部 pass 的阶段边界（executeSolid 之前，与掩码同点）抓手持投影/模型视图。
-     * 一帧只抓一次 —— Iris 的 HandRenderer 一帧调两次 renderAllFeatures
-     * （solid 与 translucent），两次都是手持矩阵，第一次的就够。
-     */
-    public static void capturePhaseBoundaryTransform() {
-        if (handTransform != null || PENDING_RINGS.isEmpty()) {
-            return;
-        }
-        if (!ScopeMaskRenderer.isInHandPass()) {
-            return;
-        }
-        handTransform = new HandTransform(
-                RenderSystem.getModelViewMatrixCopy(),
-                RenderSystem.getProjectionMatrixBuffer(),
-                RenderSystem.getProjectionType());
-    }
-
-    /**
-     * PIP 合成之后重画目镜框。调用点：{@code GameRendererMixin} 里
-     * {@code ScopePipRenderer.compositeAfterLevelUnderShaders()} 的下一句。
+     * Draws deferred reticle/rim geometry after the last thing that could cover it.
      *
-     * <p>此刻整条 Iris 管线已收工、镜内放大画面已合成进主 target ——
-     * 在它之上用原版管线（无雾片元）把物理目镜框画回来，恢复
-     * 「目镜框永远在合成之上」的无光影语序。</p>
+     * <p>Two call sites share this path:</p>
+     * <ul>
+     *   <li>Iris: called by the final-pipeline mixin after all shader-pack composite/final passes.</li>
+     *   <li>Vanilla PIP: called by {@code GameRenderer} right after the Step-3 lens composite, so the
+     *       crosshair and shade sit above the magnified picture instead of being covered by it.</li>
+     * </ul>
      */
-    public static void renderAfterLevelComposite() {
-        if (PENDING_RINGS.isEmpty()) {
-            return;
-        }
-        List<RingDraw> rings = List.copyOf(PENDING_RINGS);
-        HandTransform transform = handTransform;
-        PENDING_RINGS.clear();
-        handTransform = null;
-        if (transform == null) {
-            // 排了队但没经过手部阶段边界（异常路径）：没有可信矩阵，宁可不画。
+    public static void renderAfterFinalComposite() {
+        if ((PENDING_RETICLES.isEmpty() && PENDING_RINGS.isEmpty() && PENDING_TEXT.isEmpty())
+                || handTransform == null) {
             return;
         }
         RenderSystem.assertOnRenderThread();
         Minecraft minecraft = Minecraft.getInstance();
-        RenderTarget main = minecraft.gameRenderer.mainRenderTarget();
-        if (main == null) {
+        if (!ensureDispatcher(minecraft)) {
             return;
         }
+
+        List<ReticleDraw> reticles = List.copyOf(PENDING_RETICLES);
+        List<RingDraw> rings = List.copyOf(PENDING_RINGS);
+        List<IFunctionalSubmitter.SubmitTask> texts = List.copyOf(PENDING_TEXT);
+        HandTransform transform = handTransform;
+        PENDING_RETICLES.clear();
+        PENDING_RINGS.clear();
+        PENDING_TEXT.clear();
+        handTransform = null;
 
         GpuBufferSlice previousProjection = RenderSystem.getProjectionMatrixBuffer();
         ProjectionType previousProjectionType = RenderSystem.getProjectionType();
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        var previousColorTarget = RenderSystem.outputColorTextureOverride;
+        var previousDepthTarget = RenderSystem.outputDepthTextureOverride;
 
         modelView.pushMatrix();
         modelView.set(transform.modelView());
         RenderSystem.setProjectionMatrix(transform.projection(), transform.projectionType());
+        RenderSystem.outputColorTextureOverride = minecraft.getMainRenderTarget().getColorTextureView();
+        RenderSystem.outputDepthTextureOverride = minecraft.getMainRenderTarget().getDepthTextureView();
         try {
-            // storage 每次全新（prepareFrame 消费它，且 endFrame/clear 已被移除）；
-            // dispatcher 用官方共享实例 —— 此刻 LevelRenderer#render 已返回，
-            // 它的 PreparedFrame 已 close，renderAllFeatures 可安全重入。
-            SubmitNodeStorage storage = new SubmitNodeStorage();
-            OrderedSubmitNodeCollector ringCollector = storage.order(FINAL_OCULAR_RING_ORDER);
+            // Scope text first: the tasks are submitted straight through the storage itself
+            // (26.1.2's SubmitNodeStorage IS a SubmitNodeCollector; the OrderedSubmitNodeCollector
+            // returned by order(int) is NOT one, so a task.submit(collector.order(...)) does not
+            // even type-check). This lands text in the storage's default order bucket, i.e.
+            // before reticle (20_000) / rim (20_001) - picture -> text -> reticle -> shade.
+            for (IFunctionalSubmitter.SubmitTask task : texts) {
+                task.submit(submitNodes);
+            }
+
+            OrderedSubmitNodeCollector reticleCollector = submitNodes.order(FINAL_RETICLE_ORDER);
+            for (ReticleDraw draw : reticles) {
+                reticleCollector.submitCustomGeometry(new PoseStack(), draw.renderType(),
+                        (entryPose, consumer) -> draw.snapshot().writeFiltered(consumer, ReticleMarkFilter::isThinMark));
+            }
+
+            OrderedSubmitNodeCollector ringCollector = submitNodes.order(FINAL_OCULAR_RING_ORDER);
             for (RingDraw draw : rings) {
                 ringCollector.submitCustomGeometry(new PoseStack(), draw.renderType(),
                         (entryPose, consumer) -> draw.snapshot().write(consumer));
             }
-            // 【26.3 输出目标改由 RenderPass 显式携带】
-            // 26.2 靠两个全局量 RenderSystem.output{Color,Depth}TextureOverride 把
-            // 这一遍重定向到主目标；26.3 删掉了它们，改成"谁绘制谁自己开 RenderPass 并
-            // 在创建时指定颜色/深度附件"。renderAllFeatures 相应地从
-            // (SubmitNodeStorage) 变成 static (RenderPass, PreparedFrame)。
-            // 下面的写法对齐 Iris 26.3 HandRenderer 的同款调用序列
-            // （prepareFrame → createRenderPass(主目标的两个 view) → renderAllFeatures → frame.close）。
-            var dispatcher = minecraft.gameRenderer.featureRenderDispatcher();
-            var frame = dispatcher.prepareFrame(storage);
-            try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                    () -> "TACZ Scope Final Ocular Ring",
-                    main.getColorTextureView(), java.util.Optional.empty(),
-                    main.getDepthTextureView(), java.util.OptionalDouble.empty())) {
-                FeatureRenderDispatcher.renderAllFeatures(renderPass, frame);
-            } finally {
-                frame.close();
-            }
+
+            featureDispatcher.renderAllFeatures();
+            renderBuffers.bufferSource().endBatch();
             if (!loggedRendered) {
                 loggedRendered = true;
-                GunMod.LOGGER.info("[TACZ Scope] Redrew ocular ring after shader-pack PIP composite.");
+                GunMod.LOGGER.info("[TACZ Scope] Rendered deferred reticle and ocular rim after the final cover ({} reticles, {} rims, {} texts).",
+                        reticles.size(), rings.size(), texts.size());
             }
         } catch (RuntimeException e) {
-            // 可选的 Iris 集成不许把光影包边缘情况变成客户端崩溃。
+            // Optional Iris integration must not turn a shader-pack edge case into a client crash.
             if (!loggedFailure) {
                 loggedFailure = true;
-                GunMod.LOGGER.warn("[TACZ Scope] Post-composite ocular ring redraw failed; skipping.", e);
+                GunMod.LOGGER.warn("[TACZ Scope] Post-composite reticle overlay failed; skipping this frame.", e);
             }
         } finally {
-            modelView.popMatrix();
-            RenderSystem.setProjectionMatrix(previousProjection, previousProjectionType);
+            try {
+                submitNodes.endFrame();
+            } finally {
+                RenderSystem.outputColorTextureOverride = previousColorTarget;
+                RenderSystem.outputDepthTextureOverride = previousDepthTarget;
+                modelView.popMatrix();
+                RenderSystem.setProjectionMatrix(previousProjection, previousProjectionType);
+            }
         }
     }
 
-    /**
-     * 阶段边界抓到的手持变换。modelView 由 {@code getModelViewMatrixCopy()} 返回的
-     * 就已是拷贝；projection 只持有切片引用（坑 B：不 map() 读回）。
-     */
+    private static void captureHandTransform() {
+        if (handTransform != null) {
+            return;
+        }
+        RenderSystem.assertOnRenderThread();
+        handTransform = new HandTransform(
+                new Matrix4f(RenderSystem.getModelViewMatrix()),
+                RenderSystem.getProjectionMatrixBuffer(),
+                RenderSystem.getProjectionType()
+        );
+    }
+
+    private static boolean ensureDispatcher(Minecraft minecraft) {
+        if (renderBuffers != null && submitNodes != null && featureDispatcher != null) {
+            return true;
+        }
+        try {
+            RenderBuffers buffers = new RenderBuffers(Runtime.getRuntime().availableProcessors());
+            SubmitNodeStorage nodes = new SubmitNodeStorage();
+            // 26.1.2 的八参构造器（字节码核对）：第二参 ModelManager、末尾多一个 GameRenderState。
+            FeatureRenderDispatcher dispatcher = new FeatureRenderDispatcher(
+                    nodes,
+                    minecraft.getModelManager(),
+                    buffers.bufferSource(),
+                    minecraft.getAtlasManager(),
+                    buffers.outlineBufferSource(),
+                    buffers.crumblingBufferSource(),
+                    minecraft.font,
+                    minecraft.gameRenderer.getGameRenderState()
+            );
+            renderBuffers = buffers;
+            submitNodes = nodes;
+            featureDispatcher = dispatcher;
+            return true;
+        } catch (RuntimeException e) {
+            GunMod.LOGGER.warn("[TACZ Scope] Cannot initialize post-composite reticle renderer; falling back next frame.", e);
+            return false;
+        }
+    }
+
     private record HandTransform(Matrix4f modelView,
                                  GpuBufferSlice projection,
                                  ProjectionType projectionType) {
+        private HandTransform {
+            modelView = new Matrix4f(modelView);
+        }
+    }
+
+    private record ReticleDraw(BedrockRenderSnapshot snapshot, RenderType renderType) {
     }
 
     private record RingDraw(BedrockRenderSnapshot snapshot, RenderType renderType) {

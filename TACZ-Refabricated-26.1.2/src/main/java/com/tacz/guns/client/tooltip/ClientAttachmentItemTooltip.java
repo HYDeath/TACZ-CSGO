@@ -19,6 +19,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -144,10 +145,8 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
     }
 
     private static boolean isShiftDown() {
-        // 26.3: 输入层从 GLFW 换成 SDL，isKeyDown 直接查 SDL 的键盘状态数组，
-        // 不再需要（也不再接受）Window 句柄参数。
-        return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
-                || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_RSHIFT);
     }
 
     public static String rgbToHex(int rgb) {
@@ -163,12 +162,11 @@ public class ClientAttachmentItemTooltip implements ClientTooltipComponent {
 
             @Nullable String tooltipKey = index.getTooltipKey();
             if (tooltipKey != null) {
-                // 纯查表而非 I18n.get —— 与 PapiManager 的 Format error 修复（ec51f55）同病：
-                // I18n.get 是【格式化】接口，枪包把含 '%' 的显示串内联进 tooltip key 时
-                // （MK5HD 一族），String.format 会吃掉 '%x' 或直接抛
-                // IllegalFormatException 变成 "Format error: ..."。下游随后 split("\\n")
-                // 逐行 literal，从来不需要格式化。（05170 的 03a807e 指出本仓这两处漏网。）
-                String text = net.minecraft.locale.Language.getInstance().getOrDefault(tooltipKey);
+                // 纯查表，不能走 I18n.get：tooltipKey 允许是枪包内联的显示串（含 % 就被
+                // String.format 当格式说明符解析 → "Format error: ..."），而下面立刻按行
+                // Component.literal(...)，本来就不需要任何格式化。（同一形的问题 26.2 在
+                // ec51f556 只修了 text_show 那一处；这里对齐 1.21.11 的 c9b8ba1 三处一起收。）
+                String text = Language.getInstance().getOrDefault(tooltipKey);
                 String[] split = text.split("\n");
                 Arrays.stream(split).forEach(s -> components.add(Component.literal(s).withStyle(style -> style.withColor(0xAAAAAA))));
             }

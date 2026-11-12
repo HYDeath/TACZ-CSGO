@@ -2,28 +2,34 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "condition": {
-        "type": "minecraft:survives_explosion"
-      },
+      "bonus_rolls": 0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
       "entries": [
         {
           "type": "minecraft:item",
-          "condition": {
-            "type": "minecraft:match_block",
-            "blocks": "tacz:target",
-            "state": {
-              "half": "lower"
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "tacz:target",
+              "properties": {
+                "half": "lower"
+              }
             }
-          },
-          "modifier": {
-            "type": "minecraft:copy_name",
-            "source": "block_entity"
-          },
+          ],
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "block_entity"
+            }
+          ],
           "name": "tacz:target"
         }
       ],
       "rolls": 1
     }
-  ],
-  "random_sequence": "tacz:blocks/target"
+  ]
 }
