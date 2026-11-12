@@ -58,7 +58,11 @@ public class ServerMessageGunShoot implements FabricPacket {
         if (!(level.getEntity(message.shooterId) instanceof LivingEntity shooter)) {
             return;
         }
-        YsmActionBridge.mark(shooter, "fire", 250L);
+        // The local player already marked this shot from LocalPlayerShoot; re-marking the server echo would
+        // start a second YSM fire action for the same shot.
+        if (!(shooter instanceof LocalPlayer)) {
+            YsmActionBridge.markRemote(shooter, "fire", 250L);
+        }
         // 与 ServerMessageGunFire 同理：服务端包中 gunItemStack 为空，
         // 改用射击者主手真实枪械，令 GunShootEvent 监听器（冷却/抛壳/YSM动画）
         // 正确获取 GunId。

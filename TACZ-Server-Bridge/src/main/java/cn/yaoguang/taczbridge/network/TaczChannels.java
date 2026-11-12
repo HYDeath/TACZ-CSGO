@@ -110,6 +110,12 @@ public final class TaczChannels {
      */
     public static final String S2C_GUN_DRAW = "tacz:s2c_gundraw";
 
+    /**
+     * Authoritative third-person action timeline for observers (protocol v1, see {@link ActionTimeline}).
+     * Sent to observers before the legacy reload/shoot/melee packet; never to the acting player.
+     */
+    public static final String S2C_ACTION_TIMELINE = "tacz:s2c_action_timeline";
+
     /** Confirms melee hit animation to the client. */
     public static final String S2C_GUN_MELEE = "tacz:s2c_gun_melee";
 
