@@ -69,8 +69,12 @@ public final class MeleeCompatClient {
         if (attack == null) return false;
         long now = System.currentTimeMillis();
         if (now < nextRequestAt) return true;
-        long localCooldown = Math.max(50L, attack.cooldown() * 50L);
-        localCooldown = Math.max(localCooldown, action == MeleeAction.LEFT ? 500L : 1000L);
+        // 与 Bridge 的 KnifeDamage 间隔一致：轻击 0.5 秒、重击 1 秒。对局内固定用这组数值，
+        // 对局外枪包自带的冷却只能更慢，不能更快。
+        long localCooldown = action == MeleeAction.LEFT ? 500L : 1000L;
+        if (!com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) {
+            localCooldown = Math.max(localCooldown, attack.cooldown() * 50L);
+        }
         nextRequestAt = now + localCooldown;
         lastCooldownMs = localCooldown;
         YsmActionBridge.mark(player, action == MeleeAction.LEFT ? "melee_left" : "melee_right",

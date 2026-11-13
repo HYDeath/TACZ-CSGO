@@ -4,7 +4,7 @@ import cn.sh1rocu.tacz.api.event.InputEvent;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.compat.lrtactical.MeleeCompatItem;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
+import com.tacz.guns.client.gameplay.KnifeGunClient;
 import com.tacz.guns.api.item.builder.GunDurability;
 import com.tacz.guns.client.input.InteractKey;
 import net.minecraft.resources.Identifier;
@@ -41,8 +41,9 @@ public class ClientPreventGunClick {
             if (event.isAttack()) {
                 event.setSwingHand(false);
                 event.setCanceled(true);
+                // 刀枪：左键轻击；按住连击由 KnifeGunClient.tick 负责。
                 if (GunDurability.isMeleeGun(itemInHand) && canMelee(player)) {
-                    IClientPlayerGunOperator.fromLocalPlayer(player).melee();
+                    KnifeGunClient.swing(KnifeGunClient.LIGHT);
                 }
                 return;
             }
@@ -50,8 +51,9 @@ public class ClientPreventGunClick {
             if (event.isUseItem() && holdsGun(mainHandGun, itemInHand)) {
                 event.setSwingHand(false);
                 event.setCanceled(true);
+                // 刀枪：右键重击。
                 if (GunDurability.isMeleeGun(itemInHand) && canMelee(player)) {
-                    IClientPlayerGunOperator.fromLocalPlayer(player).melee();
+                    KnifeGunClient.swing(KnifeGunClient.HEAVY);
                 }
             }
         }

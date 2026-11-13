@@ -1,5 +1,5 @@
 {
-  "model": "cs2guns:gun/deagle_rlfb_geo",
+  "model": "cs2guns:gun/deagle_zongheng_geo",
   "texture": "cs2guns:gun/uv/deagle_rlfb",
   
   "hud": "tacz:gun/hud/deagle",

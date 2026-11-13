@@ -46,6 +46,9 @@ public final class MeleeCompatManager extends CommonDataManager<MeleeCompatData>
         if (!AUDITED_NAMESPACES.contains(id.getNamespace()) || data == null) {
             return false;
         }
+        if (C4Variants.isUpstreamSample(id)) {
+            return false;
+        }
         if (!MeleeCompatItem.TYPE_NAME.equals(data.type()) || !"lrtactical:melee".equals(data.baseItem())
                 || data.data() == null || data.data().attack() == null || !data.data().attack().hasAny()) {
             GunMod.LOGGER.warn("Rejecting incomplete LR Tactical melee index {}", id);

@@ -48,6 +48,9 @@ public class MeleeKey {
         if (MeleeCompatItem.isCompatItem(player.getMainHandItem())) {
             return MeleeCompatClient.melee(MeleeAction.LEFT);
         }
+        if (com.tacz.guns.api.item.builder.GunDurability.isMeleeGun(player.getMainHandItem())) {
+            return com.tacz.guns.client.gameplay.KnifeGunClient.swing(com.tacz.guns.client.gameplay.KnifeGunClient.LIGHT);
+        }
         IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
         if (operator.isAim()) {
             return false;

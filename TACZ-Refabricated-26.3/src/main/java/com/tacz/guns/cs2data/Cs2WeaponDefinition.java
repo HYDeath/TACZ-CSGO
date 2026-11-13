@@ -26,6 +26,8 @@ public final class Cs2WeaponDefinition {
     public final Double movePrimary;
     public final Double moveSecondary;
     public final double maxRangeCsUnits;
+    /** CS2 magazine size; 0 when the weapon file does not give it. */
+    public int magazine;
 
     public Cs2WeaponDefinition(
             String id, String category, String altFireKind,

@@ -385,5 +385,12 @@
   "key.category.tacz.category": "永恒枪械工坊：Zero",
   "key.tacz.csgo_buy.desc": "CSGO 购买菜单",
   "key.tacz.csgo_lobby.desc": "CSGO 竞技大厅",
-  "key.tacz.csgo_walk.desc": "CSGO 静步"
+  "key.tacz.csgo_walk.desc": "CSGO 静步",
+  "cs2guns.gun.deagle_rlfb.name": "§4沙漠之鹰 | 日落风暴",
+  "vvip.gun.masterhero.name": "§6§l§oV§6§lMaster Hero",
+  "cs2_wt.g3s.name": "G3SG1 瞄准镜",
+  "cs2guns.attachment.m4a1s_silencer_taix.name": "M4A1-S 消音器",
+  "lradd.attachment.laser_hs507c.name": "HS507C X2 激光模块",
+  "tacz.attachment.laser_peq15": "AN/PEQ-15 激光指示器",
+  "tacz.attachment.sight_p90.name": "P90 原厂瞄具"
 }

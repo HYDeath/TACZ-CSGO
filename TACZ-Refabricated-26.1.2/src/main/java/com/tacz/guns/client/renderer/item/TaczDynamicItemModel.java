@@ -180,11 +180,23 @@ public final class TaczDynamicItemModel implements ItemModel {
      */
     private static Object identityKeyOf(ItemStack stack, ItemDisplayContext displayContext) {
         Identifier contentId = null;
+        // 同一 content id 下仍会换图标的次级量：枪械皮肤(GunDisplayId)、配件皮肤等。
+        Object variant = "";
         var item = stack.getItem();
-        if (item instanceof com.tacz.guns.api.item.IGun iGun) {
+        if (item instanceof com.tacz.guns.compat.lrtactical.ThrowableCompatItem throwable) {
+            // 投掷物全部共用 lrtactical:throwable 这一个 Item，外观只由 NBT 里的投掷物 id 决定。
+            // 漏掉这一支时所有投掷物的 key 完全相同，GuiItemAtlas 把它们当成同一个图标复用 ——
+            // 谁先被画进图集（通常是 C4），其余投掷物就全显示成它。
+            contentId = throwable.getThrowableId(stack);
+        } else if (item instanceof com.tacz.guns.api.item.IGun iGun) {
             contentId = iGun.getGunId(stack);
+            variant = iGun.getGunDisplayId(stack);
         } else if (item instanceof com.tacz.guns.api.item.IAttachment iAttachment) {
             contentId = iAttachment.getAttachmentId(stack);
+            Identifier skinId = iAttachment.getSkinId(stack);
+            if (skinId != null) {
+                variant = skinId;
+            }
         } else if (item instanceof com.tacz.guns.api.item.IAmmo iAmmo) {
             contentId = iAmmo.getAmmoId(stack);
         } else if (item instanceof com.tacz.guns.api.item.nbt.BlockItemDataAccessor accessor) {
@@ -193,7 +205,8 @@ public final class TaczDynamicItemModel implements ItemModel {
         return java.util.List.of(
                 item,
                 displayContext,
-                contentId == null ? "" : contentId
+                contentId == null ? "" : contentId,
+                variant == null ? "" : variant
         );
     }
 

@@ -158,7 +158,7 @@ public enum ClientAssetsManager {
     }
 
     private static final Set<String> AUDITED_MODEL_NAMESPACES = Set.of(
-            GunMod.MOD_ID, "lrtactical", "cs2_wt", "vvip", "vvipx", "wemql_knife");
+            GunMod.MOD_ID, "lrtactical", "cs2_wt", "vvip", "vvipx", "vvipm", "wemql_knife");
 
     private static boolean isAuditedModelNamespace(Identifier id) {
         if (id == null || !AUDITED_MODEL_NAMESPACES.contains(id.getNamespace())) {

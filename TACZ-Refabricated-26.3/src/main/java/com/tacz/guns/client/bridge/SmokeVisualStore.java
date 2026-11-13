@@ -178,6 +178,16 @@ public final class SmokeVisualStore {
 
     public static void clear() { ACTIVE.clear(); }
 
+    /** Smokes currently shown. For the dev self-check. */
+    public static int activeCount() { return ACTIVE.size(); }
+
+    /** Radius of the largest smoke currently shown, 0 when there is none. For the dev self-check. */
+    public static double largestRadius() {
+        double largest = 0.0;
+        for (Volume volume : ACTIVE.values()) largest = Math.max(largest, volume.radius);
+        return largest;
+    }
+
     private static float lifeAlpha(float age, int durationTicks) {
         float remaining = durationTicks - age;
         if (remaining >= FADE_TICKS) return 1.0f;

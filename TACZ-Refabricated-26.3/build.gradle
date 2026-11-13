@@ -150,6 +150,32 @@ tasks.named('runClient') {
         // ./gradlew runClient -PtaczDev ：标题 → 单人列表 → 创建世界界面，用来验证 26.3 的注册表加载
         jvmArgs '-Dtacz.dev.autoOpenSingleplayer=true', '-Dtacz.dev.autoCreateWorld=true'
     }
+    if (project.hasProperty('taczSelfCheck')) {
+        // ./gradlew runClient -PtaczSelfCheck ：自动进世界，在真实客户端里逐项自检（投掷物图标、装镜判定、
+        // Bridge 代理枪配件、配件属性缓存），日志里看 [SELF-CHECK] 行，跑完自动退出
+        jvmArgs '-Dtacz.dev.selfcheck=true'
+    }
+    if (project.hasProperty('taczShots')) {
+        // ./gradlew runClient -PtaczShots ：进世界后按脚本拿枪 / 挥刀并截图到 run/screenshots/shot_*.png
+        jvmArgs '-Dtacz.dev.shots=true'
+    }
+    if (project.hasProperty('taczPackAudit')) {
+        // ./gradlew runClient -PtaczPackAudit ：自动进世界，把加载到的每把枪/近战/配件/弹药/投掷物挨个拿在手里
+        // 过一遍（数据层 + 第一/第三人称渲染），结果写 run/tacz-pack-audit.json，日志看 [PACK-AUDIT]
+        jvmArgs '-Dtacz.dev.packaudit=true'
+    }
+    if (project.hasProperty('taczSelfCheckServer')) {
+        // ./gradlew runClient -PtaczSelfCheckServer=127.0.0.1:25565 ：连一台离线模式的 Bridge 测试服做联机自检
+        // （玩家名固定 TaczSelfCheck，服务端要把它设成 OP）
+        jvmArgs '-Dtacz.dev.selfcheck=true', "-Dtacz.dev.selfcheck.server=${project.property('taczSelfCheckServer')}"
+        // 加 -PtaczArenaRole=host 或 bot：两个客户端一起跑，在测试服上打一场脚本化的对局
+        //（host 用 TaczSelfCheck，bot 用 TaczBot；服务端要装 YG-CSGOArena）
+        def arenaRole = project.hasProperty('taczArenaRole') ? project.property('taczArenaRole') : ''
+        if (arenaRole) {
+            jvmArgs "-Dtacz.dev.arena.role=${arenaRole}"
+        }
+        args '--username', arenaRole == 'bot' ? 'TaczBot' : 'TaczSelfCheck'
+    }
     if (project.hasProperty('taczPerf')) {
         // ./gradlew runClient -PtaczPerf=标签 ：自动进固定种子世界，依次采样 空手/持枪/满背包/开镜 的 FPS 与分配速率
         jvmArgs '-Xmx4G', "-Dtacz.dev.perf=${project.property('taczPerf')}"

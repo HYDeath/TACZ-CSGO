@@ -133,7 +133,8 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
         }
 
         int currentAmmoCount = getCurrentAmmoCount(gunItem);
-        int maxAmmoCount = AttachmentDataUtils.getAmmoCountWithAttachment(gunItem, gunIndex.getGunData());
+        int maxAmmoCount = com.tacz.guns.cs2data.Cs2MatchAmmo.magazine(gunId,
+                AttachmentDataUtils.getAmmoCountWithAttachment(gunItem, gunIndex.getGunData()));
         if (currentAmmoCount >= maxAmmoCount) {
             return false;
         }
@@ -269,6 +270,16 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
      */
     @Override
     public boolean allowAttachmentType(ItemStack gun, AttachmentType type) {
+        // Bridge 服务端还原出来的枪：NBT 里写着的配件就是服务端权威装上的，必须读得到，
+        // 哪怕本地枪包没给这把枪声明该槽位（例如 AWP 的 allow_attachment_types 是空的，
+        // 镜是比赛商店写进去的）。否则镜/消音器明明装着，客户端却当它不存在 ——
+        // 不放大、不渲染、属性不生效。
+        net.minecraft.nbt.CompoundTag bridgeTag = cn.sh1rocu.tacz.util.ItemNbt.readTag(gun);
+        if (bridgeTag != null
+                && bridgeTag.getBooleanOr(com.tacz.guns.api.item.nbt.GunItemDataAccessor.BRIDGE_REBUILT_MARKER, false)
+                && bridgeTag.contains(com.tacz.guns.api.item.nbt.GunItemDataAccessor.GUN_ATTACHMENT_BASE + type.name())) {
+            return true;
+        }
         IGun iGun = IGun.getIGunOrNull(gun);
         if (iGun != null) {
             return TimelessAPI.getCommonGunIndex(iGun.getGunId(gun)).map(gunIndex -> {

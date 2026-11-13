@@ -385,5 +385,12 @@
   "item.lrtactical.rgn": "RGN Grenade",
   "item.lrtactical.flash_grenade": "Flashbang",
   "item.lrtactical.smoke_grenade": "M18 Smoke Grenade",
-  "gui.tacz.gun_refit.attachment.empty": "No compatible attachment in inventory"
+  "gui.tacz.gun_refit.attachment.empty": "No compatible attachment in inventory",
+  "cs2guns.gun.deagle_rlfb.name": "§4Desert Eagle | Sunset Storm",
+  "vvip.gun.masterhero.name": "§6§l§oV§6§lMaster Hero",
+  "cs2_wt.g3s.name": "G3SG1 Scope",
+  "cs2guns.attachment.m4a1s_silencer_taix.name": "M4A1-S Silencer",
+  "lradd.attachment.laser_hs507c.name": "HS507C X2 Laser Module",
+  "tacz.attachment.laser_peq15": "AN/PEQ-15 Laser",
+  "tacz.attachment.sight_p90.name": "P90 Integrated Sight"
 }

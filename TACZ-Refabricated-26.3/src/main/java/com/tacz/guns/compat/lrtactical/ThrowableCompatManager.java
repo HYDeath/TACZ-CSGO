@@ -68,6 +68,9 @@ public final class ThrowableCompatManager extends CommonDataManager<ThrowableCom
         if (!AUDITED_NAMESPACES.contains(id.getNamespace()) || index == null || index.data() == null || index.data().entity() == null) {
             return false;
         }
+        if (C4Variants.isUpstreamSample(id)) {
+            return false;
+        }
         if (!index.isSupportedType() || !"lrtactical:throwable".equals(index.baseItem())) {
             GunMod.LOGGER.warn("Rejecting unsupported LR Tactical throwable index {}", id);
             return false;

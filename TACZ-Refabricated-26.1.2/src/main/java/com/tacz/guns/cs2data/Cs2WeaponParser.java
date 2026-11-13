@@ -15,7 +15,7 @@ final class Cs2WeaponParser {
         JsonObject alt = object(root, "alt_fire");
         JsonObject overrides = object(root, "hitbox_overrides");
         double head = num(damage, "head_multiplier", 4.0);
-        return new Cs2WeaponDefinition(
+        Cs2WeaponDefinition definition = new Cs2WeaponDefinition(
                 str(root, "id", ""),
                 str(root, "category", ""),
                 str(alt, "kind", "none"),
@@ -41,6 +41,8 @@ final class Cs2WeaponParser {
                 optionalFiring(object(accuracy, "move"), true),
                 optionalFiring(object(accuracy, "move"), false),
                 num(damage, "max_range_cs_units", 8192.0));
+        definition.magazine = (int) num(object(root, "ammo"), "magazine", 0.0);
+        return definition;
     }
 
     private static JsonObject object(JsonObject parent, String key) {

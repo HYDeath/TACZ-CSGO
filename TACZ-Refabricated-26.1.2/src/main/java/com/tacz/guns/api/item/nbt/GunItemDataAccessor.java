@@ -376,6 +376,17 @@ public interface GunItemDataAccessor extends IGun {
         return DefaultAssets.EMPTY_ATTACHMENT_ID;
     }
 
+    /** 枪包数据是否给这把枪声明了内置镜（不管当前物品是否认它）。 */
+    private boolean packDeclaresBuiltInScope(ItemStack gun) {
+        IGun iGun = IGun.getIGunOrNull(gun);
+        if (iGun == null) {
+            return false;
+        }
+        return TimelessAPI.getCommonGunIndex(iGun.getGunId(gun))
+                .map(index -> index.getGunData().getBuiltInAttachments().containsKey(AttachmentType.SCOPE))
+                .orElse(false);
+    }
+
     default boolean isBridgeRebuiltGun(ItemStack gun) {
         CompoundTag tag = ItemNbt.readTag(gun);
         return tag != null && tag.getBooleanOr(BRIDGE_REBUILT_MARKER, false);
@@ -440,7 +451,10 @@ public interface GunItemDataAccessor extends IGun {
     @Override
     default float getAimingZoom(ItemStack gunItem) {
         if (isBridgeRebuiltGun(gunItem)
-                && DefaultAssets.isEmptyAttachmentId(getAttachmentId(gunItem, AttachmentType.SCOPE))) {
+                && DefaultAssets.isEmptyAttachmentId(getAttachmentId(gunItem, AttachmentType.SCOPE))
+                && packDeclaresBuiltInScope(gunItem)) {
+            // 枪包把镜做成了内置件（AWP 等），而 Bridge 代理枪不带内置件：这把枪此刻没有任何瞄具，
+            // 不能放大。其余没装镜的枪照常用机瞄倍率（与原版 TACZ 一致）。
             return 1.0f;
         }
         float zoom = 1;

@@ -12,17 +12,24 @@ import net.minecraft.server.level.ServerPlayer;
 public class ClientMessagePlayerMelee implements FabricPacket {
     public static final PacketType<ClientMessagePlayerMelee> TYPE = PacketType.create(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "c2s_player_melee"), ClientMessagePlayerMelee::new);
 
+    /** 0 = light (left click), 1 = heavy (right click). Only knife guns tell them apart. */
+    private final int action;
+
     public ClientMessagePlayerMelee(FriendlyByteBuf buf) {
-        this();
+        this(buf.isReadable() ? buf.readVarInt() : 0);
     }
 
     public ClientMessagePlayerMelee() {
+        this(0);
+    }
 
+    public ClientMessagePlayerMelee(int action) {
+        this.action = action == 1 ? 1 : 0;
     }
 
     @Override
     public void write(FriendlyByteBuf buf) {
-
+        buf.writeVarInt(action);
     }
 
     @Override

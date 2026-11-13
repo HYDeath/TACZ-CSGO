@@ -38,6 +38,16 @@ public class AnimationController {
     }
 
     @Nullable
+    /** 任意轨道上是否有动画（在播或停在某一帧）。一个都没有时，模型就是绑定姿势。 */
+    public boolean hasAnyAnimation() {
+        for (ObjectAnimationRunner runner : currentRunners) {
+            if (runner != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public ObjectAnimationRunner getAnimation(int track) {
         if (track >= currentRunners.size()) {
             return null;

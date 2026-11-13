@@ -34,6 +34,16 @@ public final class C4Variants {
         return C4_ID.equals(id) || LEGACY_C4_ID.equals(id) || isDestroy(id);
     }
 
+    /**
+     * LR Tactical's own sample entries ({@code lrtactical:test_knife}, {@code test_grenade}, ...).
+     * They ship as index files only, with no display, model or texture, so loading them puts
+     * blank items in the creative tab and makes every lookup of their display log a warning.
+     * The legacy id {@code lrtactical:test_c4} needs no index: items carrying it read as C4.
+     */
+    public static boolean isUpstreamSample(Identifier id) {
+        return "lrtactical".equals(id.getNamespace()) && id.getPath().startsWith("test_");
+    }
+
     /** The id whose display (model, animation, textures) renders this item. */
     public static Identifier displayId(Identifier id) {
         return isDestroy(id) ? C4_ID : id;

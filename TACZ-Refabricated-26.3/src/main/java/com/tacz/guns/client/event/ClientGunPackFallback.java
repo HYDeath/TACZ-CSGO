@@ -124,6 +124,7 @@ public class ClientGunPackFallback {
 
         // Step 4: rebuild client-side index and refresh creative tabs.
         MeleeCompatClient.clear();
+        com.tacz.guns.client.gameplay.KnifeGunClient.clear();
         ClientIndexManager.clear();
         ClientIndexManager.reload();
         LrTacticalCreativeRefresh.request();

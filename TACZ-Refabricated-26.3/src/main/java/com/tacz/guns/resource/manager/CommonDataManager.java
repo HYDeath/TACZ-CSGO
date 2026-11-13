@@ -40,6 +40,7 @@ public class CommonDataManager<T> extends JsonDataManager<T> implements INetwork
 
     @Override
     protected void apply(Map<Identifier, JsonElement> pObject, ResourceManager pResourceManager, ProfilerFiller pProfiler) {
+        pObject = BuildCopyFilter.withoutBuildCopies(pObject);
         super.apply(pObject, pResourceManager, pProfiler);
         this.pendingNetworkElements = pObject;
         this.networkCache = null;

@@ -17,6 +17,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
+import javax.annotation.Nullable;
 import java.util.Locale;
 
 /**
@@ -38,7 +39,8 @@ public final class CsgoSniperScopeOverlay {
      */
     public static boolean handleHud(GuiGraphicsExtractor graphics, int width, int height,
                                     LocalPlayer player, ItemStack stack) {
-        if (!isSniperStyle(player, stack)) {
+        // 没装镜的狙击枪就是一把普通枪：照常画腰射准星，开镜走机瞄，不进全屏镜。
+        if (!usesScopeOverlay(player, stack)) {
             return false;
         }
         if (clientAiming(player)) {
@@ -50,12 +52,12 @@ public final class CsgoSniperScopeOverlay {
         return true;
     }
 
-    public static boolean shouldHideViewmodel(boolean sniperStyle, boolean aiming) {
-        return sniperStyle && aiming;
+    public static boolean shouldHideViewmodel(boolean scopeOverlay, boolean aiming) {
+        return scopeOverlay && aiming;
     }
 
     public static boolean shouldHideViewmodel(LocalPlayer player, ItemStack stack) {
-        return player != null && shouldHideViewmodel(isSniperStyle(player, stack), clientAiming(player));
+        return player != null && shouldHideViewmodel(usesScopeOverlay(player, stack), clientAiming(player));
     }
 
     public static boolean shouldHideViewmodel() {
@@ -72,12 +74,46 @@ public final class CsgoSniperScopeOverlay {
         return operator.getClientAimingProgress(partialTick) > AIM_PROGRESS_THRESHOLD;
     }
 
+    /**
+     * 是否走 AWP 式全屏镜（黑边圆孔 + 隐藏 viewmodel + 不画腰射准星）。
+     *
+     * <p>全屏镜是「镜」的画面，所以前提是枪上真的装着一个镜：
+     * 镜自己声明了 {@code fullscreen_overlay}（或是 ≥4 倍的高倍镜）时直接生效；
+     * 狙击枪上的其它放大镜也按全屏镜画。狙击枪上的红点/全息、以及任何没装镜的枪
+     * 都不进全屏镜 —— 之前只按「枪是狙击类」判定，空枪也能开出镜来。</p>
+     */
+    public static boolean usesScopeOverlay(LocalPlayer player, ItemStack stack) {
+        IGun gun = IGun.getIGunOrNull(stack);
+        if (gun == null) {
+            return false;
+        }
+        ClientAttachmentIndex scope = installedScope(gun, stack);
+        if (scope == null) {
+            return false;
+        }
+        if (scope.isFullscreenOverlayScope()) {
+            return true;
+        }
+        return scope.isMagnifiedScope() && isSniperClass(gun.getGunId(stack));
+    }
+
+    /**
+     * 武器类别意义上的「狙击枪」，与是否装镜无关。用于后坐力/移动精度这类按枪种区分的手感，
+     * 画面相关的判断一律用 {@link #usesScopeOverlay}。
+     */
     public static boolean isSniperStyle(LocalPlayer player, ItemStack stack) {
         IGun gun = IGun.getIGunOrNull(stack);
         if (gun == null) {
             return false;
         }
-        Identifier gunId = gun.getGunId(stack);
+        if (isSniperClass(gun.getGunId(stack))) {
+            return true;
+        }
+        ClientAttachmentIndex scope = installedScope(gun, stack);
+        return scope != null && scope.isFullscreenOverlayScope();
+    }
+
+    private static boolean isSniperClass(Identifier gunId) {
         var gunIndex = TimelessAPI.getClientGunIndex(gunId);
         if (gunIndex.isPresent()) {
             try {
@@ -88,11 +124,8 @@ public final class CsgoSniperScopeOverlay {
             }
         }
         Cs2WeaponDefinition definition = Cs2WeaponRegistry.get().resolveGun(gunId.toString());
-        if (definition != null && definition.usesSecondaryWhenScoped()
-                && "sniper".equalsIgnoreCase(definition.category)) {
-            return true;
-        }
-        return hasFullscreenOverlayScope(gun, stack);
+        return definition != null && definition.usesSecondaryWhenScoped()
+                && "sniper".equalsIgnoreCase(definition.category);
     }
 
     public static void render(GuiGraphicsExtractor graphics, int width, int height) {
@@ -119,16 +152,16 @@ public final class CsgoSniperScopeOverlay {
         graphics.fill(cx, 0, cx + 1, height, CROSS);
     }
 
-    private static boolean hasFullscreenOverlayScope(IGun gun, ItemStack stack) {
+    /** 枪上实际生效的镜：玩家装的优先，其次是枪包内置镜（Bridge 代理枪没有内置镜）。 */
+    @Nullable
+    private static ClientAttachmentIndex installedScope(IGun gun, ItemStack stack) {
         Identifier scopeId = gun.getAttachmentId(stack, AttachmentType.SCOPE);
         if (DefaultAssets.isEmptyAttachmentId(scopeId)) {
             scopeId = gun.getBuiltInAttachmentId(stack, AttachmentType.SCOPE);
         }
         if (DefaultAssets.isEmptyAttachmentId(scopeId)) {
-            return false;
+            return null;
         }
-        return TimelessAPI.getClientAttachmentIndex(scopeId)
-                .map(ClientAttachmentIndex::isFullscreenOverlayScope)
-                .orElse(false);
+        return TimelessAPI.getClientAttachmentIndex(scopeId).orElse(null);
     }
 }

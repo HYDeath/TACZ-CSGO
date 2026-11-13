@@ -123,6 +123,10 @@ public class LocalPlayerShoot {
         if (!(mainHandItem.getItem() instanceof IGun iGun)) {
             return ShootResult.NOT_GUN;
         }
+        // 刀枪只有挥砍（KnifeGunClient），左键不再顺带打出枪包里那颗「子弹」。
+        if (com.tacz.guns.api.item.builder.GunDurability.isMeleeGun(mainHandItem)) {
+            return ShootResult.NOT_GUN;
+        }
         Identifier gunId = iGun.getGunId(mainHandItem);
         Optional<ClientGunIndex> gunIndexOptional = TimelessAPI.getClientGunIndex(gunId);
         GunDisplayInstance display = TimelessAPI.getGunDisplay(mainHandItem).orElse(null);

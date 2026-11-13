@@ -25,7 +25,10 @@ public class GunMod {
             "cs2guns", "mcs2_awp", "x27", "cs2knife", "lradd", "zyadd",
             "bluearchive",
             // CS2_wt / VVIP / VVIP扩展（发布前可再裁剪；CDN 自动更新见规划）
-            "cs2_wt", "vvip", "vvipx", "wemql_knife"
+            "cs2_wt", "vvip", "vvipx", "wemql_knife",
+            // VVIP 近战包（匕首/警棍/尼泊尔军刀/军用手斧）：资源一直打在 jar 里、服务端也认这些 id，
+            // 但没列在这里就不会被解压加载，游戏里根本没有这四把武器。
+            "vvipm"
     };
 
     public static void setup() {

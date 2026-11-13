@@ -23,6 +23,7 @@ public class CommonNetworkCacheEvent {
         // 则本地枪包保持原样，客户端可以正常渲染。
         CommonNetworkCache.INSTANCE.clear();
         MeleeCompatClient.clear();
+        com.tacz.guns.client.gameplay.KnifeGunClient.clear();
         ClientIndexManager.clear();
         ClientIndexManager.reload(); // 用本地数据（CommonAssetsManager）重建 ClientIndex
     }

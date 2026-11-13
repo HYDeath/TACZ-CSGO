@@ -5,7 +5,9 @@ import com.tacz.guns.api.client.event.SwapItemWithOffHand;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IAnimationItem;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.client.resource.ClientIndexManager;
+import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -182,6 +184,12 @@ public class InventoryEvent {
         }
 
         if (!ItemStack.matches(oldHotbarSelectItem, currentItem)) {
+            // 同一把枪、但身上的配件变了（服务端改写了 NBT：改装台之外的装/卸、商店直接写镜等）。
+            // 这种变化不触发 draw，而配件属性缓存只在 draw / 切换射击模式 / 改装界面刷新时重算，
+            // 于是新配件「装上了却没效果」（后坐力、开镜时间、消音等仍是旧值）。这里补一次重算。
+            if (attachmentsChanged(oldHotbarSelectItem, currentItem)) {
+                AttachmentPropertyManager.postChangeEvent(player, currentItem);
+            }
             oldHotbarSelectItem = currentItem.copy();
         }
         if (isPhaseEnd) {
@@ -209,6 +217,25 @@ public class InventoryEvent {
         // 下次进世界要重新补发一次 draw，否则服务端的 currentGunItem 会一直是 null。
         pendingRejoinDraw = true;
         rejoinTicks = 0;
+    }
+
+    /** 两个栈是同一把枪，且任一槽位上的配件 id 不同。 */
+    static boolean attachmentsChanged(ItemStack before, ItemStack after) {
+        IGun gunBefore = IGun.getIGunOrNull(before);
+        IGun gunAfter = IGun.getIGunOrNull(after);
+        if (gunBefore == null || gunAfter == null
+                || !gunBefore.getGunId(before).equals(gunAfter.getGunId(after))) {
+            return false;
+        }
+        for (AttachmentType type : AttachmentType.values()) {
+            if (type == AttachmentType.NONE) {
+                continue;
+            }
+            if (!gunBefore.getAttachmentId(before, type).equals(gunAfter.getAttachmentId(after, type))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isSame(ItemStack i, ItemStack j) {

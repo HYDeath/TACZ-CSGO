@@ -123,6 +123,7 @@ public class TaCZFabricClient implements ClientModInitializer {
             com.tacz.guns.client.util.ClientIndexReloadScheduler.tick();
             SingleplayerDevHook.tick(client);
             TaczDevPerf.tick(client);
+            TaczDevSelfCheck.tick(client);
         });
 
         RenderTickEvent.EVENT.register(RefitTransform::tickInterpolation);
@@ -267,6 +268,8 @@ public class TaCZFabricClient implements ClientModInitializer {
                 }
             }
             com.tacz.guns.compat.lrtactical.MeleeCompatClient.tick();
+            com.tacz.guns.client.gameplay.KnifeGunClient.tick();
+            com.tacz.guns.cs2data.Cs2MatchAmmo.inMatch = com.tacz.guns.csgo.client.CsgoNametagHider.matchActive();
             while (CsgoBuyKey.BUY_KEY.consumeClick()) {
                 if (client.player == null || client.level == null) continue;
                 if (com.tacz.guns.client.compat.TaczClientAccess.screen(client) instanceof CsgoBuyScreen) {

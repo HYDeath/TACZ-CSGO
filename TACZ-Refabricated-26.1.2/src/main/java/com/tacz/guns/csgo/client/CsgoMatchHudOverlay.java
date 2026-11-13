@@ -126,7 +126,8 @@ public final class CsgoMatchHudOverlay {
         if (!CsgoNametagHider.matchActive()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || false) return;
-        float remain = MeleeCompatClient.cooldownProgress();
+        float remain = Math.max(MeleeCompatClient.cooldownProgress(),
+                com.tacz.guns.client.gameplay.KnifeGunClient.cooldownProgress());
         if (remain <= 0.0f) return;
         int width = 28;
         int height = 2;

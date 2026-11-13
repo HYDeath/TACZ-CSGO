@@ -25,7 +25,7 @@ public final class CsgoHealthHudOverlay {
         if (player == null || player.isSpectator() || false) return;
 
         int current = Math.max(0, Math.min(100, (int) Math.ceil(player.getHealth())));
-        int armor = hasKevlar(player) ? 100 : 0;
+        int armor = armorPoints(player);
         int barW = 92;
         int barH = 7;
         int gap = 18;
@@ -46,6 +46,23 @@ public final class CsgoHealthHudOverlay {
         int armorBarX = armorX + labelW;
         g.fill(armorBarX, y, armorBarX + barW, y + barH, ARMOR_TRACK);
         g.fill(armorBarX, y, armorBarX + Math.round(barW * armor / 100.0f), y + barH, ARMOR_FILL);
+    }
+
+    /**
+     * Armor points of the match vest. The server appends the remaining points to
+     * the vest's name as hits wear it down; a vest without a number is full.
+     */
+    private static int armorPoints(LocalPlayer player) {
+        if (!hasKevlar(player)) return 0;
+        var vest = player.getItemBySlot(EquipmentSlot.CHEST);
+        if (vest.isEmpty()) return 100;
+        String name = vest.getHoverName().getString();
+        int end = name.length();
+        while (end > 0 && !Character.isDigit(name.charAt(end - 1))) end--;
+        int start = end;
+        while (start > 0 && Character.isDigit(name.charAt(start - 1))) start--;
+        if (start == end || end - start > 3) return 100;
+        return Math.max(0, Math.min(100, Integer.parseInt(name.substring(start, end))));
     }
 
     private static boolean hasKevlar(LocalPlayer player) {
