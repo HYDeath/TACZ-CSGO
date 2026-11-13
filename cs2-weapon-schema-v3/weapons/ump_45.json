@@ -29,9 +29,9 @@
   },
   "ammo": {
     "magazine": 25,
-    "reserve_ammo": 75,
-    "reserve_magazines": 3,
-    "total_ammo": 100,
+    "reserve_ammo": 100,
+    "reserve_magazines": 4,
+    "total_ammo": 125,
     "reloads_single_shells": false
   },
   "reload": {

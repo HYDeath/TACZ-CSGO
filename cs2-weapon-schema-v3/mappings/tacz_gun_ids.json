@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "allowed_namespaces": ["cs2_wt", "cs2guns", "mcs2", "lradd"],
+  "allowed_namespaces": ["cs2_wt", "cs2guns", "mcs2", "lradd", "zyadd"],
   "excluded_namespaces": ["vvip", "vvipx", "bluearchive", "tacz", "cs2knife", "lrtactical"],
   "exact": {
     "cs2_wt:ak47": "ak_47",
@@ -35,7 +35,8 @@
     { "namespace": "cs2guns", "prefix": "deagle_", "weapon": "desert_eagle" },
     { "namespace": "cs2guns", "prefix": "m4a4_", "weapon": "m4a4" },
     { "namespace": "cs2guns", "prefix": "m4a1s_", "weapon": "m4a1_s" },
-    { "namespace": "mcs2", "prefix": "awp", "weapon": "awp" }
+    { "namespace": "mcs2", "prefix": "awp", "weapon": "awp" },
+    { "namespace": "mcs2", "prefix": "cs_ak", "weapon": "ak_47" }
   ],
   "needles": [
     { "any": ["m4a1s", "m4a1_s", "m4a1-s"], "weapon": "m4a1_s" },

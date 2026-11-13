@@ -1,5 +1,6 @@
 {
   "schema_version": 3,
+  "data_revision": 2,
   "count": 34,
   "schema": "schemas/weapon.schema.json",
   "globals": {

@@ -7,7 +7,7 @@
   "ammo_type": "9mm",
   "economy": {
     "price": 500,
-    "kill_award": 300
+    "kill_award": 100
   },
   "damage": {
     "base": 31,
@@ -29,9 +29,9 @@
   },
   "ammo": {
     "magazine": 12,
-    "reserve_ammo": 24,
-    "reserve_magazines": 2,
-    "total_ammo": 36,
+    "reserve_ammo": 12,
+    "reserve_magazines": 1,
+    "total_ammo": 24,
     "reloads_single_shells": false
   },
   "reload": {
