@@ -63,10 +63,13 @@ public class ServerMessageGunReload implements FabricPacket {
                     .getDataHolder().isReloadRequestLatched()) {
                 return;
             }
-            YsmActionBridge.mark(shooter, "reload", 3000L);
             ItemStack gunItem = message.gunItemStack.isEmpty()
                     ? shooter.getMainHandItem()
                     : message.gunItemStack;
+            // The packet carries no duration. Use the same gun-pack reload cooldown the local player and the
+            // Bridge use (empty vs tactical), and keep the old 3 s only when gun data is unavailable.
+            long reloadMillis = com.tacz.guns.client.gameplay.LocalPlayerReload.estimateReloadMillis(gunItem);
+            YsmActionBridge.markRemote(shooter, "reload", reloadMillis > 0 ? reloadMillis : 3000L);
             GunReloadEvent gunReloadEvent = new GunReloadEvent(shooter, gunItem, LogicalSide.CLIENT);
             GunReloadEvent.CALLBACK.invoker().post(gunReloadEvent);
         }

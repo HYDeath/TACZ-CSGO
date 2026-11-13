@@ -67,6 +67,19 @@ public class HumanoidOffhandRender {
         if (entity == null) {
             return;
         }
+        renderGun(entity, poseStack, collector, packedLight);
+    }
+
+    /**
+     * Holstered guns (off-hand gun at its {@code offhand_show} pose, non-selected hotbar guns at their
+     * {@code hotbar_show} poses) for {@code entity}. {@code poseStack} must be in vanilla humanoid layer space,
+     * the space {@code ItemInHandLayer} runs in; renderers that do not use vanilla layers convert first
+     * (see {@code cn.sh1rocu.tacz.compat.HolsteredGunRender}).
+     */
+    public static void renderGun(LivingEntity entity, PoseStack poseStack, SubmitNodeCollector collector, int packedLight) {
+        if (entity == null) {
+            return;
+        }
         renderOffhandGun(entity, poseStack, collector, packedLight);
         renderHotbarGun(entity, poseStack, collector, packedLight);
     }

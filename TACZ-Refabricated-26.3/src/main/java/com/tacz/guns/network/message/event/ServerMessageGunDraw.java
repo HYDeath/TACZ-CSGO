@@ -58,6 +58,8 @@ public class ServerMessageGunDraw implements FabricPacket {
             return;
         }
         if (level.getEntity(message.entityId) instanceof LivingEntity livingEntity) {
+            // A draw ends any previous fire/reload/melee body action.
+            cn.sh1rocu.tacz.compat.YsmActionBridge.clear(livingEntity);
             GunDrawEvent gunDrawEvent = new GunDrawEvent(livingEntity, message.previousGunItem, message.currentGunItem, LogicalSide.CLIENT);
             GunDrawEvent.CALLBACK.invoker().post(gunDrawEvent);
         }

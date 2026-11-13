@@ -143,6 +143,7 @@ public class TaCZFabricClient implements ClientModInitializer {
             com.tacz.guns.client.bridge.BridgeCorpseClient.clear();
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SmokeVisualStore.clear());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> cn.sh1rocu.tacz.compat.YsmActionBridge.clearAll());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             com.tacz.guns.client.bridge.Cs2FlashOverlay.clear();
             com.tacz.guns.client.bridge.Cs2FlashDeafen.clear();

@@ -178,6 +178,7 @@ public final class TaczBridgePlugin extends JavaPlugin {
         messenger.registerOutgoingPluginChannel(this, TaczChannels.S2C_GUN_RELOAD);
         messenger.registerOutgoingPluginChannel(this, TaczChannels.S2C_GUN_DRAW);
         messenger.registerOutgoingPluginChannel(this, TaczChannels.S2C_GUN_MELEE);
+        messenger.registerOutgoingPluginChannel(this, TaczChannels.S2C_ACTION_TIMELINE);
         messenger.registerOutgoingPluginChannel(this, TaczChannels.S2C_GUN_FIRE_SELECT);
         messenger.registerOutgoingPluginChannel(this, TaczChannels.S2C_SOUND);
         messenger.registerOutgoingPluginChannel(this, TaczChannels.S2C_SYNC_BASE_TIMESTAMP);

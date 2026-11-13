@@ -55,6 +55,11 @@ public class ServerMessageGunMelee implements FabricPacket {
             return;
         }
         if (level.getEntity(message.shooterId) instanceof LivingEntity shooter) {
+            // Bridge servers never sync MELEE_COOL_DOWN_KEY, so observers need an explicit body action.
+            // The local player already marked its own melee in LocalPlayerMelee / MeleeCompatClient.
+            if (!(shooter instanceof LocalPlayer)) {
+                cn.sh1rocu.tacz.compat.YsmActionBridge.markRemote(shooter, "melee", 900L);
+            }
             ItemStack gunItem = message.gunItemStack.isEmpty()
                     ? shooter.getMainHandItem()
                     : message.gunItemStack;

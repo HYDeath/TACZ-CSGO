@@ -644,7 +644,10 @@ public final class TaczShootHandler implements PluginMessageListener {
                 ItemStack exhaustedGun = player.getInventory().getItemInMainHand();
                 if (!consumeGunBreakProtection(exhaustedGun)) {
                     player.getInventory().setItemInMainHand(new ItemStack(Material.AIR));
-                    reloadSessions.remove(player.getUniqueId());
+                    ReloadSession brokenReload = reloadSessions.get(player.getUniqueId());
+                    if (brokenReload != null) {
+                        endReloadSession(player, player.getUniqueId(), brokenReload, ActionTimeline.EndReason.ABORTED);
+                    }
                 } else {
                     if (!rewriteHeldProxy(player, state.withDurability(0), newAmmo, newBullet)) {
                         plugin.getLogger().warning("[TaczBridge] rewriteHeldProxy failed after authorized break gun="
@@ -725,7 +728,10 @@ public final class TaczShootHandler implements PluginMessageListener {
                     player.getLocation(), DEFAULT_GUN_BROADCAST_RANGE, DEFAULT_GUN_BROADCAST_RANGE,
                     DEFAULT_GUN_BROADCAST_RANGE,
                     e -> e instanceof Player && e != player && canSeeShooterVisual((Player) e, player));
+            byte[] fireTimeline = ActionTimeline.start(player.getEntityId(), ActionTimeline.nextSequence(),
+                    ActionTimeline.Action.FIRE, 0L, FIRE_ACTION_MS, 0);
             for (Entity spectator : nearby) {
+                TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_ACTION_TIMELINE, fireTimeline);
                 TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_GUN_SHOOT, shootPacket);
                 TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_GUN_FIRE, shootPacket);
             }
@@ -808,8 +814,14 @@ public final class TaczShootHandler implements PluginMessageListener {
             boolean shellReload = profile.shellReload() && plugin.getCombatGate().isManaged(player);
             long reloadMillis = shellReload ? profile.reloadFeedMillis(wasEmpty) : profile.reloadMillis(wasEmpty);
             long delayTicks = Math.max(1L, (reloadMillis + 49L) / 50L);
+            long timelineSequence = ActionTimeline.nextSequence();
+            // Shell reloads feed one round per tick; the nominal length covers every missing round. The END
+            // packet still reports the real finish, so this is only the observer's initial estimate.
+            long nominalReloadMillis = shellReload
+                    ? reloadMillis + Math.max(0, capacity - state.ammo() - 1) * profile.reloadFeedMillis(false)
+                    : reloadMillis;
             ReloadSession session = new ReloadSession(instanceId, state.gunId(), slot,
-                    requestedEpoch, baseCapacity, shellReload);
+                    requestedEpoch, baseCapacity, shellReload, timelineSequence, System.currentTimeMillis());
             if (reloadSessions.putIfAbsent(playerId, session) != null) return;
             ballisticSessions.clearPlayer(playerId);
 
@@ -821,7 +833,14 @@ public final class TaczShootHandler implements PluginMessageListener {
                     player.getLocation(), DEFAULT_GUN_BROADCAST_RANGE, DEFAULT_GUN_BROADCAST_RANGE,
                     DEFAULT_GUN_BROADCAST_RANGE,
                     e -> e instanceof Player && e != player && canSeeShooterVisual((Player) e, player));
+            int reloadFlags = ActionTimeline.FLAG_INTERRUPTIBLE
+                    | (wasEmpty ? ActionTimeline.FLAG_EMPTY_RELOAD : 0)
+                    | (shellReload ? ActionTimeline.FLAG_SHELL_RELOAD : 0);
+            byte[] reloadTimeline = ActionTimeline.start(player.getEntityId(), timelineSequence,
+                    ActionTimeline.Action.RELOAD, 0L, nominalReloadMillis, reloadFlags);
             for (Entity spectator : nearbyReload) {
+                // Timeline first: a v1 client then ignores the legacy fixed-duration marker that follows.
+                TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_ACTION_TIMELINE, reloadTimeline);
                 TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_GUN_RELOAD, pkt);
             }
 
@@ -844,13 +863,13 @@ public final class TaczShootHandler implements PluginMessageListener {
 
         int targetSlot = findGunSlot(player, current.instanceId(), current.preferredSlot());
         if (targetSlot < 0) {
-            reloadSessions.remove(playerId, current);
+            endReloadSession(player, playerId, current, ActionTimeline.EndReason.ABORTED);
             return;
         }
         ProxyItemReader.ProxyState nowState = ProxyItemReader.readState(
                 player.getInventory().getItem(targetSlot));
         if (nowState == null || !current.gunId().equals(nowState.gunId())) {
-            reloadSessions.remove(playerId, current);
+            endReloadSession(player, playerId, current, ActionTimeline.EndReason.ABORTED);
             return;
         }
 
@@ -871,19 +890,19 @@ public final class TaczShootHandler implements PluginMessageListener {
             int missing = Math.max(0, currentCapacity - nowState.ammo());
             if (missing <= 0) {
                 rewriteProxyAtSlot(player, targetSlot, nowState, nowState.ammo(), bulletInBarrel);
-                reloadSessions.remove(playerId, current);
+                endReloadSession(player, playerId, current, ActionTimeline.EndReason.COMPLETED);
                 return;
             }
             int loaded = player.getGameMode() == GameMode.CREATIVE
                     ? 1
                     : consumeAmmoProxies(player, 1, nowState.gunId());
             if (loaded <= 0) {
-                reloadSessions.remove(playerId, current);
+                endReloadSession(player, playerId, current, ActionTimeline.EndReason.ABORTED);
                 return;
             }
             int newAmmo = Math.min(currentCapacity, nowState.ammo() + loaded);
             if (!rewriteProxyAtSlot(player, targetSlot, nowState, newAmmo, bulletInBarrel)) {
-                reloadSessions.remove(playerId, current);
+                endReloadSession(player, playerId, current, ActionTimeline.EndReason.ABORTED);
                 return;
             }
             if (plugin.isDebug()) {
@@ -892,7 +911,7 @@ public final class TaczShootHandler implements PluginMessageListener {
                         + newAmmo + "/" + currentCapacity + " [slot=" + targetSlot + "]");
             }
             if (newAmmo >= currentCapacity) {
-                reloadSessions.remove(playerId, current);
+                endReloadSession(player, playerId, current, ActionTimeline.EndReason.COMPLETED);
                 return;
             }
             long nextTicks = Math.max(1L, (plugin.getAmmoStore().get(current.gunId()).reloadFeedMillis(false) + 49L) / 50L);
@@ -908,12 +927,12 @@ public final class TaczShootHandler implements PluginMessageListener {
             loaded = consumeAmmoProxies(player, missing, nowState.gunId());
         }
         if (loaded <= 0 && missing > 0) {
-            reloadSessions.remove(playerId, current);
+            endReloadSession(player, playerId, current, ActionTimeline.EndReason.ABORTED);
             return;
         }
         int newAmmo = Math.min(currentCapacity, nowState.ammo() + loaded);
         if (rewriteProxyAtSlot(player, targetSlot, nowState, newAmmo, bulletInBarrel)) {
-            reloadSessions.remove(playerId, current);
+            endReloadSession(player, playerId, current, ActionTimeline.EndReason.COMPLETED);
             if (plugin.isDebug()) {
                 plugin.getLogger().info("[TaczBridge] " + player.getName()
                         + " reload complete: " + current.gunId() + " -> "
@@ -963,7 +982,7 @@ public final class TaczShootHandler implements PluginMessageListener {
         if (session == null || !session.shellReload()) return false;
         if (!plugin.getCombatGate().isManaged(player)) return false;
         nextReloadEpoch(playerId);
-        reloadSessions.remove(playerId, session);
+        endReloadSession(player, playerId, session, ActionTimeline.EndReason.INTERRUPTED);
         ballisticSessions.clearPlayer(playerId);
         if (plugin.isDebug()) {
             plugin.getLogger().info("[TaczBridge] " + player.getName()
@@ -1325,7 +1344,7 @@ public final class TaczShootHandler implements PluginMessageListener {
         player.getScheduler().run(plugin, task -> {
             ReloadSession current = reloadSessions.get(playerId);
             if (current != null && current.generation() <= cancelEpoch) {
-                reloadSessions.remove(playerId, current);
+                endReloadSession(player, playerId, current, ActionTimeline.EndReason.CANCELLED);
             }
             ballisticSessions.clearPlayer(playerId);
         }, null);
@@ -1398,7 +1417,10 @@ public final class TaczShootHandler implements PluginMessageListener {
             Collection<Entity> nearby = player.getWorld().getNearbyEntities(player.getLocation(), DEFAULT_GUN_BROADCAST_RANGE, DEFAULT_GUN_BROADCAST_RANGE,
                     DEFAULT_GUN_BROADCAST_RANGE,
                     e -> e instanceof Player && e != player && canSeeShooterVisual((Player) e, player));
+            byte[] meleeTimeline = ActionTimeline.start(player.getEntityId(), ActionTimeline.nextSequence(),
+                    ActionTimeline.Action.MELEE, 0L, GUN_MELEE_ACTION_MS, 0);
             for (Entity spectator : nearby) {
+                TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_ACTION_TIMELINE, meleeTimeline);
                 TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_GUN_MELEE, pkt);
             }
         }, null);
@@ -1411,6 +1433,11 @@ public final class TaczShootHandler implements PluginMessageListener {
                 player.getUniqueId(), now, KnifeDamage.knifeGunIntervalMillis(isLeft));
         if (!swing.accepted()) return;
         boolean firstSwing = KnifeDamage.firstSwing(now, swing.previousReadyAt());
+        // Observers animate a knife gun like an LR knife: light and heavy are separate actions.
+        sendTimeline(actionObservers(player), ActionTimeline.start(player.getEntityId(),
+                ActionTimeline.nextSequence(),
+                isLeft ? ActionTimeline.Action.MELEE_LEFT : ActionTimeline.Action.MELEE_RIGHT,
+                0L, Math.max(250L, KnifeDamage.knifeGunIntervalMillis(isLeft)), 0));
 
         Location swingEye = player.getEyeLocation().clone();
         Vector swingDir = swingEye.getDirection().clone();
@@ -1476,6 +1503,10 @@ public final class TaczShootHandler implements PluginMessageListener {
             MeleeRateLimiter.Swing swing = knifeRate.tryAcquire(player.getUniqueId(), now, interval);
             if (!swing.accepted()) return;
             boolean firstSwing = KnifeDamage.firstSwing(now, swing.previousReadyAt());
+            sendTimeline(actionObservers(player), ActionTimeline.start(player.getEntityId(),
+                    ActionTimeline.nextSequence(),
+                    isLeft ? ActionTimeline.Action.MELEE_LEFT : ActionTimeline.Action.MELEE_RIGHT,
+                    0L, Math.max(250L, interval), 0));
 
             if (plugin.isDebug()) {
                 plugin.getLogger().info("[TaczBridge] " + player.getName()
@@ -2256,6 +2287,49 @@ public final class TaczShootHandler implements PluginMessageListener {
         return plugin.getCombatGate().allowsDamage(attacker, victim, kind);
     }
 
+    // ── Action timeline (tacz:s2c_action_timeline v1, observers only) ─────────
+
+    /** Nominal third-person fire action; matches the legacy client marker. */
+    private static final long FIRE_ACTION_MS = 250L;
+    /** Nominal gun (bayonet/stock) melee action; matches LocalPlayerMelee on the client. */
+    private static final long GUN_MELEE_ACTION_MS = 900L;
+
+    /** Players who would receive the shooter's legacy action packets. Must run on the shooter's region. */
+    private java.util.List<Player> actionObservers(Player shooter) {
+        java.util.List<Player> observers = new java.util.ArrayList<>();
+        for (Entity entity : shooter.getWorld().getNearbyEntities(shooter.getLocation(),
+                DEFAULT_GUN_BROADCAST_RANGE, DEFAULT_GUN_BROADCAST_RANGE, DEFAULT_GUN_BROADCAST_RANGE,
+                e -> e instanceof Player && e != shooter && canSeeShooterVisual((Player) e, shooter))) {
+            observers.add((Player) entity);
+        }
+        return observers;
+    }
+
+    private void sendTimeline(java.util.Collection<Player> observers, byte[] packet) {
+        for (Player observer : observers) {
+            TaczMux.send(plugin, observer, TaczChannels.S2C_ACTION_TIMELINE, packet);
+        }
+    }
+
+    /** Removes {@code session} if it is still current and tells observers why the reload ended. */
+    private boolean endReloadSession(Player player, UUID playerId, ReloadSession session,
+                                     ActionTimeline.EndReason reason) {
+        if (session == null || !reloadSessions.remove(playerId, session)) return false;
+        broadcastReloadEnd(player, session, reason);
+        return true;
+    }
+
+    private void broadcastReloadEnd(Player player, ReloadSession session, ActionTimeline.EndReason reason) {
+        if (player == null || !player.isOnline() || session == null) return;
+        long elapsed = System.currentTimeMillis() - session.startedAtMs();
+        sendTimeline(actionObservers(player), ActionTimeline.end(player.getEntityId(), session.timelineSequence(),
+                ActionTimeline.Action.RELOAD, elapsed, reason));
+        if (plugin.isDebug()) {
+            plugin.getLogger().info("[TaczBridge][timeline] " + player.getName() + " reload#"
+                    + session.timelineSequence() + " end=" + reason + " elapsedMs=" + elapsed);
+        }
+    }
+
     private boolean canSeeShooterVisual(Player viewer, Player shooter) {
         if (viewer == null || shooter == null || viewer.equals(shooter)) return true;
         var smoke = plugin.getSmokeVolumes();
@@ -3002,8 +3076,16 @@ public final class TaczShootHandler implements PluginMessageListener {
 
     public void cancelReload(UUID playerId) {
         nextReloadEpoch(playerId);
-        reloadSessions.remove(playerId);
+        ReloadSession removed = reloadSessions.remove(playerId);
         ballisticSessions.clearPlayer(playerId);
+        if (removed != null) {
+            // Called from item-held/drop listeners; broadcast on the player's own region thread.
+            Player player = plugin.getServer().getPlayer(playerId);
+            if (player != null) {
+                player.getScheduler().run(plugin, task -> broadcastReloadEnd(player, removed,
+                        ActionTimeline.EndReason.ABORTED), null);
+            }
+        }
     }
 
     public void clearPlayerState(UUID playerId) {
@@ -3021,7 +3103,8 @@ public final class TaczShootHandler implements PluginMessageListener {
     }
 
     private record ReloadSession(String instanceId, String gunId, int preferredSlot,
-                                 long generation, int baseCapacity, boolean shellReload) {}
+                                 long generation, int baseCapacity, boolean shellReload,
+                                 long timelineSequence, long startedAtMs) {}
 
     private record AimState(boolean aiming, String instanceId, long updatedAtMs) {}
 

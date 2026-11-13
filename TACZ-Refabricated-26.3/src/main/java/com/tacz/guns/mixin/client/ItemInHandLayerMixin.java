@@ -82,12 +82,26 @@ public class ItemInHandLayerMixin {
         // 读写都在本方法的 HEAD/TAIL 之间同步完成（ItemStackRenderState#submit 是直调
         // SpecialModelRenderer#submit，无延迟队列），因此不会跨帧残留。
         GunItemRendererWrapper.IS_MAIN_HAND_SUBMIT = arm == state.mainArm;
+        if (cn.sh1rocu.tacz.compat.GunPoseProbe.isEnabled() && IGun.getIGunOrNull(itemStack) != null) {
+            // YSM/TACZ step D probe: vanilla's arm transform owns hand-to-item placement on this path.
+            cn.sh1rocu.tacz.compat.GunPoseProbe.begin("vanilla-arm",
+                    ((com.tacz.guns.api.client.other.RenderEntityHolder) state).tacz$getEntity(),
+                    poseStack, String.valueOf(arm));
+            tacz$poseProbeOpen = true;
+        }
     }
+
+    @org.spongepowered.asm.mixin.Unique
+    private boolean tacz$poseProbeOpen;
 
     @Inject(method = "submitArmWithItem", at = @At(value = "TAIL"))
     private void submitArmWithItemTail(ArmedEntityRenderState state, ItemStackRenderState itemState, ItemStack itemStack, HumanoidArm arm, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, CallbackInfo ci) {
         MuzzleFlashRender.isSelf = false;
         ShellRender.isSelf = false;
         GunItemRendererWrapper.IS_MAIN_HAND_SUBMIT = false;
+        if (tacz$poseProbeOpen) {
+            tacz$poseProbeOpen = false;
+            cn.sh1rocu.tacz.compat.GunPoseProbe.end();
+        }
     }
 }
