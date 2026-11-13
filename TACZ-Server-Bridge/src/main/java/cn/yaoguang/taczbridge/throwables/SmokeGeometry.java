@@ -24,6 +24,15 @@ public final class SmokeGeometry {
         return t1 >= t0 && (t1 - t0) * Math.sqrt(a) >= MIN_OCCLUDED_LENGTH;
     }
 
+    /** An explosion disperses a smoke when it goes off inside it or within a block of its surface. */
+    public static boolean blastDisperses(double bx, double by, double bz,
+                                         double cx, double cy, double cz, double radius) {
+        if (!(radius > 0.0) || !Double.isFinite(radius)) return false;
+        double dx = bx - cx, dy = by - cy, dz = bz - cz;
+        double reach = radius + 1.0;
+        return dx * dx + dy * dy + dz * dz <= reach * reach;
+    }
+
     /** 1 at the center, 0 on/outside the surface. */
     public static double occupancy(double x, double y, double z,
                                    double cx, double cy, double cz, double radius) {

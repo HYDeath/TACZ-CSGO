@@ -13,8 +13,10 @@ import cn.yaoguang.taczbridge.cs2data.Cs2DamagePipeline;
 import cn.yaoguang.taczbridge.cs2data.Cs2WeaponDefinition;
 import cn.yaoguang.taczbridge.damage.CsgoKevlar;
 import cn.yaoguang.taczbridge.damage.KnifeDamage;
+import cn.yaoguang.taczbridge.throwables.Cs2HeGrenade;
 import cn.yaoguang.taczbridge.damage.GunDamageResolver;
 import cn.yaoguang.taczbridge.damage.ZeusDamageRule;
+import cn.yaoguang.taczbridge.item.AttachmentEffects;
 import cn.yaoguang.taczbridge.item.AttachmentMetadataStore;
 import cn.yaoguang.taczbridge.item.GunAmmoStore;
 import cn.yaoguang.taczbridge.item.ProxyGunFactory;
@@ -102,6 +104,8 @@ public final class TaczShootHandler implements PluginMessageListener {
     private static final double DEFAULT_GUN_BROADCAST_RANGE = 128.0;
     /** 3P gunshot hear radius. 128 made A-site hear house shots as if close. */
     private static final double GUN_SOUND_RANGE = 64.0;
+    /** TACZ ignite_entity_time default: 2 s. */
+    private static final int IGNITE_ENTITY_TICKS = 40;
     private static final double DEFAULT_GUN_DAMAGE  = 10.0;   // half-hearts — rough placeholder
     private static final int MAX_AUTHORITY_PELLETS  = 32;
     private static final float GRENADE_FORCE_MULTIPLIER = 2.0f;
@@ -134,8 +138,9 @@ public final class TaczShootHandler implements PluginMessageListener {
 
     private static final double MELEE_RANGE         = 3.5;    // blocks — LR knife reach
     private static final double MELEE_HIT_BOX       = 0.4;    // expansion radius
+    /** CS2 stab reach is two thirds of the slash reach (32 vs 48 units). */
+    private static final double ARENA_HEAVY_KNIFE_RANGE = MELEE_RANGE * 2.0 / 3.0;
     private static final long   LIGHT_MELEE_COOLDOWN_MS = 500L;
-    private static final long   HEAVY_MELEE_COOLDOWN_MS = 900L;
     private static final long   THROWABLE_COOLDOWN_MS   = 2000L;
     private static final int    MAX_LR_PACKET_BYTES     = 512;
     private static final int    MAX_PROXY_ID_BYTES      = 128;
@@ -152,8 +157,8 @@ public final class TaczShootHandler implements PluginMessageListener {
      * 这样即使 cancel 在 queued start 执行前到达，旧 start 也会因代次过期而被丢弃。
      */
     private final Map<UUID, AtomicLong> reloadEpochs = new ConcurrentHashMap<>();
-    /** 近战冷却：防止客户端绕过 REQUEST_INTERVAL_MS 恶意刷近战伤害。 */
-    private final Map<UUID, Long> meleeCooldownUntil = new ConcurrentHashMap<>();
+    /** 刀的挥砍频率由服务端裁定（LR 刀与枪包刀共用），不信任客户端上报的冷却。 */
+    private final MeleeRateLimiter knifeRate = new MeleeRateLimiter();
     /** 普通 TACZ 近战确认广播的服务端冷却，防止重复包刷屏/扇出。 */
     private final Map<UUID, Long> gunMeleeCooldownUntil = new ConcurrentHashMap<>();
     /** 投掷冷却：同一投掷物 id 的重复包只能消费一次库存，换雷不继承。 */
@@ -232,7 +237,7 @@ public final class TaczShootHandler implements PluginMessageListener {
             case TaczChannels.C2S_PLAYER_ZOOM   -> handleZoom(player);
             case TaczChannels.C2S_BOLT          -> handleBolt(player);
             case TaczChannels.C2S_FIRE_SELECT   -> handleFireSelect(player, message);
-            case TaczChannels.C2S_MELEE         -> handleMelee(player);
+            case TaczChannels.C2S_MELEE         -> handleMelee(player, message);
             case TaczChannels.C2S_LR_MELEE      -> handleLrMelee(player, message);
             case TaczChannels.C2S_LR_THROW       -> handleThrow(player, message);
             case TaczChannels.C2S_SYNC_TIMESTAMP -> handleSyncTimestamp(player);
@@ -385,6 +390,12 @@ public final class TaczShootHandler implements PluginMessageListener {
                 logShootReject(player, state, "durability");
                 return;
             }
+            // A knife gun attacks with its swing only. Its pack "bullet" would land a second,
+            // instant hit on top of the swing every time the player left-clicks.
+            if (KnifeDamage.isKnifeGun(state.gunId(), plugin.getAmmoStore().get(state.gunId()).ammoId())) {
+                logShootReject(player, state, "knife-gun");
+                return;
+            }
             if (isReloading(player) && !interruptShellReloadForShot(player, state)) {
                 logShootReject(player, state, "reloading");
                 return;
@@ -420,11 +431,21 @@ public final class TaczShootHandler implements PluginMessageListener {
                 return;
             }
             GunDamageResolver resolver = plugin.getDamageResolver();
-            GunDamageResolver.Profile profile = resolver.get(gunId);
             Cs2WeaponDefinition cs2 = cs2For(player, gunId);
+            // 比赛外的 CS2 枪照样按 CS2 的伤害模型算（距离衰减、部位倍率、穿甲比例），只是把
+            // 100 血的数值折算到生存玩家的 20 血。射速、散布、移速在比赛外仍按枪包自己的数据。
+            Cs2WeaponDefinition cs2Damage = cs2 != null ? cs2 : plugin.getCs2Weapons().resolveGun(gunId);
+            // 配件属性修正（伤害/爆头/穿甲/散布/射速/射程，与 MOD 的 AttachmentCacheProperty 同义）。
+            // 比赛里的 CS2 武器用冻结的 CS2 数值，不吃配件修正；消音与弹速是表现层，两边都生效。
+            AttachmentEffects effects = attachmentEffects(state);
+            GunDamageResolver.Profile profile = cs2 == null
+                    ? resolver.get(gunId).withAttachments(effects)
+                    : resolver.get(gunId);
             UUID uuid = player.getUniqueId();
             long shotTimeNanos = Math.min(timestamp, Long.MAX_VALUE / 1_000_000L) * 1_000_000L;
-            long minimumInterval = ammoProfile.minimumShotIntervalMillis();
+            // 客户端按配件修正后的射速开火；服务端限速不跟着改，装了提速配件的枪会被判成超速丢弹。
+            long minimumInterval = ammoProfile.minimumShotIntervalMillis(effects.rpm(ammoProfile.rpm()));
+            double projectileSpeed = effects.ammoSpeed(ammoProfile.projectileSpeed());
             if (cs2 != null) {
                 long cycle = Math.max(1L, cs2.cycleTimeMillis() - 50L);
                 minimumInterval = ammoProfile.isManualAction()
@@ -438,7 +459,7 @@ public final class TaczShootHandler implements PluginMessageListener {
                 return;
             }
 
-            int pelletCount = Math.min(cs2 != null ? cs2.pellets : profile.pellets, MAX_AUTHORITY_PELLETS);
+            int pelletCount = Math.min(cs2Damage != null ? cs2Damage.pellets : profile.pellets, MAX_AUTHORITY_PELLETS);
             boolean secondary = cs2 != null && isSecondaryFireMode(player, cs2);
             double fireSpreadsheet = cs2 == null ? 0.0 : cs2.fire(secondary);
             double movementScale = arenaMovementScale(player, cs2, secondary);
@@ -472,7 +493,7 @@ public final class TaczShootHandler implements PluginMessageListener {
             if (rocket) {
                 // YAML speed is already TACZ JSON / 20 (blocks/tick). A second /20
                 // made RPG crawl at 0.2 blk/tick and sit until the old 600-tick cap.
-                double blocksPerTick = RocketFlight.blocksPerTick(ammoProfile.projectileSpeed());
+                double blocksPerTick = RocketFlight.blocksPerTick(projectileSpeed);
                 int rocketLifeTicks = RocketFlight.lifeTicksForAmmo(ammoProfile.ammoId());
                 Vector rocketInitialVelocity = forward.clone().multiply(blocksPerTick);
                 try {
@@ -516,14 +537,14 @@ public final class TaczShootHandler implements PluginMessageListener {
                         ? eyeLoc.clone().add(pelletDirection.clone().multiply(blockTrace.range))
                         : new Location(player.getWorld(), blockTrace.impact.x(), blockTrace.impact.y(), blockTrace.impact.z());
                 Vector pelletInitialVelocity = pelletDirection.clone()
-                        .multiply(Math.max(0.1, ammoProfile.projectileSpeed()));
+                        .multiply(Math.max(0.1, projectileSpeed));
                 ballisticTrails.add(new BallisticTrail(tracerEnd, pelletInitialVelocity));
                 if (target == null || hitDistance > blockTrace.range) {
                     if (blockTrace.impact != null) blockImpacts.add(blockTrace.impact);
                     continue;
                 }
 
-                GunDamageResolver.HitZone zone = resolveHitZone(result);
+                GunDamageResolver.HitZone zone = resolveHitZone(result, eyeLoc, pelletDirection);
                 if (ZeusDamageRule.isZeus(gunId)) {
                     if (!ZeusDamageRule.isLethalHit(gunId, hitDistance)) continue;
                     HitAggregate aggregate = hits.computeIfAbsent(target, ignored -> new HitAggregate());
@@ -538,6 +559,10 @@ public final class TaczShootHandler implements PluginMessageListener {
                 if (cs2 != null) {
                     shotBudget = Cs2DamagePipeline.rangeDamage(cs2, hitDistance);
                     zoneMult = Cs2DamagePipeline.hitboxMultiplier(cs2, zone);
+                } else if (cs2Damage != null) {
+                    shotBudget = Cs2DamagePipeline.toMinecraft20Hp(
+                            effects.damage(Cs2DamagePipeline.rangeDamage(cs2Damage, hitDistance)));
+                    zoneMult = Cs2DamagePipeline.hitboxMultiplier(cs2Damage, zone);
                 } else {
                     shotBudget = resolver.normalizeDamage(profile.damageAtDistance(hitDistance));
                     if (plugin.getCombatGate().isManaged(player)) {
@@ -545,17 +570,22 @@ public final class TaczShootHandler implements PluginMessageListener {
                     }
                     zoneMult = resolver.zoneMultiplier(profile, zone);
                 }
-                if (isMachineGun(gunId) && cs2 == null) shotBudget = Math.max(0.0, shotBudget - 0.5);
-                if (pelletCount >= SHOTGUN_MIN_PELLETS && zone == GunDamageResolver.HitZone.HEAD) {
+                if (isMachineGun(gunId) && cs2Damage == null) shotBudget = Math.max(0.0, shotBudget - 0.5);
+                // The pellet head cap is a balance rule for pack shotguns; a CS2 shotgun pellet to the head is x4.
+                if (cs2Damage == null && pelletCount >= SHOTGUN_MIN_PELLETS && zone == GunDamageResolver.HitZone.HEAD) {
                     zoneMult = Math.min(zoneMult, SHOTGUN_HEAD_MULT_CAP);
                 }
-                double damage = cs2 != null
+                // CS2 damage is per pellet; pack damage is for the whole trigger pull.
+                double damage = cs2Damage != null
                         ? shotBudget * zoneMult
                         : shotBudget / pelletCount * zoneMult;
                 HitAggregate aggregate = hits.computeIfAbsent(target, ignored -> new HitAggregate());
                 aggregate.enchantments = state.enchantments();
                 aggregate.rawDamage += damage;
-                aggregate.armorIgnore = Math.max(aggregate.armorIgnore, profile.armorIgnore);
+                aggregate.armorIgnore = Math.max(aggregate.armorIgnore, cs2 == null && cs2Damage != null
+                        ? Math.min(1.0, effects.armorIgnore(Cs2DamagePipeline.armorFactor(cs2Damage)))
+                        : profile.armorIgnore);
+                aggregate.ignite |= cs2 == null && effects.igniteEntity();
                 aggregate.headShot |= zone == GunDamageResolver.HitZone.HEAD;
                 aggregate.limbShot |= zone == GunDamageResolver.HitZone.LIMB;
                 if (hitZoneRank(zone) >= hitZoneRank(aggregate.zone)) {
@@ -564,10 +594,11 @@ public final class TaczShootHandler implements PluginMessageListener {
                 aggregate.feedbackMultiplier = Math.max(
                         aggregate.feedbackMultiplier, zoneMult);
                 aggregate.hitDistance = Math.min(aggregate.hitDistance, hitDistance);
-                if (cs2 != null) {
-                    aggregate.mappedWeaponId = cs2.id;
-                    aggregate.rangeModifier = cs2.rangeModifier;
-                    aggregate.rawCs = aggregate.rawDamage;
+                if (cs2Damage != null) {
+                    aggregate.mappedWeaponId = cs2Damage.id;
+                    aggregate.rangeModifier = cs2Damage.rangeModifier;
+                    aggregate.rawCs = cs2 != null ? aggregate.rawDamage
+                            : aggregate.rawDamage / Cs2DamagePipeline.MINECRAFT_HEALTH_SCALE;
                 }
                 aggregate.pellets++;
                 if (target instanceof Player shieldTarget
@@ -676,11 +707,13 @@ public final class TaczShootHandler implements PluginMessageListener {
                         + " impacts=" + blockImpacts.size() + " trails=" + ballisticTrails.size());
             }
 
+            // 消音器：别人听到的是消音枪声，而且传得更近（distance_addend 为负）。
+            double soundRange = effects.soundDistance(GUN_SOUND_RANGE);
             byte[] soundPacket = buildGunSoundPacket(player.getEntityId(), gunId, state.displayId(),
-                    "shoot_3p", 1.0f, 1.0f, (int) GUN_SOUND_RANGE);
-            Collection<Entity> soundNearby = player.getWorld().getNearbyEntities(
-                    player.getLocation(), GUN_SOUND_RANGE, GUN_SOUND_RANGE,
-                    GUN_SOUND_RANGE,
+                    effects.useSilenceSound() ? "silence_3p" : "shoot_3p", 1.0f, 1.0f, (int) Math.ceil(soundRange));
+            Collection<Entity> soundNearby = soundRange <= 0.0 ? List.of() : player.getWorld().getNearbyEntities(
+                    player.getLocation(), soundRange, soundRange,
+                    soundRange,
                     e -> e instanceof Player && e != player);
             for (Entity listener : soundNearby) {
                 TaczMux.send(plugin, (Player) listener, TaczChannels.S2C_SOUND, soundPacket);
@@ -756,7 +789,10 @@ public final class TaczShootHandler implements PluginMessageListener {
             if (active != null) return; // 幂等：不替换 deadline，也不重播动画
 
             GunAmmoStore.Profile profile = plugin.getAmmoStore().get(state.gunId());
-            int capacity = effectiveCapacity(state, profile.capacity());
+            // 比赛里的 CS2 枪按 CS2 的弹匣容量换弹（AWP 5 发、M4A1-S 20 发），比赛外是枪包容量。
+            int baseCapacity = cn.yaoguang.taczbridge.integration.ArenaReserveAmmo.magazine(
+                    cs2For(player, state.gunId()), profile.capacity());
+            int capacity = effectiveCapacity(state, baseCapacity);
             if (state.ammo() >= capacity
                     && (profile.isOpenBolt() || state.bulletInBarrel())) return; // 已满
 
@@ -773,7 +809,7 @@ public final class TaczShootHandler implements PluginMessageListener {
             long reloadMillis = shellReload ? profile.reloadFeedMillis(wasEmpty) : profile.reloadMillis(wasEmpty);
             long delayTicks = Math.max(1L, (reloadMillis + 49L) / 50L);
             ReloadSession session = new ReloadSession(instanceId, state.gunId(), slot,
-                    requestedEpoch, profile.capacity(), shellReload);
+                    requestedEpoch, baseCapacity, shellReload);
             if (reloadSessions.putIfAbsent(playerId, session) != null) return;
             ballisticSessions.clearPlayer(playerId);
 
@@ -1019,7 +1055,18 @@ public final class TaczShootHandler implements PluginMessageListener {
                 plugin.getAttachmentMetadata().aliases())) {
             return baseCapacity;
         }
-        return gun.capacityForLevel(baseCapacity, attachment.extendedMagLevel());
+        return gun.capacityForLevel(baseCapacity,
+                plugin.getAttachmentMetadata().extendedMagLevel(state.gunId(), mag.id()));
+    }
+
+    /** Everything the attachments installed on this gun change about it. */
+    private AttachmentEffects attachmentEffects(ProxyItemReader.ProxyState state) {
+        if (state == null || state.attachments().isEmpty()) return AttachmentEffects.NONE;
+        List<String> ids = new ArrayList<>(state.attachments().size());
+        for (ProxyItemReader.AttachmentState attachment : state.attachments().values()) {
+            if (attachment != null && attachment.id() != null) ids.add(attachment.id());
+        }
+        return plugin.getAttachmentMetadata().effects(state.gunId(), ids);
     }
 
     // ── Attachment refit ───────────────────────────────────────────────────────
@@ -1041,31 +1088,85 @@ public final class TaczShootHandler implements PluginMessageListener {
         player.getScheduler().run(plugin, task -> installAttachment(player, attachmentSlot, gunSlot, packetType), null);
     }
 
+    /** Every refused install/unload leaves a line in the debug log; a silent drop is undiagnosable. */
+    private void logRefitReject(Player player, String action, String reason) {
+        if (!plugin.isDebug()) return;
+        plugin.getLogger().info("[TaczBridge][refit-reject] player=" + player.getName()
+                + " action=" + action + " reason=" + reason);
+    }
+
+    private static String describeSlot(ItemStack item) {
+        if (item == null || item.getType().isAir()) return "empty";
+        return item.getType() + "/" + ProxyItemReader.readProxyType(item);
+    }
+
     private void installAttachment(Player player, int attachmentSlot, int gunSlot,
                                    AttachmentMetadataStore.Type packetType) {
-        if (!player.isOnline() || !validMainInventorySlot(attachmentSlot)
-                || !validMainInventorySlot(gunSlot) || attachmentSlot == gunSlot
-                || gunSlot != player.getInventory().getHeldItemSlot()) return;
+        if (!player.isOnline()) return;
+        if (!validMainInventorySlot(attachmentSlot) || !validMainInventorySlot(gunSlot)
+                || attachmentSlot == gunSlot) {
+            logRefitReject(player, "install", "bad slots attachment=" + attachmentSlot + " gun=" + gunSlot);
+            return;
+        }
+        if (gunSlot != player.getInventory().getHeldItemSlot()) {
+            logRefitReject(player, "install", "gun slot " + gunSlot + " is not the held slot "
+                    + player.getInventory().getHeldItemSlot());
+            return;
+        }
         ItemStack gunItem = player.getInventory().getItem(gunSlot);
         ItemStack attachmentItem = player.getInventory().getItem(attachmentSlot);
         if (!ProxyGunFactory.TYPE_GUN.equals(ProxyItemReader.readProxyType(gunItem))
-                || !ProxyGunFactory.TYPE_ATTACHMENT.equals(ProxyItemReader.readProxyType(attachmentItem))) return;
+                || !ProxyGunFactory.TYPE_ATTACHMENT.equals(ProxyItemReader.readProxyType(attachmentItem))) {
+            logRefitReject(player, "install", "slot contents gun[" + gunSlot + "]=" + describeSlot(gunItem)
+                    + " attachment[" + attachmentSlot + "]=" + describeSlot(attachmentItem));
+            return;
+        }
         ProxyItemReader.ProxyState gun = ProxyItemReader.readState(gunItem);
         ProxyItemReader.AttachmentState attachment = ProxyItemReader.readAttachment(attachmentItem);
-        if (gun == null || attachment == null || gun.attachmentLock()) return;
+        if (gun == null || attachment == null) {
+            logRefitReject(player, "install", "unreadable state gun=" + (gun != null)
+                    + " attachment=" + (attachment != null));
+            return;
+        }
+        if (gun.attachmentLock()) {
+            logRefitReject(player, "install", "attachment lock on " + gun.gunId());
+            return;
+        }
         AttachmentMetadataStore.AttachmentProfile attachmentProfile =
                 plugin.getAttachmentMetadata().attachment(attachment.id());
         AttachmentMetadataStore.GunProfile gunProfile = plugin.getAttachmentMetadata().gun(gun.gunId());
-        if (attachmentProfile == null || attachmentProfile.type() != packetType || gunProfile == null
-                || !gunProfile.allows(packetType, attachment.id(), plugin.getAttachmentMetadata().aliases())) return;
+        if (attachmentProfile == null || gunProfile == null) {
+            logRefitReject(player, "install", "not in attachments.yml: attachment=" + attachment.id()
+                    + (attachmentProfile == null ? "(unknown)" : "") + " gun=" + gun.gunId()
+                    + (gunProfile == null ? "(unknown)" : ""));
+            return;
+        }
+        if (attachmentProfile.type() != packetType) {
+            logRefitReject(player, "install", "type mismatch " + attachment.id() + " is "
+                    + attachmentProfile.type() + ", packet says " + packetType);
+            return;
+        }
+        if (!gunProfile.allows(packetType, attachment.id(), plugin.getAttachmentMetadata().aliases())) {
+            logRefitReject(player, "install", gun.gunId() + " does not allow " + attachment.id()
+                    + " (" + packetType + ")");
+            return;
+        }
 
         String canonicalAttachmentId = plugin.getAttachmentMetadata().canonicalAttachmentId(attachment.id());
         if (canonicalAttachmentId == null) return;
         ProxyItemReader.AttachmentState old = gun.attachment(packetType);
+        // A built-in part is not an item: replacing it hands nothing back (it returns when the
+        // replacement comes off again).
+        boolean oldIsBuiltin = old != null
+                && plugin.getAttachmentMetadata().isBuiltin(gun.gunId(), packetType, old.id());
+        if (oldIsBuiltin) old = null;
         ItemStack returnedOld = old == null ? null : ProxyGunFactory.createAttachment(old.id(), 1);
         int attachmentCount = attachmentItem.getAmount();
         if (returnedOld != null && attachmentCount > 1
-                && !hasCapacityFor(player, returnedOld, gunSlot, attachmentSlot)) return;
+                && !hasCapacityFor(player, returnedOld, gunSlot, attachmentSlot)) {
+            logRefitReject(player, "install", "no room to return " + old.id());
+            return;
+        }
         int capacity = effectiveCapacityAfterChange(gun, packetType, attachment.id());
         ProxyItemReader.AttachmentState trusted = new ProxyItemReader.AttachmentState(
                 canonicalAttachmentId, ProxyGunFactory.attachmentItemSnbt(canonicalAttachmentId));
@@ -1091,6 +1192,10 @@ public final class TaczShootHandler implements PluginMessageListener {
         }
         refreshRefit(player);
         if (plugin.getMoveSpeed() != null) plugin.getMoveSpeed().apply(player);
+        if (plugin.isDebug()) {
+            plugin.getLogger().info("[TaczBridge][refit] player=" + player.getName() + " installed "
+                    + canonicalAttachmentId + " (" + packetType + ") on " + gun.gunId());
+        }
     }
 
     private void handleUnloadAttachment(Player player, byte[] message) {
@@ -1109,24 +1214,51 @@ public final class TaczShootHandler implements PluginMessageListener {
     }
 
     private void unloadAttachment(Player player, int gunSlot, AttachmentMetadataStore.Type type) {
-        if (!player.isOnline() || !validMainInventorySlot(gunSlot)
-                || gunSlot != player.getInventory().getHeldItemSlot()) return;
+        if (!player.isOnline()) return;
+        if (!validMainInventorySlot(gunSlot) || gunSlot != player.getInventory().getHeldItemSlot()) {
+            logRefitReject(player, "unload", "gun slot " + gunSlot + " is not the held slot "
+                    + player.getInventory().getHeldItemSlot());
+            return;
+        }
         ItemStack gunItem = player.getInventory().getItem(gunSlot);
-        if (!ProxyGunFactory.TYPE_GUN.equals(ProxyItemReader.readProxyType(gunItem))) return;
+        if (!ProxyGunFactory.TYPE_GUN.equals(ProxyItemReader.readProxyType(gunItem))) {
+            logRefitReject(player, "unload", "slot contents gun[" + gunSlot + "]=" + describeSlot(gunItem));
+            return;
+        }
         ProxyItemReader.ProxyState gun = ProxyItemReader.readState(gunItem);
-        if (gun == null || gun.attachmentLock()) return;
+        if (gun == null || gun.attachmentLock()) {
+            logRefitReject(player, "unload", gun == null ? "unreadable gun state" : "attachment lock on " + gun.gunId());
+            return;
+        }
         ProxyItemReader.AttachmentState installed = gun.attachment(type);
-        if (installed == null) return;
+        if (installed == null) {
+            logRefitReject(player, "unload", "nothing installed in " + type + " on " + gun.gunId());
+            return;
+        }
         AttachmentMetadataStore.AttachmentProfile profile =
                 plugin.getAttachmentMetadata().attachment(installed.id());
-        if (profile == null || profile.type() != type) return;
+        if (profile == null || profile.type() != type) {
+            logRefitReject(player, "unload", installed.id() + " is not a known " + type + " attachment");
+            return;
+        }
+        if (plugin.getAttachmentMetadata().isBuiltin(gun.gunId(), type, installed.id())) {
+            logRefitReject(player, "unload", installed.id() + " is built into " + gun.gunId());
+            return;
+        }
         ItemStack returned = ProxyGunFactory.createAttachment(installed.id(), 1);
-        if (returned == null || !hasCapacityFor(player, returned, gunSlot, -1)) return;
+        if (returned == null || !hasCapacityFor(player, returned, gunSlot, -1)) {
+            logRefitReject(player, "unload", "no inventory room for " + installed.id());
+            return;
+        }
 
         int baseCapacity = plugin.getAmmoStore().get(gun.gunId()).capacity();
         int capacityAfterUnload = type == AttachmentMetadataStore.Type.EXTENDED_MAG
                 ? baseCapacity : effectiveCapacity(gun, baseCapacity);
-        ProxyItemReader.ProxyState updated = gun.withAttachment(type, null,
+        // Taking a replacement off a slot with a built-in part puts the built-in part back.
+        String builtinId = plugin.getAttachmentMetadata().builtin(gun.gunId(), type);
+        ProxyItemReader.AttachmentState restored = builtinId == null ? null
+                : new ProxyItemReader.AttachmentState(builtinId, ProxyGunFactory.attachmentItemSnbt(builtinId));
+        ProxyItemReader.ProxyState updated = gun.withAttachment(type, restored,
                 Math.min(gun.ammo(), capacityAfterUnload));
         ItemStack rebuiltGun = ProxyGunFactory.create(updated,
                 plugin.getGunRegistry().getCustomModelData(gun.gunId()), gunItem.getAmount(), gunItem);
@@ -1149,7 +1281,8 @@ public final class TaczShootHandler implements PluginMessageListener {
         AttachmentMetadataStore.AttachmentProfile attachment = plugin.getAttachmentMetadata().attachment(newId);
         AttachmentMetadataStore.GunProfile profile = plugin.getAttachmentMetadata().gun(gun.gunId());
         return attachment == null || profile == null ? base
-                : profile.capacityForLevel(base, attachment.extendedMagLevel());
+                : profile.capacityForLevel(base,
+                plugin.getAttachmentMetadata().extendedMagLevel(gun.gunId(), newId));
     }
 
     private static boolean validMainInventorySlot(int slot) {
@@ -1205,12 +1338,23 @@ public final class TaczShootHandler implements PluginMessageListener {
      *
      * <p>Sends {@code s2c_gun_melee} confirmation.
      *
+     * <p>C2S payload: empty (light), or one VarInt action (0 = light, 1 = heavy).
+     * Only knife guns tell the two apart; a bayonet or stock strike has one attack.
+     *
      * <p>Payload (ServerMessageGunMelee):
      * <pre>VarInt entityId | ItemStack gunItem</pre>
      */
-    private void handleMelee(Player player) {
+    private void handleMelee(Player player, byte[] message) {
+        if (message.length > 5) return;
+        final boolean heavy;
+        try {
+            heavy = message.length > 0 && readVarIntStrict(Unpooled.wrappedBuffer(message)) == 1;
+        } catch (IllegalArgumentException e) {
+            return;
+        }
         if (plugin.isDebug())
-            plugin.getLogger().info("[TaczBridge] " + player.getName() + " TACZ action: melee");
+            plugin.getLogger().info("[TaczBridge] " + player.getName() + " TACZ action: melee"
+                    + (heavy ? " (heavy)" : ""));
 
         player.getScheduler().run(plugin, task -> {
             if (!player.isOnline() || cannotAttack(player)) return;
@@ -1219,6 +1363,10 @@ public final class TaczShootHandler implements PluginMessageListener {
             if (state == null || !plugin.getCombatGate().allows(
                     player, TaczCombatAction.GUN_MELEE, state.gunId())) return;
             long now = System.currentTimeMillis();
+            if (KnifeDamage.isKnifeGun(state.gunId(), plugin.getAmmoStore().get(state.gunId()).ammoId())) {
+                swingKnifeGun(player, state.gunId(), !heavy, now);
+                return;
+            }
             Long coolUntil = gunMeleeCooldownUntil.get(player.getUniqueId());
             if (coolUntil != null && now < coolUntil) return;
             gunMeleeCooldownUntil.put(player.getUniqueId(), now + LIGHT_MELEE_COOLDOWN_MS);
@@ -1254,6 +1402,30 @@ public final class TaczShootHandler implements PluginMessageListener {
                 TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_GUN_MELEE, pkt);
             }
         }, null);
+    }
+
+    /** One swing of a gun-pack knife. Runs on the player's region thread. */
+    private void swingKnifeGun(Player player, String gunId, boolean isLeft, long now) {
+        if (isDefusing(player.getUniqueId())) return;
+        MeleeRateLimiter.Swing swing = knifeRate.tryAcquire(
+                player.getUniqueId(), now, KnifeDamage.knifeGunIntervalMillis(isLeft));
+        if (!swing.accepted()) return;
+        boolean firstSwing = KnifeDamage.firstSwing(now, swing.previousReadyAt());
+
+        Location swingEye = player.getEyeLocation().clone();
+        Vector swingDir = swingEye.getDirection().clone();
+        player.getScheduler().runDelayed(plugin,
+                delayed -> applyKnifeDamage(player, gunId, true, isLeft, firstSwing, swingEye, swingDir),
+                null, KnifeDamage.strikeDelayTicks(gunId));
+
+        byte[] pkt = buildEntityItemPacket(player.getEntityId());
+        TaczMux.send(plugin, player, TaczChannels.S2C_GUN_MELEE, pkt);
+        Collection<Entity> nearby = player.getWorld().getNearbyEntities(player.getLocation(),
+                DEFAULT_GUN_BROADCAST_RANGE, DEFAULT_GUN_BROADCAST_RANGE, DEFAULT_GUN_BROADCAST_RANGE,
+                e -> e instanceof Player && e != player && canSeeShooterVisual((Player) e, player));
+        for (Entity spectator : nearby) {
+            TaczMux.send(plugin, (Player) spectator, TaczChannels.S2C_GUN_MELEE, pkt);
+        }
     }
 
     // ── LR Tactical melee ─────────────────────────────────────────────────────
@@ -1296,14 +1468,14 @@ public final class TaczShootHandler implements PluginMessageListener {
 
             boolean isLeft = actionOrdinal == 0;
             long now = System.currentTimeMillis();
-            Long coolUntil = meleeCooldownUntil.get(player.getUniqueId());
-            if (coolUntil != null && now < coolUntil) return;
             boolean arenaMelee = plugin.getCombatGate().isManaged(player);
-            long cooldown = arenaMelee
-                    ? (isLeft ? LIGHT_MELEE_COOLDOWN_MS : 1_000L)
-                    : Math.max(50L, (cooldownTicks > 0 ? cooldownTicks * 50L
-                    : isLeft ? LIGHT_MELEE_COOLDOWN_MS : HEAVY_MELEE_COOLDOWN_MS));
-            meleeCooldownUntil.put(player.getUniqueId(), now + cooldown);
+            // The pack's own cooldown may slow a knife down outside matches, never speed it up:
+            // the value comes from the client.
+            long interval = KnifeDamage.intervalMillis(isLeft);
+            if (!arenaMelee && cooldownTicks > 0) interval = Math.max(interval, cooldownTicks * 50L);
+            MeleeRateLimiter.Swing swing = knifeRate.tryAcquire(player.getUniqueId(), now, interval);
+            if (!swing.accepted()) return;
+            boolean firstSwing = KnifeDamage.firstSwing(now, swing.previousReadyAt());
 
             if (plugin.isDebug()) {
                 plugin.getLogger().info("[TaczBridge] " + player.getName()
@@ -1316,29 +1488,59 @@ public final class TaczShootHandler implements PluginMessageListener {
             Location swingEye = player.getEyeLocation().clone();
             Vector swingDir = swingEye.getDirection().clone();
             long damageDelay = Math.max(0L, delayTicks > 0 ? delayTicks : (!isLeft ? 8L : 0L));
-            player.getScheduler().runDelayed(plugin, delayed -> applyLrMeleeDamage(player, meleeId, isLeft, swingEye, swingDir),
-                    null, damageDelay);
+            player.getScheduler().runDelayed(plugin,
+                    delayed -> applyKnifeDamage(player, meleeId, false, isLeft, firstSwing, swingEye, swingDir),
+                    null, Math.max(1L, damageDelay));
         }, null);
     }
 
-    private void applyLrMeleeDamage(Player player, String meleeId, boolean isLeft, Location eyeLoc, Vector dir) {
-        if (!player.isOnline()) return;
+    /**
+     * Lands one knife swing. {@code knifeGun} tells a gun-pack knife (a TACZ gun
+     * item) from an LR Tactical melee item; both share the CS2 rules in a match.
+     */
+    private void applyKnifeDamage(Player player, String knifeId, boolean knifeGun, boolean isLeft,
+                                  boolean firstSwing, Location eyeLoc, Vector dir) {
+        if (!player.isOnline() || cannotAttack(player)) return;
         ItemStack held = player.getInventory().getItemInMainHand();
-        if (!meleeId.equals(ProxyItemReader.readMeleeId(held))) return;
-        RayTraceResult result = traceMelee(player, eyeLoc, dir);
+        String heldId;
+        if (knifeGun) {
+            ProxyItemReader.ProxyState heldState = ProxyItemReader.readState(held);
+            heldId = heldState == null ? null : heldState.gunId();
+        } else {
+            heldId = ProxyItemReader.readMeleeId(held);
+        }
+        if (!knifeId.equals(heldId)) return;
+        if (knifeGun) {
+            // The blade lands half a second after the click: hit what the player faces now,
+            // not what was in front of them when the swing started.
+            eyeLoc = player.getEyeLocation();
+            dir = eyeLoc.getDirection();
+        }
+        boolean arenaMelee = plugin.getCombatGate().isManaged(player);
+        RayTraceResult result = traceMelee(player, eyeLoc, dir,
+                arenaMelee && !isLeft ? ARENA_HEAVY_KNIFE_RANGE : MELEE_RANGE);
         if (result == null || !(result.getHitEntity() instanceof LivingEntity target)) return;
 
         if (!allowsPvpDamage(player, target, CombatGate.DamageKind.MELEE)) return;
-        GunDamageResolver.Profile profile = plugin.getDamageResolver().get(meleeId);
-        boolean arenaMelee = plugin.getCombatGate().isManaged(player);
+        GunDamageResolver.Profile profile = plugin.getDamageResolver().get(knifeId);
         var facing = target.getLocation().getDirection();
         var toAttacker = player.getLocation().toVector().subtract(target.getLocation().toVector());
         boolean backstab = KnifeDamage.backstab(
                 facing.getX(), facing.getY(), facing.getZ(),
                 toAttacker.getX(), toAttacker.getY(), toAttacker.getZ());
-        double damage = arenaMelee
-                ? KnifeDamage.arena(isLeft, backstab)
-                : (isLeft ? profile.damageAtDistance(0.0) + 3.0 : HEAVY_MELEE_DAMAGE);
+        double damage;
+        if (arenaMelee) {
+            damage = Math.floor(CsgoKevlar.absorb(target,
+                    KnifeDamage.arena(isLeft, backstab, firstSwing, false), KnifeDamage.ARMOR_FACTOR));
+        } else if (KnifeDamage.isCs2Knife(knifeId)) {
+            // Outside a match a CS2 knife keeps the CS2 numbers, scaled from 100 HP to 20 HP.
+            damage = KnifeDamage.arena(isLeft, backstab, firstSwing, false) * Cs2DamagePipeline.MINECRAFT_HEALTH_SCALE;
+        } else if (knifeGun) {
+            double light = plugin.getDamageResolver().normalizeDamage(profile.damageAtDistance(0.0));
+            damage = isLeft ? light : light * KnifeDamage.HEAVY_RATIO;
+        } else {
+            damage = isLeft ? profile.damageAtDistance(0.0) + 3.0 : HEAVY_MELEE_DAMAGE;
+        }
         target.setNoDamageTicks(0);
         cn.yaoguang.taczbridge.listener.FirearmDamageListener.begin();
         try {
@@ -1349,9 +1551,10 @@ public final class TaczShootHandler implements PluginMessageListener {
 
         if (plugin.isDebug()) {
             plugin.getLogger().info("[TaczBridge] " + player.getName()
-                    + " LR melee (" + (isLeft ? "L" : "R") + ") hit "
+                    + " knife (" + (isLeft ? "light" : "heavy") + (backstab ? ", back" : "")
+                    + (isLeft && !firstSwing ? ", chained" : "") + ") hit "
                     + target.getType() + " for " + String.format("%.1f", damage) + " dmg"
-                    + " [melee=" + meleeId + "]");
+                    + " [knife=" + knifeId + "]");
         }
     }
 
@@ -1362,6 +1565,10 @@ public final class TaczShootHandler implements PluginMessageListener {
      * border never calls {@code getEntities}; it tests players this region owns.
      */
     private RayTraceResult traceMelee(Player player, Location preferredEye, Vector preferredDir) {
+        return traceMelee(player, preferredEye, preferredDir, MELEE_RANGE);
+    }
+
+    private RayTraceResult traceMelee(Player player, Location preferredEye, Vector preferredDir, double range) {
         World world = player.getWorld();
         if (world == null) return null;
         MeleeQuery.ChunkOwner owner = (chunkX, chunkZ) -> Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ);
@@ -1374,7 +1581,7 @@ public final class TaczShootHandler implements PluginMessageListener {
         if (eye.getWorld() == null || !sameWorld(world, eye.getWorld()) || dir == null) return null;
         if (meleeBoxOwned(world, eye, dir, owner)) {
             try {
-                return world.rayTraceEntities(eye, dir, MELEE_RANGE, MELEE_HIT_BOX,
+                return world.rayTraceEntities(eye, dir, range, MELEE_HIT_BOX,
                         candidate -> isShootableTarget(candidate, player));
             } catch (IllegalStateException ex) {
                 if (plugin.isDebug()) {
@@ -1383,7 +1590,7 @@ public final class TaczShootHandler implements PluginMessageListener {
                 }
             }
         }
-        return traceOwnedPlayers(player, eye, dir);
+        return traceOwnedPlayers(player, eye, dir, range);
     }
 
     private static boolean meleeBoxOwned(World world, Location eye, Vector dir, MeleeQuery.ChunkOwner owner) {
@@ -1394,13 +1601,13 @@ public final class TaczShootHandler implements PluginMessageListener {
                 dir.getX(), dir.getY(), dir.getZ(), MELEE_RANGE, MELEE_HIT_BOX, owner);
     }
 
-    private RayTraceResult traceOwnedPlayers(Player player, Location eye, Vector direction) {
+    private RayTraceResult traceOwnedPlayers(Player player, Location eye, Vector direction, double range) {
         World world = eye == null ? null : eye.getWorld();
         if (world == null || direction == null || direction.lengthSquared() < 1.0e-8) return null;
         Vector dir = direction.clone().normalize();
         Vector start = eye.toVector();
         RayTraceResult best = null;
-        double bestDistance = MELEE_RANGE;
+        double bestDistance = range;
         for (Player candidate : world.getPlayers()) {
             if (candidate == player || !Bukkit.isOwnedByCurrentRegion(candidate)) continue;
             if (!isShootableTarget(candidate, player)) continue;
@@ -2607,6 +2814,10 @@ public final class TaczShootHandler implements PluginMessageListener {
         }
         Cs2WeaponDefinition cs2 = cs2For(player, gunId);
         if (cs2 != null) {
+            if (cs2.usesSecondaryWhenScoped() && !hasScope(held)) {
+                // 狙击枪没装镜：举枪也没有镜可看，精度按不开镜算。
+                return selectHipFireInaccuracy(player, profile, gunId);
+            }
             boolean secondary = cs2.usesSecondaryWhenScoped();
             return Cs2Accuracy.toTaczRaw(cs2.stand(secondary));
         }
@@ -2652,6 +2863,9 @@ public final class TaczShootHandler implements PluginMessageListener {
         if (!isAiming(player) || !isSniperStyle(gunId, cs2, pellets)) {
             return null;
         }
+        if (cs2 != null && cs2.usesSecondaryWhenScoped() && !isScoped(player)) {
+            return null;
+        }
         double movementScale = arenaMovementScale(player, cs2, true);
         if (movementScale <= STILL_MOVEMENT_SCALE) {
             return null;
@@ -2666,7 +2880,7 @@ public final class TaczShootHandler implements PluginMessageListener {
     }
 
     private Double sniperHipConeOverride(Player player, Cs2WeaponDefinition cs2) {
-        if (cs2 == null || !cs2.usesSecondaryWhenScoped() || isAiming(player)) return null;
+        if (cs2 == null || !cs2.usesSecondaryWhenScoped() || isScoped(player)) return null;
         return arenaHipFireDegrees(player, cs2, ShotPatternGenerator.WeaponClass.SNIPER);
     }
 
@@ -2738,6 +2952,22 @@ public final class TaczShootHandler implements PluginMessageListener {
     }
 
     /**
+     * CS2 "scoped": aiming through a scope that is actually installed on the held gun.
+     * A sniper without a scope can still raise the gun, but gets no scoped accuracy or
+     * scoped movement speed.
+     */
+    public boolean isScoped(Player player) {
+        if (!isAiming(player)) return false;
+        return hasScope(ProxyItemReader.readState(player.getInventory().getItemInMainHand()));
+    }
+
+    private static boolean hasScope(ProxyItemReader.ProxyState state) {
+        if (state == null) return false;
+        ProxyItemReader.AttachmentState scope = state.attachment(AttachmentMetadataStore.Type.SCOPE);
+        return scope != null && scope.id() != null && !scope.id().isBlank();
+    }
+
+    /**
      * CS2 schema (damage, spread, cycle time, range) is arena-only.
      * Survival players keep the pre-CS2 YAML profile so CS2 numbers cannot leak off-arena.
      */
@@ -2750,7 +2980,7 @@ public final class TaczShootHandler implements PluginMessageListener {
 
     public boolean isSecondaryFireMode(Player player, Cs2WeaponDefinition definition) {
         if (definition == null || player == null) return false;
-        if (definition.usesSecondaryWhenScoped()) return isAiming(player);
+        if (definition.usesSecondaryWhenScoped()) return isScoped(player);
         if (definition.usesSecondaryWhenUnsilenced()) {
             ProxyItemReader.ProxyState held = ProxyItemReader.readState(player.getInventory().getItemInMainHand());
             if (held == null) return false;
@@ -2779,7 +3009,7 @@ public final class TaczShootHandler implements PluginMessageListener {
     public void clearPlayerState(UUID playerId) {
         reloadEpochs.remove(playerId);
         reloadSessions.remove(playerId);
-        meleeCooldownUntil.remove(playerId);
+        knifeRate.clear(playerId);
         throwableCooldownUntil.remove(playerId);
         gunMeleeCooldownUntil.remove(playerId);
         aiming.remove(playerId);
@@ -2828,6 +3058,8 @@ public final class TaczShootHandler implements PluginMessageListener {
         boolean headShot;
         boolean limbShot;
         boolean execute;
+        /** Incendiary ammo mod: a hit that deals damage also sets the target on fire. */
+        boolean ignite;
         int pellets;
         int shieldHits;
         GunDamageResolver.HitZone zone;
@@ -3316,11 +3548,16 @@ public final class TaczShootHandler implements PluginMessageListener {
                         : hit.limbShot ? GunDamageResolver.HitZone.LIMB
                         : GunDamageResolver.HitZone.CHEST)
                         : hit.zone;
+                double armorBefore = CsgoKevlar.armorValue(target);
                 Cs2DamagePipeline.ArmorResult armored = Cs2DamagePipeline.applyArmor(
                         cappedDamage, zone,
                         CsgoKevlar.hasVest(target), CsgoKevlar.hasHelmet(target),
-                        cs2, Cs2DamagePipeline.FULL_KEVLAR);
+                        cs2, armorBefore);
                 hit.damage = armored.healthDamage();
+                // The vest wears down with every hit it absorbs and is gone at zero.
+                if (armored.remainingArmor() < armorBefore) {
+                    CsgoKevlar.setArmorValue(target, armored.remainingArmor());
+                }
             } else {
                 double kevlar = CsgoKevlar.reduction(target, hit.headShot);
                 double enchant = playerFirearmProtectionReduction(target);
@@ -3347,6 +3584,9 @@ public final class TaczShootHandler implements PluginMessageListener {
             cn.yaoguang.taczbridge.listener.FirearmDamageListener.begin(bypassShield);
             try { target.damage(hit.damage, shooter); }
             finally { cn.yaoguang.taczbridge.listener.FirearmDamageListener.end(); }
+            if (hit.ignite && target.isValid() && !target.isDead()) {
+                target.setFireTicks(Math.max(target.getFireTicks(), IGNITE_ENTITY_TICKS));
+            }
         }
         if (plugin.isDebug()) {
             plugin.getLogger().info("[TaczBridge] " + shooter.getName() + " shot " + target.getType()
@@ -3386,18 +3626,17 @@ public final class TaczShootHandler implements PluginMessageListener {
         target.updateInventory();
     }
 
-    private static GunDamageResolver.HitZone resolveHitZone(RayTraceResult result) {
+    private static GunDamageResolver.HitZone resolveHitZone(RayTraceResult result, Location eye, Vector direction) {
         Entity entity = result.getHitEntity();
         if (entity == null || result.getHitPosition() == null) {
             return GunDamageResolver.HitZone.CHEST;
         }
-        double height = entity.getHeight();
-        if (height <= 0.0001) return GunDamageResolver.HitZone.CHEST;
-        double yFrac = (result.getHitPosition().getY() - entity.getLocation().getY()) / height;
-        if (yFrac >= 0.83) return GunDamageResolver.HitZone.HEAD;
-        if (yFrac >= 0.60) return GunDamageResolver.HitZone.CHEST;
-        if (yFrac >= 0.45) return GunDamageResolver.HitZone.STOMACH;
-        return GunDamageResolver.HitZone.LIMB;
+        Location feet = entity.getLocation();
+        return cn.yaoguang.taczbridge.damage.HitZones.resolve(
+                eye.getX(), eye.getY(), eye.getZ(),
+                direction.getX(), direction.getY(), direction.getZ(),
+                feet.getX(), feet.getY(), feet.getZ(),
+                entity.getHeight(), result.getHitPosition().getY());
     }
 
     private static double nonPlayerShotDamageCap(String gunId, GunDamageResolver.Profile profile) {
@@ -3509,25 +3748,49 @@ public final class TaczShootHandler implements PluginMessageListener {
 
         if ("lrtactical:stun".equals(type)) return;
 
-        for (Entity e : world.getNearbyEntities(center, radius, radius, radius)) {
+        // Explosive grenades follow the CS2 curve, which reaches further than the pack's radius.
+        double reach = "lrtactical:explode".equals(type)
+                ? Math.max(radius, Cs2HeGrenade.RADIUS_BLOCKS) : radius;
+        if ("lrtactical:explode".equals(type) && plugin.getSmokeVolumes() != null) {
+            // CS2: an HE grenade going off in a smoke blows it apart for a moment.
+            plugin.getSmokeVolumes().disperse(center,
+                    (int) Math.round(20.0 * plugin.getConfig().getDouble("smoke.he-disperse-seconds", 1.5)));
+        }
+        Location blast = FlashLineOfSight.explosionPoint(center);
+        for (Entity e : world.getNearbyEntities(center, reach, reach, reach)) {
             if (!(e instanceof LivingEntity target)) continue;
+            boolean arenaVictim = target instanceof Player victim && plugin.getCombatGate().isManaged(victim);
             double dist;
-            try { dist = e.getLocation().distance(center); }
-            catch (IllegalArgumentException ex) { continue; }
-            if (dist > radius) continue;
+            try {
+                // CS measures to the body centre, not the feet.
+                dist = e.getLocation().add(0, target.getHeight() / 2.0, 0).distance(center);
+            } catch (IllegalArgumentException ex) { continue; }
+            if (dist > Cs2HeGrenade.RADIUS_BLOCKS) continue;
             if ("lrtactical:explode".equals(type)) {
-                double d = damage * Math.max(0.0, 1.0 - dist / radius);
+                // A wall between the grenade and the target stops the blast.
+                if (!FlashLineOfSight.hasLineOfSight(world, blast, target.getEyeLocation())
+                        && !FlashLineOfSight.hasLineOfSight(world, blast,
+                        e.getLocation().add(0, 0.4, 0))) continue;
+                // Same CS2 curve everywhere: on the 100-HP scale in a match, a fifth of it
+                // on the 20-HP scale outside one.
+                double d = Cs2HeGrenade.damage(dist, false);
+                if (!arenaVictim) d *= Cs2DamagePipeline.MINECRAFT_HEALTH_SCALE;
                 if (d > 0.01 && (shooter == null
                         || allowsPvpDamage(shooter, target, CombatGate.DamageKind.GRENADE))) {
-                    if (target instanceof Player victim && plugin.getCombatGate().isManaged(victim)) {
-                        d *= 5.0;
-                    }
                     if (shooter != null && target instanceof Player victim) {
                         d *= Math.max(0.0, Math.min(1.0,
                                 plugin.getCombatGate().damageMultiplier(
                                         shooter, victim, CombatGate.DamageKind.GRENADE)));
                     }
+                    if (arenaVictim) d = Math.floor(CsgoKevlar.absorb(target, d, Cs2HeGrenade.ARMOR_FACTOR));
                     if (d <= 0.01) continue;
+                    if (plugin.isDebug()) {
+                        plugin.getLogger().info("[TaczBridge] " + (shooter == null ? "?" : shooter.getName())
+                                + " grenade hit " + target.getType() + " " + target.getName()
+                                + " for " + String.format("%.1f", d) + " dmg dist=" + String.format("%.2f", dist)
+                                + " cs2=" + String.format("%.0f", Cs2HeGrenade.damage(dist, false))
+                                + (arenaVictim ? " [match]" : " [20hp]"));
+                    }
                     target.setNoDamageTicks(0);
                     cn.yaoguang.taczbridge.listener.FirearmDamageListener.begin();
                     try {
@@ -3571,9 +3834,10 @@ public final class TaczShootHandler implements PluginMessageListener {
     }
 
     private void startSmokeEffect(Location center, float configuredRadius) {
-        // CS2 arena smoke is five blocks wider than the original 5.5-block profile.
-        double radius = Math.max(2.5, Math.min(configuredRadius + 5.0, 13.0));
-        int lifetimeTicks = 20 * 18;
+        // CS2 smoke is about 155 units across its radius, a little under four blocks.
+        double radius = Math.max(2.5, Math.min(plugin.getConfig().getDouble("smoke.radius", 4.0), 13.0));
+        int lifetimeTicks = (int) Math.round(20.0 * Math.max(5.0, Math.min(60.0,
+                plugin.getConfig().getDouble("smoke.duration-seconds", 18.0))));
         plugin.getSmokeVolumes().start(center, radius, lifetimeTicks);
     }
 

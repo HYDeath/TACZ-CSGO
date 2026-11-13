@@ -1,4 +1,5 @@
-// 从已部署 TACZ 枪包提取服务端权威配件类型、枪槽类型和递归标签兼容性。
+// 从已部署 TACZ 枪包提取服务端权威配件类型、枪槽类型、递归标签兼容性，以及配件属性修正(modifiers)。
+// 属性修正与 MOD 的 AttachmentPropertyManager 同义：value = (base + Σaddend) × (1 + Σpercent) × Πmultiplier，再过 function。
 // 用法: node extract_attachment_metadata.mjs <gunpacksRoot> [moreRoots...] <outYml>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -120,6 +121,86 @@ function countNamespaces(ids) {
   return [...counts].sort(([a], [b]) => a.localeCompare(b, 'en'));
 }
 
+
+// ── 配件属性修正 ─────────────────────────────────────────────────────────────
+// 只提取服务端要用的属性；后坐力/开镜时间等纯客户端手感留在客户端算。
+const MODIFIER_KEYS = ['damage', 'head_shot', 'armor_ignore', 'inaccuracy', 'aim_inaccuracy',
+  'sneak_inaccuracy', 'lie_inaccuracy', 'rpm', 'effective_range', 'ammo_speed', 'pierce', 'knockback'];
+function finite(value) { const n = Number(value); return value !== null && value !== undefined && Number.isFinite(n) ? n : null; }
+function readModifier(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  const addend = finite(raw.addend), percent = finite(raw.percent), multiplier = finite(raw.multiplier);
+  if (addend !== null && addend !== 0) out.addend = addend;
+  if (percent !== null && percent !== 0) out.percent = percent;
+  if (multiplier !== null && multiplier !== 1) out.multiplier = multiplier;
+  if (typeof raw.function === 'string' && raw.function.trim()) out.function = raw.function.trim();
+  return Object.keys(out).length ? out : null;
+}
+/** One attachment data JSON (an attachment's own, or a gun's exclusive override) -> server effects. */
+function readEffects(data) {
+  const effects = { modifiers: {}, level: 0 };
+  if (!data || typeof data !== 'object') return effects;
+  for (const key of MODIFIER_KEYS) {
+    const modifier = readModifier(data[key]);
+    if (modifier) effects.modifiers[key] = modifier;
+  }
+  // 旧写法：inaccuracy_addend 等价于 inaccuracy.addend
+  if (!effects.modifiers.inaccuracy) {
+    const legacy = finite(data.inaccuracy_addend);
+    if (legacy !== null && legacy !== 0) effects.modifiers.inaccuracy = { addend: legacy };
+  }
+  if (data.silence && typeof data.silence === 'object') {
+    const distance = finite(data.silence.distance_addend) ?? 0;
+    const sound = data.silence.use_silence_sound === true;
+    if (distance !== 0 || sound) effects.silence = { distance, sound };
+  }
+  if (data.ignite && typeof data.ignite === 'object') {
+    const entity = data.ignite.entity === true, block = data.ignite.block === true;
+    if (entity || block) effects.ignite = { entity, block };
+  }
+  if (data.explosion && typeof data.explosion === 'object' && data.explosion.explode === true) {
+    effects.explosion = {
+      radius: finite(data.explosion.radius) ?? 0,
+      damage: finite(data.explosion.damage) ?? 0,
+      knockback: data.explosion.knockback === true,
+      destroyBlock: data.explosion.destroy_block === true,
+    };
+  }
+  const level = finite(data.extended_mag_level);
+  effects.level = level === null ? 0 : Math.max(0, Math.min(3, Math.trunc(level)));
+  return effects;
+}
+function hasEffects(effects) {
+  return Object.keys(effects.modifiers).length > 0 || effects.silence || effects.ignite || effects.explosion;
+}
+function yamlNumber(value) { return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(6))); }
+function yamlModifier(modifier) {
+  const parts = [];
+  if ('addend' in modifier) parts.push(`addend: ${yamlNumber(modifier.addend)}`);
+  if ('percent' in modifier) parts.push(`percent: ${yamlNumber(modifier.percent)}`);
+  if ('multiplier' in modifier) parts.push(`multiplier: ${yamlNumber(modifier.multiplier)}`);
+  if ('function' in modifier) parts.push(`function: ${yamlString(modifier.function)}`);
+  return `{${parts.join(', ')}}`;
+}
+function yamlEffects(effects, indent) {
+  let out = '';
+  const keys = Object.keys(effects.modifiers).sort();
+  if (keys.length) {
+    out += `${indent}modifiers:\n`;
+    for (const key of keys) out += `${indent}  ${key}: ${yamlModifier(effects.modifiers[key])}\n`;
+  }
+  if (effects.silence) {
+    out += `${indent}silence: {distance-addend: ${yamlNumber(effects.silence.distance)}, use-silence-sound: ${effects.silence.sound}}\n`;
+  }
+  if (effects.ignite) out += `${indent}ignite: {entity: ${effects.ignite.entity}, block: ${effects.ignite.block}}\n`;
+  if (effects.explosion) {
+    out += `${indent}explosion: {radius: ${yamlNumber(effects.explosion.radius)}, damage: ${yamlNumber(effects.explosion.damage)}, `
+      + `knockback: ${effects.explosion.knockback}, destroy-block: ${effects.explosion.destroyBlock}}\n`;
+  }
+  return out;
+}
+
 const files = roots.flatMap((root, priority) => walk(root).map(file => ({ file, priority })));
 const attachmentIndexes = new Map();
 const attachmentData = new Map();
@@ -156,13 +237,12 @@ for (const [id, candidates] of attachmentIndexes) {
     const index = readJson(candidate.file);
     const type = String(index?.type ?? '').toUpperCase();
     if (!ATTACHMENT_TYPES.has(type)) continue;
-    let level = 0;
+    let effects = readEffects(null);
     if (index.data) {
       const resolved = firstJson(attachmentData.get(resolvePointer(candidate.namespace, index.data, 'attachments')));
-      const value = Number(resolved?.json?.extended_mag_level ?? 0);
-      if (Number.isFinite(value)) level = Math.max(0, Math.min(3, Math.trunc(value)));
+      effects = readEffects(resolved?.json);
     }
-    attachments.set(id, { type, level });
+    attachments.set(id, { type, level: effects.level, effects });
     break;
   }
 }
@@ -217,20 +297,42 @@ for (const [id, candidates] of gunIndexes) {
     const compatible = [...resolve(allows.get(id))].sort();
     const capacities = Array.isArray(data.extended_mag_ammo_amount)
       ? data.extended_mag_ammo_amount.map(Number).filter(Number.isFinite).map(Math.trunc) : [];
-    if (!types.length && !compatible.length && !capacities.length) continue;
-    guns.set(id, { types: [...new Set(types)].sort(), compatible, capacities });
+    // exclusive_attachments：这把枪上该配件的专属数据，整份替换配件自带的数据（见 AttachmentDataUtils）。
+    const exclusive = new Map();
+    if (data.exclusive_attachments && typeof data.exclusive_attachments === 'object') {
+      for (const [rawId, override] of Object.entries(data.exclusive_attachments)) {
+        const attachmentId = canonicalId(rawId, candidate.namespace);
+        if (!attachments.has(attachmentId)) continue;
+        exclusive.set(attachmentId, readEffects(override));
+      }
+    }
+    // builtin_attachments：枪包自带、不占物品的配件（AWP 的镜等）。代理枪不会自动带上它们，
+    // 由服务端在该写的时候（比赛发枪）写进 NBT。
+    const builtin = new Map();
+    if (data.builtin_attachments && typeof data.builtin_attachments === 'object') {
+      for (const [slot, rawId] of Object.entries(data.builtin_attachments)) {
+        const type = String(slot).toUpperCase();
+        const attachmentId = canonicalId(rawId, candidate.namespace);
+        if (ATTACHMENT_TYPES.has(type) && attachments.has(attachmentId)) builtin.set(type, attachmentId);
+      }
+    }
+    if (!types.length && !compatible.length && !capacities.length && !exclusive.size && !builtin.size) continue;
+    guns.set(id, { types: [...new Set(types)].sort(), compatible, capacities, exclusive, builtin });
     break;
   }
 }
 
-let yml = 'schema-version: 2\n';
+let yml = 'schema-version: 4\n';
 yml += '# 自动生成：TACZ 服务端权威配件元数据。禁止使用客户端提交的 ID/类型替代本表。\n';
+yml += '# schema 3: 新增 modifiers/silence/ignite/explosion（配件属性修正）与每把枪的 exclusive（专属配件数据）。\n';
+yml += '# schema 4: 新增每把枪的 builtin（枪包内置配件）。\n';
 yml += 'attachments:\n';
 for (const id of [...attachments.keys()].sort()) {
   const attachment = attachments.get(id);
   yml += `  ${yamlString(id)}:\n`;
   yml += `    type: ${attachment.type}\n`;
   yml += `    extended-mag-level: ${attachment.level}\n`;
+  yml += yamlEffects(attachment.effects, '    ');
 }
 yml += 'guns:\n';
 for (const id of [...guns.keys()].sort()) {
@@ -239,10 +341,23 @@ for (const id of [...guns.keys()].sort()) {
   yml += `    types: [${gun.types.join(', ')}]\n`;
   yml += `    compatible: [${gun.compatible.map(yamlString).join(', ')}]\n`;
   yml += `    extended-mag-capacities: [${gun.capacities.join(', ')}]\n`;
+  if (gun.builtin.size) {
+    yml += `    builtin: {${[...gun.builtin.keys()].sort().map(type => `${type}: ${yamlString(gun.builtin.get(type))}`).join(', ')}}\n`;
+  }
+  if (gun.exclusive.size) {
+    yml += '    exclusive:\n';
+    for (const attachmentId of [...gun.exclusive.keys()].sort()) {
+      const effects = gun.exclusive.get(attachmentId);
+      yml += `      ${yamlString(attachmentId)}:\n`;
+      yml += `        extended-mag-level: ${effects.level}\n`;
+      yml += yamlEffects(effects, '        ');
+    }
+  }
 }
 fs.mkdirSync(path.dirname(outYml), { recursive: true });
 fs.writeFileSync(outYml, yml, 'utf8');
 console.log(`Scanned ${files.length} JSON files from ${roots.length} root(s).`);
 console.log(`Extracted ${attachments.size} attachments and ${guns.size} non-empty gun profiles -> ${outYml}`);
+console.log(`Attachments with server-side effects: ${[...attachments.values()].filter(a => hasEffects(a.effects)).length}; guns with exclusive data: ${[...guns.values()].filter(g => g.exclusive.size).length}`);
 console.log(`Attachment namespaces: ${countNamespaces(attachments.keys()).map(([ns, count]) => `${ns}=${count}`).join(', ')}`);
 console.log(`Gun namespaces: ${countNamespaces(guns.keys()).map(([ns, count]) => `${ns}=${count}`).join(', ')}`);

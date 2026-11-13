@@ -86,7 +86,50 @@ public final class Cs2WeaponRegistry {
         }
     }
 
+    /**
+     * The data folder copy wins over the bundled data so admins can tune numbers,
+     * which also means a plugin update would never reach it. When the bundled
+     * {@code data_revision} is newer, the old folder is kept as
+     * {@code cs2weapons.bak} and the folder is seeded again.
+     *
+     * @return true when a stale folder was moved aside
+     */
+    static boolean refreshStaleData(Path dataFolder, int bundledRevision) throws IOException {
+        Path root = dataFolder.resolve(DATA_FOLDER);
+        Path index = root.resolve("weapons.json");
+        if (!Files.isRegularFile(index)) return false;
+        int onDisk;
+        try {
+            onDisk = revision(readFile(index));
+        } catch (IOException | RuntimeException unreadable) {
+            onDisk = 0;
+        }
+        if (onDisk >= bundledRevision) return false;
+        Path backup = dataFolder.resolve(DATA_FOLDER + ".bak");
+        if (Files.exists(backup)) {
+            try (var walk = Files.walk(backup)) {
+                for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+            }
+        }
+        Files.move(root, backup);
+        return true;
+    }
+
+    /** {@code data_revision} of a weapons.json index; files from before the field count as 1. */
+    static int revision(JsonObject index) {
+        return index != null && index.has("data_revision") ? index.get("data_revision").getAsInt() : 1;
+    }
+
     private static void seedDataFolder(Plugin plugin) {
+        try {
+            int bundled = revision(readClasspath(CLASSPATH_ROOT + "/weapons.json"));
+            if (refreshStaleData(plugin.getDataFolder().toPath(), bundled)) {
+                plugin.getLogger().info("[TaczBridge] CS2 weapon data updated to revision " + bundled
+                        + "; the previous files were kept in " + DATA_FOLDER + ".bak");
+            }
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().warning("[TaczBridge] Could not refresh CS2 weapon data: " + e.getMessage());
+        }
         String[] seeds = {
                 "cs2weapons/weapons.json",
                 "cs2weapons/mappings/tacz_gun_ids.json",

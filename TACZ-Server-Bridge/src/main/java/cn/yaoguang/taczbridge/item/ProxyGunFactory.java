@@ -76,6 +76,36 @@ public final class ProxyGunFactory {
 
     private ProxyGunFactory() {}
 
+    // ── Pack built-in attachments ────────────────────────────────────────────
+
+    /** gunId -> the pack's built-in attachment per slot; set by the plugin once metadata is loaded. */
+    private static volatile java.util.function.Function<String, Map<AttachmentMetadataStore.Type, String>>
+            builtinLookup = gunId -> Map.of();
+
+    public static void setBuiltinLookup(
+            java.util.function.Function<String, Map<AttachmentMetadataStore.Type, String>> lookup) {
+        builtinLookup = lookup == null ? gunId -> Map.of() : lookup;
+    }
+
+    /**
+     * A newly made gun comes with what its pack builds into it (an AWP's scope, an M4A1-S's
+     * silencer): every slot the state leaves empty is filled with the pack's built-in part.
+     * The client only shows and uses attachments the server wrote, so without this such guns
+     * have no sight at all.
+     */
+    public static ProxyItemReader.ProxyState withBuiltins(ProxyItemReader.ProxyState state) {
+        if (state == null) return null;
+        Map<AttachmentMetadataStore.Type, String> builtins = builtinLookup.apply(state.gunId());
+        if (builtins == null || builtins.isEmpty()) return state;
+        ProxyItemReader.ProxyState result = state;
+        for (var entry : builtins.entrySet()) {
+            if (result.attachment(entry.getKey()) != null) continue;
+            result = result.withAttachment(entry.getKey(), new ProxyItemReader.AttachmentState(
+                    entry.getValue(), attachmentItemSnbt(entry.getValue())), result.ammo());
+        }
+        return result;
+    }
+
     // ── Public API ───────────────────────────────────────────────────────────
 
     /**
@@ -123,9 +153,9 @@ public final class ProxyGunFactory {
                                    String displayId,
                                    int count) {
         try {
-            ProxyItemReader.ProxyState state = new ProxyItemReader.ProxyState(
+            ProxyItemReader.ProxyState state = withBuiltins(new ProxyItemReader.ProxyState(
                     gunId, UUID.randomUUID().toString(), ammoCount, fireMode,
-                    bulletInBarrel, displayId, false, java.util.Map.of());
+                    bulletInBarrel, displayId, false, java.util.Map.of()));
             return deserializeFromJson(buildGunItemJson(state, customModelData, count));
         } catch (Exception e) {
             LOGGER.warning("[TaczBridge] Failed to create proxy gun item for "

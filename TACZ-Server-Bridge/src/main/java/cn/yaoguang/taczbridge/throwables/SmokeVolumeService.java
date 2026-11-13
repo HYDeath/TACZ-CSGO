@@ -84,8 +84,17 @@ public final class SmokeVolumeService implements AutoCloseable {
                 return;
             }
             volume.ageTicks = elapsed;
-            volume.growth = Math.min(1.0, elapsed / EXPAND_TICKS);
-            if (elapsed % SNAPSHOT_INTERVAL_TICKS == 0) broadcast(volume, SmokeVolumeProtocol.SNAPSHOT, elapsed);
+            if (volume.dispersedUntil > 0) {
+                if (elapsed < volume.dispersedUntil) return;
+                // The smoke flows back in: clients restart it and it grows again.
+                volume.dispersedUntil = 0;
+                volume.regrownAt = elapsed;
+                broadcast(volume, SmokeVolumeProtocol.START, 0);
+                refreshAllViewers();
+            }
+            int shownAge = elapsed - volume.regrownAt;
+            volume.growth = Math.min(1.0, shownAge / EXPAND_TICKS);
+            if (shownAge % SNAPSHOT_INTERVAL_TICKS == 0) broadcast(volume, SmokeVolumeProtocol.SNAPSHOT, shownAge);
         }, 1L, 2L);
         refreshAllViewers();
         return id;
@@ -95,8 +104,35 @@ public final class SmokeVolumeService implements AutoCloseable {
         if (closed || player == null || !player.isOnline()) return;
         UUID worldId = player.getWorld().getUID();
         for (SmokeVolume volume : volumes.values()) {
-            if (volume.worldId.equals(worldId)) send(player, volume, SmokeVolumeProtocol.SNAPSHOT, volume.estimatedAge());
+            if (volume.worldId.equals(worldId) && volume.dispersedUntil == 0) {
+                send(player, volume, SmokeVolumeProtocol.SNAPSHOT, volume.estimatedAge() - volume.regrownAt);
+            }
         }
+    }
+
+    /**
+     * CS2: an HE grenade exploding in or at the edge of a smoke blows it apart for
+     * a moment; the smoke then flows back in. While it is apart it hides nobody.
+     *
+     * @return how many smokes were dispersed
+     */
+    public int disperse(Location blast, int ticks) {
+        World world = blast == null ? null : blast.getWorld();
+        if (closed || world == null || ticks <= 0) return 0;
+        int dispersed = 0;
+        for (SmokeVolume volume : volumes.values()) {
+            if (!volume.worldId.equals(world.getUID()) || volume.dispersedUntil > 0) continue;
+            if (!SmokeGeometry.blastDisperses(blast.getX(), blast.getY(), blast.getZ(),
+                    volume.x, volume.y, volume.z, volume.radius)) continue;
+            // Not worth blowing apart a smoke that is about to end anyway.
+            if (volume.ageTicks + ticks + (int) EXPAND_TICKS >= volume.durationTicks) continue;
+            volume.dispersedUntil = volume.ageTicks + ticks;
+            volume.growth = 0.0;
+            broadcast(volume, SmokeVolumeProtocol.REMOVE, volume.ageTicks);
+            dispersed++;
+        }
+        if (dispersed > 0) refreshAllViewers();
+        return dispersed;
     }
 
     private void broadcast(SmokeVolume volume, int operation, int ageTicks) {
@@ -109,7 +145,7 @@ public final class SmokeVolumeService implements AutoCloseable {
         if (!player.isOnline()) return;
         cn.yaoguang.taczbridge.network.TaczMux.send(plugin, player, TaczChannels.S2C_SMOKE_VOLUME_V1,
                 SmokeVolumeProtocol.encode(operation, volume.id, volume.x, volume.y, volume.z,
-                        volume.radius, ageTicks, volume.durationTicks));
+                        volume.radius, ageTicks, Math.max(1, volume.durationTicks - volume.regrownAt)));
     }
 
     private void installPacketFilter() {
@@ -355,11 +391,15 @@ public final class SmokeVolumeService implements AutoCloseable {
         final int durationTicks;
         volatile double growth;
         volatile int ageTicks;
+        /** Age at which a dispersed smoke comes back; 0 while it is whole. */
+        volatile int dispersedUntil;
+        /** Age at which the smoke last started growing (0, or when it came back). */
+        volatile int regrownAt;
         SmokeVolume(UUID id, UUID worldId, double x, double y, double z, double radius, int durationTicks) {
             this.id = id; this.worldId = worldId; this.x = x; this.y = y; this.z = z;
             this.radius = radius; this.durationTicks = durationTicks;
         }
         int estimatedAge() { return ageTicks; }
-        double currentRadius() { return radius * (0.45 + 0.55 * growth); }
+        double currentRadius() { return dispersedUntil > 0 ? 0.0 : radius * (0.45 + 0.55 * growth); }
     }
 }

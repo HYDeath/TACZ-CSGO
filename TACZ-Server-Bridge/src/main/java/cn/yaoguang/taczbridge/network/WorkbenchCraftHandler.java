@@ -245,7 +245,7 @@ public final class WorkbenchCraftHandler implements PluginMessageListener {
         ProxyItemReader.ProxyState state = new ProxyItemReader.ProxyState(
                 result.id(), UUID.randomUUID().toString(), capacity, result.fireMode(),
                 chambered, result.displayId(), false, attachments, Map.of(), 0, 1000);
-        ItemStack gun = ProxyGunFactory.create(state,
+        ItemStack gun = ProxyGunFactory.create(ProxyGunFactory.withBuiltins(state),
                 plugin.getGunRegistry().getCustomModelData(result.id()), result.count());
         ProxyGunFactory.applyDisplayName(gun, plugin.getGunRegistry().getDisplayName(result.id()));
         return gun;

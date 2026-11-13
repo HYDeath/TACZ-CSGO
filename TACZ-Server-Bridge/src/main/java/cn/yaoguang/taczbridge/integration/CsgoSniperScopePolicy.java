@@ -53,6 +53,9 @@ public final class CsgoSniperScopePolicy {
         return gunId -> {
             AttachmentMetadataStore.GunProfile gun = store.gun(gunId);
             if (gun == null) return null;
+            // The scope the pack builds into this gun is the one its model and zoom were made for.
+            String builtin = gun.builtin().get(AttachmentMetadataStore.Type.SCOPE);
+            if (builtin != null) return builtin;
             for (String id : gun.compatibleIds()) {
                 if (store.attachmentType(id) == AttachmentMetadataStore.Type.SCOPE) {
                     return store.canonicalAttachmentId(id);

@@ -97,6 +97,10 @@ public final class TaczBridgePlugin extends JavaPlugin {
         cs2Weapons = Cs2WeaponRegistry.load(this);
         ammoStore = new GunAmmoStore(this);
         attachmentMetadata = new AttachmentMetadataStore(this);
+        cn.yaoguang.taczbridge.item.ProxyGunFactory.setBuiltinLookup(gunId -> {
+            AttachmentMetadataStore.GunProfile gun = attachmentMetadata.gun(gunId);
+            return gun == null ? java.util.Map.of() : gun.builtin();
+        });
         workbenchSessions = new WorkbenchSessionStore();
         workbenchRecipes = new WorkbenchRecipeStore(this);
         workbenchProfiles = new WorkbenchProfileStore(this);
@@ -125,7 +129,8 @@ public final class TaczBridgePlugin extends JavaPlugin {
 
         // ── Firearm authoritative damage: cancel vanilla armor/enchant re-mitigation ──
         getServer().getPluginManager().registerEvents(new DefuseLockListener(shootHandler), this);
-        getServer().getPluginManager().registerEvents(new FirearmDamageListener(), this);
+        getServer().getPluginManager().registerEvents(new FirearmDamageListener(
+                entity -> entity instanceof org.bukkit.entity.Player victim && combatGate.isManaged(victim)), this);
         getServer().getPluginManager().registerEvents(new ProxyGunMendingListener(this), this);
         walkState = new WalkState();
         moveSpeed = new WeaponMoveSpeedListener(this);

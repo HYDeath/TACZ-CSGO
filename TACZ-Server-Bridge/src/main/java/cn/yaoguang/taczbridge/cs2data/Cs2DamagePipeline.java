@@ -27,6 +27,13 @@ public final class Cs2DamagePipeline {
         };
     }
 
+    /** Share of a hit that still reaches an armored player's health (AK-47: 0.775). */
+    public static double armorFactor(Cs2WeaponDefinition definition) {
+        return definition.healthDamageFactor > 0
+                ? definition.healthDamageFactor
+                : definition.ratioVdata * ARMOR_BONUS;
+    }
+
     public static boolean armorApplies(GunDamageResolver.HitZone zone, boolean vest, boolean helmet) {
         return switch (zone) {
             case HEAD -> helmet;

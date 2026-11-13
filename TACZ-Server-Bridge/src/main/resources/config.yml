@@ -5,6 +5,12 @@ c4:
   defuse-seconds: 10
   defuse-kit-seconds: 5
   site-radius: 5.0
+# 烟雾弹（CS2）。半径单位是格：CS2 的烟大约 155 单位，不到 4 格。
+smoke:
+  radius: 4.0
+  duration-seconds: 18
+  # 高爆手雷在烟里或烟边上炸开，会把烟吹散这么多秒，之后烟再涌回来。
+  he-disperse-seconds: 1.5
 # C4-破坏 (lrtactical:c4_destroy). Plant/fuse/defuse/damage follow the c4 section above.
 # The crater RADIUS is not configured here: it always equals the C4 blast radius
 # (C4ExplosionDamage.RADIUS), so changing the C4 range changes the pit automatically.

@@ -130,6 +130,8 @@ public final class CreativeSlotListener implements Listener {
                 state.gunId(), instanceId, authoritativeAmmo, authoritativeMode,
                 authoritativeChamber, state.displayId(), state.attachmentLock(), trustedAttachments,
                 state.enchantments(), state.durability(), state.maxDurability());
+        // A gun fresh from the creative tab gets its pack's built-in parts, like any new gun.
+        if (newCreativeGun) normalized = ProxyGunFactory.withBuiltins(normalized);
         float cmd = (float) plugin.getGunRegistry().getCustomModelData(state.gunId());
         ItemStack rebuilt = ProxyGunFactory.create(normalized, cmd, cursor.getAmount(), cursor);
         if (rebuilt != null) ProxyGunFactory.applyDisplayName(rebuilt, plugin.getGunRegistry().getDisplayName(state.gunId()));
@@ -152,7 +154,8 @@ public final class CreativeSlotListener implements Listener {
                 plugin.getAttachmentMetadata().aliases())) {
             return baseCapacity;
         }
-        return gun.capacityForLevel(baseCapacity, attachment.extendedMagLevel());
+        return gun.capacityForLevel(baseCapacity,
+                plugin.getAttachmentMetadata().extendedMagLevel(state.gunId(), mag.id()));
     }
     private Normalization normalizeAmmo(ItemStack cursor) {
         String id = ProxyItemReader.readAmmoId(cursor);

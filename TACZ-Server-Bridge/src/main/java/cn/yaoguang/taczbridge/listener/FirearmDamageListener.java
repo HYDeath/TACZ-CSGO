@@ -24,6 +24,17 @@ public final class FirearmDamageListener implements Listener {
     private static final ThreadLocal<ShieldBypass> FIREARM_DAMAGE =
             ThreadLocal.withInitial(() -> ShieldBypass.INACTIVE);
 
+    /** Victims that Bridge damage must not push around (players in a CSGO match). */
+    private final java.util.function.Predicate<org.bukkit.entity.Entity> noKnockback;
+
+    public FirearmDamageListener() {
+        this(entity -> false);
+    }
+
+    public FirearmDamageListener(java.util.function.Predicate<org.bukkit.entity.Entity> noKnockback) {
+        this.noKnockback = noKnockback == null ? entity -> false : noKnockback;
+    }
+
     public static void begin() { begin(false); }
 
     public static void begin(boolean bypassShield) {
@@ -42,6 +53,17 @@ public final class FirearmDamageListener implements Listener {
         if (context == ShieldBypass.CLEAR_BLOCKING) {
             zero(event, EntityDamageEvent.DamageModifier.BLOCKING);
         }
+    }
+
+    /**
+     * CS has no knockback: a hit must not shove the victim out of the next swing's
+     * reach or off the shooter's aim. Only Bridge damage is affected, and only for
+     * the victims the plugin names; everything else keeps vanilla knockback.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onKnockback(io.papermc.paper.event.entity.EntityKnockbackEvent event) {
+        if (FIREARM_DAMAGE.get() == ShieldBypass.INACTIVE) return;
+        if (noKnockback.test(event.getEntity())) event.setCancelled(true);
     }
 
     private static void zero(EntityDamageEvent event, EntityDamageEvent.DamageModifier mod) {

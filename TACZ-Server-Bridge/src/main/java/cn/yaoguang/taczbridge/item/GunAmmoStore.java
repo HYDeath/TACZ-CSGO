@@ -74,7 +74,12 @@ public final class GunAmmoStore {
         }
 
         public long minimumShotIntervalMillis() {
-            int boundedRpm = Math.max(60, Math.min(1800, rpm));
+            return minimumShotIntervalMillis(rpm);
+        }
+
+        /** Same gate with the rate of fire the installed attachments leave the gun with. */
+        public long minimumShotIntervalMillis(int effectiveRpm) {
+            int boundedRpm = Math.max(60, Math.min(1800, effectiveRpm));
             long rpmInterval = Math.max(33L, Math.round(60_000.0 / boundedRpm));
             // 手动枪机（栓动狙等）：真正的射击节奏由「开火→整段拉栓循环走完→再开火」决定，
             // 而非 RPM。例如 AWP rpm=125(=480ms) 但 bolt-action=0.9s，若只按 RPM 限速，

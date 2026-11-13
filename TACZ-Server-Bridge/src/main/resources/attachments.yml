@@ -1,30 +1,44 @@
-schema-version: 2
+schema-version: 4
 # 自动生成：TACZ 服务端权威配件元数据。禁止使用客户端提交的 ID/类型替代本表。
+# schema 3: 新增 modifiers/silence/ignite/explosion（配件属性修正）与每把枪的 exclusive（专属配件数据）。
+# schema 4: 新增每把枪的 builtin（枪包内置配件）。
 attachments:
   "bluearchive:grip_fuuka":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.2}
   "bluearchive:grip_kurumi":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.3}
   "bluearchive:grip_otogi":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.4}
   "bluearchive:grip_shiroko":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.4}
   "bluearchive:grip_yukino":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.2}
   "bluearchive:laser_yukino":
     type: LASER
     extended-mag-level: 0
   "bluearchive:muzzle_fuuka":
     type: MUZZLE
     extended-mag-level: 0
+    silence: {distance-addend: -36, use-silence-sound: true}
   "bluearchive:muzzle_miyako":
     type: MUZZLE
     extended-mag-level: 0
+    silence: {distance-addend: -36, use-silence-sound: true}
   "bluearchive:muzzle_wakamo":
     type: MUZZLE
     extended-mag-level: 0
@@ -76,21 +90,39 @@ attachments:
   "cs2_wt:scope_awp":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.66}
   "cs2guns:m4a1s_silencer_jianbian":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "cs2guns:m4a1s_silencer_taix":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "cs2guns:usp_silencer_naodong":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "cs2guns:usp_silencer_yeshou":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "lradd:grip_bipod":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {percent: -0.4}
+      inaccuracy: {percent: 1}
+      rpm: {percent: -0.15}
   "lradd:grip_cqr_g2":
     type: GRIP
     extended-mag-level: 0
@@ -100,18 +132,27 @@ attachments:
   "lradd:laser_hs507c":
     type: LASER
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: 0.25}
   "lradd:muzzle_s_c784":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {percent: -0.2}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "lradd:nsic_sight":
     type: SCOPE
     extended-mag-level: 0
   "lradd:scope_holosun":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {percent: 0.375}
   "lradd:scope_re":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {percent: 0.8}
   "lradd:scope_strikefire2":
     type: SCOPE
     extended-mag-level: 0
@@ -136,54 +177,116 @@ attachments:
   "mcs2:m4a1s_silencer":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "mcs2:m4a1s_silencer_atomic_alloy":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "mcs2:m4a1s_silencer_blue_phosphor":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "mcs2:m4a1s_silencer_chantico_fire":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "mcs2:m4a1s_silencer_emphorosaur_s":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "mcs2:m4a1s_silencer_hot_rod":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "mcs2:m4a1s_silencer_printstream":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "mcs2:usp_silencer":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "mcs2:usp_silencer_printstream":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "mcs2:usp_silencer_royal_blue":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "mcs2:usp_silencer_stainless":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "mcs2:usp_silencer_whiteout":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -0.1}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "tacz:ammo_mod_fmj":
     type: EXTENDED_MAG
     extended-mag-level: 3
+    modifiers:
+      ammo_speed: {multiplier: 1.1}
+      armor_ignore: {function: "if (x > 0.5) then y = x*1.5 else y = x*1.75 end"}
+      damage: {multiplier: 0.9}
+      pierce: {function: "if (x > 2) then y = x + 2 else y = x end"}
   "tacz:ammo_mod_he":
     type: EXTENDED_MAG
     extended-mag-level: 1
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.25}
+      armor_ignore: {multiplier: 0.5}
+      head_shot: {function: "y = 1"}
+      pierce: {function: "y = 1"}
+      rpm: {multiplier: 0.85}
+    explosion: {radius: 0, damage: 0, knockback: false, destroy-block: false}
   "tacz:ammo_mod_hp":
     type: EXTENDED_MAG
     extended-mag-level: 3
+    modifiers:
+      ammo_speed: {multiplier: 0.9}
+      armor_ignore: {multiplier: 0.5}
+      damage: {multiplier: 1.3}
+      pierce: {multiplier: 0}
   "tacz:ammo_mod_i":
     type: EXTENDED_MAG
     extended-mag-level: 3
+    modifiers:
+      armor_ignore: {multiplier: 0.8}
+      damage: {multiplier: 1.1}
+    ignite: {entity: true, block: false}
   "tacz:ammo_mod_slug":
     type: EXTENDED_MAG
     extended-mag-level: 3
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.04}
+      ammo_speed: {multiplier: 1.1}
+      armor_ignore: {function: "if (x > 0.5) then y = x*1.5 else y = x*1.75 end"}
+      damage: {multiplier: 0.9}
   "tacz:bayonet_6h3":
     type: MUZZLE
     extended-mag-level: 0
@@ -193,6 +296,11 @@ attachments:
   "tacz:deagle_golden_long_barrel":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.85}
+      effective_range: {addend: 5}
+      inaccuracy: {multiplier: 0.9}
+    silence: {distance-addend: -12, use-silence-sound: true}
   "tacz:extended_mag_1":
     type: EXTENDED_MAG
     extended-mag-level: 1
@@ -211,6 +319,8 @@ attachments:
   "tacz:grip_magpul_afg_2":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 1.1}
   "tacz:grip_osovets_black":
     type: GRIP
     extended-mag-level: 0
@@ -220,39 +330,74 @@ attachments:
   "tacz:grip_rk1_b25u":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 1.25}
+      inaccuracy: {multiplier: 0.48}
   "tacz:grip_rk6":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 0.88}
   "tacz:grip_se_5":
     type: GRIP
     extended-mag-level: 0
   "tacz:grip_td":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.88}
+      inaccuracy: {multiplier: 0.88}
   "tacz:grip_vertical_military":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.85}
   "tacz:grip_vertical_ranger":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 0.7}
+      sneak_inaccuracy: {multiplier: 0.75}
   "tacz:grip_vertical_talon":
     type: GRIP
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.8}
   "tacz:laser_compact":
     type: LASER
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.6}
+      inaccuracy: {multiplier: 0.7}
+      sneak_inaccuracy: {multiplier: 0.7}
   "tacz:laser_lopro":
     type: LASER
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.25}
+      inaccuracy: {multiplier: 0.75}
+      sneak_inaccuracy: {multiplier: 0.5}
   "tacz:laser_nightstick":
     type: LASER
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 0.6}
+      sneak_inaccuracy: {multiplier: 0.75}
   "tacz:laser_peq15":
     type: LASER
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.88}
+      sneak_inaccuracy: {multiplier: 0.5}
   "tacz:laser_peq6":
     type: LASER
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.5}
+      head_shot: {addend: 0.25}
+      inaccuracy: {multiplier: 0.5}
+      lie_inaccuracy: {multiplier: 0.75}
+      sneak_inaccuracy: {multiplier: 0.35}
   "tacz:light_extended_mag_1":
     type: EXTENDED_MAG
     extended-mag-level: 1
@@ -265,63 +410,129 @@ attachments:
   "tacz:muzzle_brake_cthulhu":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.9}
+      inaccuracy: {multiplier: 1.1}
   "tacz:muzzle_brake_cyclone_d2":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 1.1}
   "tacz:muzzle_brake_mastiff_sg":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 1.1}
+      inaccuracy: {multiplier: 1.25}
   "tacz:muzzle_brake_pioneer":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 1.15}
   "tacz:muzzle_brake_timeless50":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 0.6}
+      sneak_inaccuracy: {multiplier: 0.5}
   "tacz:muzzle_brake_trex":
     type: MUZZLE
     extended-mag-level: 0
   "tacz:muzzle_choke_sg":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.65}
+      inaccuracy: {multiplier: 0.65}
+      lie_inaccuracy: {multiplier: 0.65}
+      sneak_inaccuracy: {multiplier: 0.65}
   "tacz:muzzle_compensator_trident":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 0.85}
   "tacz:muzzle_silencer_knight_qd":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.75}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "tacz:muzzle_silencer_mirage":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      effective_range: {multiplier: 0.8}
+      head_shot: {multiplier: 1.25}
+      inaccuracy: {multiplier: 1.1}
+    silence: {distance-addend: -24, use-silence-sound: true}
   "tacz:muzzle_silencer_phantom_s1":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      effective_range: {multiplier: 1.5}
+      inaccuracy: {multiplier: 1.1}
+      rpm: {multiplier: 0.95}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "tacz:muzzle_silencer_ptilopsis":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      effective_range: {multiplier: 1.25}
+      inaccuracy: {multiplier: 0.8}
+    silence: {distance-addend: -24, use-silence-sound: true}
   "tacz:muzzle_silencer_sg":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.9}
+      effective_range: {multiplier: 1.5}
+      inaccuracy: {multiplier: 0.95}
+      rpm: {multiplier: 0.95}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "tacz:muzzle_silencer_ursus":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      effective_range: {multiplier: 1.2}
+      inaccuracy: {multiplier: 1.15}
+    silence: {distance-addend: -18, use-silence-sound: true}
   "tacz:muzzle_silencer_vulture":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      effective_range: {multiplier: 1.25}
+      head_shot: {addend: 0.25}
+      inaccuracy: {multiplier: 1.1}
+    silence: {distance-addend: -25, use-silence-sound: true}
   "tacz:muzzle_silencer_wraith":
     type: MUZZLE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.75}
+      ammo_speed: {multiplier: 1.2}
+      effective_range: {multiplier: 1.15}
+      head_shot: {addend: 0.25}
+    silence: {distance-addend: -20, use-silence-sound: true}
   "tacz:oem_stock_heavy":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.9}
   "tacz:oem_stock_light":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 1.1}
   "tacz:oem_stock_tactical":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 0.9}
   "tacz:scope_1873_6x":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.66}
   "tacz:scope_98k":
     type: SCOPE
     extended-mag-level: 0
@@ -334,18 +545,24 @@ attachments:
   "tacz:scope_contender":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.85}
   "tacz:scope_elcan_4x":
     type: SCOPE
     extended-mag-level: 0
   "tacz:scope_hamr":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.85}
   "tacz:scope_lpvo_1_6":
     type: SCOPE
     extended-mag-level: 0
   "tacz:scope_mk5hd":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.66}
   "tacz:scope_qmk152":
     type: SCOPE
     extended-mag-level: 0
@@ -355,9 +572,13 @@ attachments:
   "tacz:scope_standard_8x":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.75}
   "tacz:scope_vudu":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.9}
   "tacz:shotgun_extended_mag_1":
     type: EXTENDED_MAG
     extended-mag-level: 1
@@ -373,27 +594,39 @@ attachments:
   "tacz:sight_acro_pistol":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.95}
   "tacz:sight_acro_rifle":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.9}
   "tacz:sight_coyote":
     type: SCOPE
     extended-mag-level: 0
   "tacz:sight_deltapoint_pistol":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.95}
   "tacz:sight_deltapoint_rifle":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.95}
   "tacz:sight_exp3":
     type: SCOPE
     extended-mag-level: 0
   "tacz:sight_fastfire_pistol":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.95}
   "tacz:sight_fastfire_rifle":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.95}
   "tacz:sight_okp7":
     type: SCOPE
     extended-mag-level: 0
@@ -403,9 +636,13 @@ attachments:
   "tacz:sight_pk06_pistol":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.95}
   "tacz:sight_pk06_rifle":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.95}
   "tacz:sight_rmr_dot":
     type: SCOPE
     extended-mag-level: 0
@@ -436,12 +673,19 @@ attachments:
   "tacz:stock_ak12":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.9}
   "tacz:stock_carbon_bone_c5":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 1.1}
   "tacz:stock_heavy_spas_12":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.7}
+      inaccuracy: {multiplier: 0.9}
   "tacz:stock_hk_slim_line":
     type: STOCK
     extended-mag-level: 0
@@ -451,36 +695,57 @@ attachments:
   "tacz:stock_militech_b5":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 0.87}
   "tacz:stock_moe":
     type: STOCK
     extended-mag-level: 0
   "tacz:stock_ripstock":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      aim_inaccuracy: {multiplier: 1.05}
   "tacz:stock_sba3":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 0.78}
   "tacz:stock_tactical_ar":
     type: STOCK
     extended-mag-level: 0
   "tacz:stock_tactical_spas_12":
     type: STOCK
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {multiplier: 0.7}
   "vvip:ammo_mod_vvip":
     type: EXTENDED_MAG
     extended-mag-level: 0
+    modifiers:
+      armor_ignore: {addend: 1}
+      damage: {addend: 10, percent: 0.38}
+      head_shot: {addend: 0.8}
+      inaccuracy: {addend: -3}
   "vvip:scope_awmtl":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -1}
   "vvip:scope_huimie":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -1}
   "vvipx:scope_huanshen":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -1}
   "vvipx:scope_xs":
     type: SCOPE
     extended-mag-level: 0
+    modifiers:
+      inaccuracy: {addend: -1}
 guns:
   "bluearchive:ako":
     types: [EXTENDED_MAG, MUZZLE, SCOPE]
@@ -598,10 +863,16 @@ guns:
     types: []
     compatible: []
     extended-mag-capacities: [45, 50, 60]
+    exclusive:
+      "tacz:scope_standard_8x":
+        extended-mag-level: 0
+        modifiers:
+          inaccuracy: {addend: -0.4}
   "cs2_wt:awp":
     types: []
     compatible: []
     extended-mag-capacities: [11, 12, 13]
+    builtin: {SCOPE: "cs2_wt:scope_awp"}
   "cs2_wt:deagle":
     types: []
     compatible: []
@@ -610,6 +881,11 @@ guns:
     types: []
     compatible: []
     extended-mag-capacities: [45, 50, 60]
+    exclusive:
+      "tacz:scope_standard_8x":
+        extended-mag-level: 0
+        modifiers:
+          inaccuracy: {addend: -0.4}
   "cs2_wt:glock_18":
     types: []
     compatible: []
@@ -618,6 +894,12 @@ guns:
     types: []
     compatible: []
     extended-mag-capacities: [45, 50, 60]
+    builtin: {MUZZLE: "tacz:muzzle_silencer_phantom_s1"}
+    exclusive:
+      "tacz:scope_standard_8x":
+        extended-mag-level: 0
+        modifiers:
+          inaccuracy: {addend: -0.4}
   "cs2_wt:mac10":
     types: [EXTENDED_MAG, MUZZLE, STOCK]
     compatible: []
@@ -626,11 +908,11 @@ guns:
     types: [MUZZLE]
     compatible: []
     extended-mag-capacities: []
-  "cs2_wt:nova":
-    types: [MUZZLE]
+  "cs2_wt:mp9":
+    types: []
     compatible: []
-    extended-mag-capacities: []
-  "cs2_wt:xm1014":
+    extended-mag-capacities: [35, 40, 45]
+  "cs2_wt:nova":
     types: [MUZZLE]
     compatible: []
     extended-mag-capacities: []
@@ -638,14 +920,19 @@ guns:
     types: [MUZZLE]
     compatible: []
     extended-mag-capacities: []
-  "cs2_wt:mp9":
-    types: []
-    compatible: []
-    extended-mag-capacities: [35, 40, 45]
+    exclusive:
+      "tacz:oem_stock_tactical":
+        extended-mag-level: 0
+        modifiers:
+          inaccuracy: {addend: -0.125}
   "cs2_wt:usp":
     types: [MUZZLE]
     compatible: []
     extended-mag-capacities: [15, 16, 19]
+  "cs2_wt:xm1014":
+    types: [MUZZLE]
+    compatible: []
+    extended-mag-capacities: []
   "cs2guns:ak47_bamboo":
     types: []
     compatible: ["bluearchive:muzzle_fuuka", "bluearchive:muzzle_miyako", "bluearchive:muzzle_wakamo", "bluearchive:scope_fuuka", "bluearchive:scope_kurumi", "bluearchive:scope_makoto", "bluearchive:scope_miyako", "bluearchive:scope_miyuu", "bluearchive:scope_niko", "bluearchive:scope_noa", "bluearchive:scope_otogi", "bluearchive:scope_serika", "bluearchive:scope_shiroko", "bluearchive:scope_toki", "bluearchive:scope_yukino", "lradd:muzzle_s_c784", "lradd:nsic_sight", "lradd:scope_holosun", "lradd:scope_re", "lradd:scope_strikefire2", "lradd:sight_holosun_reddot", "lradd:sight_romeo1", "tacz:ammo_mod_fmj", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:bayonet_6h3", "tacz:extended_mag_1", "tacz:extended_mag_2", "tacz:extended_mag_3", "tacz:muzzle_brake_cthulhu", "tacz:muzzle_brake_cyclone_d2", "tacz:muzzle_brake_pioneer", "tacz:muzzle_brake_trex", "tacz:muzzle_compensator_trident", "tacz:muzzle_silencer_knight_qd", "tacz:muzzle_silencer_phantom_s1", "tacz:muzzle_silencer_ursus", "tacz:oem_stock_heavy", "tacz:oem_stock_light", "tacz:oem_stock_tactical", "tacz:scope_acog_ta31", "tacz:scope_elcan_4x", "tacz:scope_hamr", "tacz:scope_lpvo_1_6", "tacz:scope_mk5hd", "tacz:scope_qmk152", "tacz:scope_standard_8x", "tacz:scope_vudu", "tacz:sight_552", "tacz:sight_acro_rifle", "tacz:sight_coyote", "tacz:sight_deltapoint_rifle", "tacz:sight_exp3", "tacz:sight_fastfire_rifle", "tacz:sight_okp7", "tacz:sight_pk06_rifle", "tacz:sight_srs_02", "tacz:sight_t2", "tacz:sight_uh1", "tacz:stock_ak12", "tacz:stock_carbon_bone_c5", "tacz:stock_hk_slim_line", "tacz:stock_m4ss", "tacz:stock_militech_b5", "tacz:stock_moe", "tacz:stock_ripstock", "tacz:stock_sba3", "tacz:stock_tactical_ar", "vvip:ammo_mod_vvip"]
@@ -730,30 +1017,37 @@ guns:
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_black"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_black"}
   "cs2guns:awp_erximofu":
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_erximofu"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_erximofu"}
   "cs2guns:awp_hsmy":
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_black"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_black"}
   "cs2guns:awp_leiji":
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_black"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_black"}
   "cs2guns:awp_longju":
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_dragon_lore"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_dragon_lore"}
   "cs2guns:awp_longju_gold":
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_dragon_lore"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_dragon_lore"}
   "cs2guns:awp_maomaogougou":
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_black"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_black"}
   "cs2guns:deagle_fire":
     types: [EXTENDED_MAG, MUZZLE, SCOPE]
     compatible: ["tacz:ammo_mod_fmj", "tacz:ammo_mod_he", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:laser_compact", "tacz:laser_nightstick", "tacz:light_extended_mag_1", "tacz:light_extended_mag_2", "tacz:light_extended_mag_3", "tacz:muzzle_silencer_mirage", "tacz:muzzle_silencer_ptilopsis", "tacz:muzzle_silencer_wraith", "tacz:scope_contender", "tacz:sight_t1", "vvip:ammo_mod_vvip"]
@@ -1002,14 +1296,17 @@ guns:
     types: [SCOPE]
     compatible: ["mcs2:awp_scope"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope"}
   "mcs2:cs_awp_dragon_lore":
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_dragon_lore"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_dragon_lore"}
   "mcs2:cs_awp_fade":
     types: [SCOPE]
     compatible: ["mcs2:awp_scope_black"]
     extended-mag-capacities: []
+    builtin: {SCOPE: "mcs2:awp_scope_black"}
   "mcs2:cs_m4a1s":
     types: [MUZZLE]
     compatible: ["mcs2:m4a1s_silencer"]
@@ -1082,6 +1379,7 @@ guns:
     types: [EXTENDED_MAG, LASER, MUZZLE, SCOPE]
     compatible: ["bluearchive:muzzle_fuuka", "bluearchive:muzzle_miyako", "bluearchive:muzzle_wakamo", "bluearchive:scope_fuuka", "bluearchive:scope_kurumi", "bluearchive:scope_makoto", "bluearchive:scope_miyako", "bluearchive:scope_miyuu", "bluearchive:scope_niko", "bluearchive:scope_noa", "bluearchive:scope_otogi", "bluearchive:scope_serika", "bluearchive:scope_shiroko", "bluearchive:scope_toki", "bluearchive:scope_yukino", "lradd:muzzle_s_c784", "lradd:nsic_sight", "lradd:scope_holosun", "lradd:scope_re", "lradd:scope_strikefire2", "lradd:sight_holosun_reddot", "lradd:sight_romeo1", "tacz:ammo_mod_fmj", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:bayonet_m9", "tacz:extended_mag_1", "tacz:extended_mag_2", "tacz:extended_mag_3", "tacz:laser_lopro", "tacz:laser_peq15", "tacz:muzzle_brake_cthulhu", "tacz:muzzle_brake_cyclone_d2", "tacz:muzzle_brake_pioneer", "tacz:muzzle_brake_trex", "tacz:muzzle_compensator_trident", "tacz:muzzle_silencer_knight_qd", "tacz:muzzle_silencer_phantom_s1", "tacz:muzzle_silencer_ursus", "tacz:scope_acog_ta31", "tacz:scope_aug_default", "tacz:scope_elcan_4x", "tacz:scope_hamr", "tacz:scope_lpvo_1_6", "tacz:scope_mk5hd", "tacz:scope_qmk152", "tacz:scope_standard_8x", "tacz:scope_vudu", "tacz:sight_552", "tacz:sight_acro_rifle", "tacz:sight_coyote", "tacz:sight_deltapoint_rifle", "tacz:sight_exp3", "tacz:sight_fastfire_rifle", "tacz:sight_okp7", "tacz:sight_pk06_rifle", "tacz:sight_srs_02", "tacz:sight_t2", "tacz:sight_uh1", "vvip:ammo_mod_vvip"]
     extended-mag-capacities: [34, 39, 50]
+    builtin: {SCOPE: "tacz:scope_aug_default"}
   "tacz:b93r":
     types: [EXTENDED_MAG, MUZZLE, SCOPE]
     compatible: ["tacz:ammo_mod_fmj", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:light_extended_mag_1", "tacz:light_extended_mag_2", "tacz:light_extended_mag_3", "tacz:muzzle_silencer_mirage", "tacz:muzzle_silencer_ptilopsis", "tacz:muzzle_silencer_wraith", "tacz:sight_acro_pistol", "tacz:sight_deltapoint_pistol", "tacz:sight_fastfire_pistol", "tacz:sight_pk06_pistol", "tacz:sight_rmr_dot", "tacz:sight_sro_dot", "vvip:ammo_mod_vvip"]
@@ -1098,6 +1396,11 @@ guns:
     types: [EXTENDED_MAG, STOCK]
     compatible: ["tacz:ammo_mod_fmj", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:ammo_mod_slug", "tacz:oem_stock_tactical", "vvip:ammo_mod_vvip"]
     extended-mag-capacities: []
+    exclusive:
+      "tacz:oem_stock_tactical":
+        extended-mag-level: 0
+        modifiers:
+          inaccuracy: {addend: -0.125}
   "tacz:deagle":
     types: [EXTENDED_MAG, LASER, MUZZLE, SCOPE]
     compatible: ["tacz:ammo_mod_fmj", "tacz:ammo_mod_he", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:laser_compact", "tacz:laser_nightstick", "tacz:light_extended_mag_1", "tacz:light_extended_mag_2", "tacz:light_extended_mag_3", "tacz:muzzle_silencer_mirage", "tacz:muzzle_silencer_ptilopsis", "tacz:muzzle_silencer_wraith", "tacz:scope_contender", "tacz:sight_t1", "vvip:ammo_mod_vvip"]
@@ -1202,6 +1505,7 @@ guns:
     types: [LASER, MUZZLE, SCOPE]
     compatible: ["bluearchive:muzzle_fuuka", "bluearchive:muzzle_miyako", "bluearchive:muzzle_wakamo", "lradd:muzzle_s_c784", "tacz:ammo_mod_fmj", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:laser_compact", "tacz:laser_nightstick", "tacz:muzzle_brake_cthulhu", "tacz:muzzle_brake_cyclone_d2", "tacz:muzzle_brake_pioneer", "tacz:muzzle_brake_trex", "tacz:muzzle_compensator_trident", "tacz:muzzle_silencer_knight_qd", "tacz:muzzle_silencer_mirage", "tacz:muzzle_silencer_phantom_s1", "tacz:muzzle_silencer_ptilopsis", "tacz:muzzle_silencer_ursus", "tacz:muzzle_silencer_wraith", "tacz:scope_acog_ta31", "tacz:scope_contender", "tacz:scope_elcan_4x", "tacz:scope_lpvo_1_6", "tacz:scope_standard_8x", "tacz:sight_552", "tacz:sight_acro_pistol", "tacz:sight_coyote", "tacz:sight_deltapoint_pistol", "tacz:sight_exp3", "tacz:sight_fastfire_pistol", "tacz:sight_p90", "tacz:sight_pk06_pistol", "tacz:sight_rmr_dot", "tacz:sight_sro_dot", "tacz:sight_t2", "tacz:sight_uh1", "vvip:ammo_mod_vvip"]
     extended-mag-capacities: [35, 45, 50]
+    builtin: {SCOPE: "tacz:sight_p90"}
   "tacz:qbz_191":
     types: [EXTENDED_MAG, GRIP, LASER, MUZZLE, SCOPE, STOCK]
     compatible: ["bluearchive:grip_fuuka", "bluearchive:grip_kurumi", "bluearchive:grip_otogi", "bluearchive:grip_shiroko", "bluearchive:grip_yukino", "bluearchive:muzzle_fuuka", "bluearchive:muzzle_miyako", "bluearchive:muzzle_wakamo", "bluearchive:scope_fuuka", "bluearchive:scope_kurumi", "bluearchive:scope_makoto", "bluearchive:scope_miyako", "bluearchive:scope_miyuu", "bluearchive:scope_niko", "bluearchive:scope_noa", "bluearchive:scope_otogi", "bluearchive:scope_serika", "bluearchive:scope_shiroko", "bluearchive:scope_toki", "bluearchive:scope_yukino", "lradd:grip_bipod", "lradd:grip_cqr_g2", "lradd:grip_vg1", "lradd:muzzle_s_c784", "lradd:nsic_sight", "lradd:scope_holosun", "lradd:scope_re", "lradd:scope_strikefire2", "lradd:sight_holosun_reddot", "lradd:sight_romeo1", "tacz:ammo_mod_fmj", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:extended_mag_1", "tacz:extended_mag_2", "tacz:extended_mag_3", "tacz:grip_cobra", "tacz:grip_cqr", "tacz:grip_magpul_afg_2", "tacz:grip_osovets_black", "tacz:grip_rk0", "tacz:grip_rk1_b25u", "tacz:grip_rk6", "tacz:grip_se_5", "tacz:grip_td", "tacz:grip_vertical_military", "tacz:grip_vertical_ranger", "tacz:grip_vertical_talon", "tacz:laser_compact", "tacz:laser_lopro", "tacz:laser_nightstick", "tacz:laser_peq15", "tacz:muzzle_brake_cthulhu", "tacz:muzzle_brake_cyclone_d2", "tacz:muzzle_brake_pioneer", "tacz:muzzle_brake_trex", "tacz:muzzle_compensator_trident", "tacz:muzzle_silencer_knight_qd", "tacz:muzzle_silencer_phantom_s1", "tacz:muzzle_silencer_ursus", "tacz:scope_acog_ta31", "tacz:scope_elcan_4x", "tacz:scope_hamr", "tacz:scope_lpvo_1_6", "tacz:scope_mk5hd", "tacz:scope_qmk152", "tacz:scope_standard_8x", "tacz:scope_vudu", "tacz:sight_552", "tacz:sight_acro_rifle", "tacz:sight_coyote", "tacz:sight_deltapoint_rifle", "tacz:sight_exp3", "tacz:sight_fastfire_rifle", "tacz:sight_okp7", "tacz:sight_pk06_rifle", "tacz:sight_srs_02", "tacz:sight_t2", "tacz:sight_uh1", "tacz:stock_ak12", "tacz:stock_carbon_bone_c5", "tacz:stock_hk_slim_line", "tacz:stock_m4ss", "tacz:stock_militech_b5", "tacz:stock_moe", "tacz:stock_ripstock", "tacz:stock_sba3", "tacz:stock_tactical_ar", "vvip:ammo_mod_vvip"]
@@ -1222,6 +1526,9 @@ guns:
     types: [EXTENDED_MAG, GRIP, LASER, MUZZLE, SCOPE, STOCK]
     compatible: ["bluearchive:grip_fuuka", "bluearchive:grip_kurumi", "bluearchive:grip_otogi", "bluearchive:grip_shiroko", "bluearchive:grip_yukino", "bluearchive:muzzle_fuuka", "bluearchive:muzzle_miyako", "bluearchive:muzzle_wakamo", "bluearchive:scope_fuuka", "bluearchive:scope_kurumi", "bluearchive:scope_makoto", "bluearchive:scope_miyako", "bluearchive:scope_miyuu", "bluearchive:scope_niko", "bluearchive:scope_noa", "bluearchive:scope_otogi", "bluearchive:scope_serika", "bluearchive:scope_shiroko", "bluearchive:scope_toki", "bluearchive:scope_yukino", "lradd:grip_bipod", "lradd:grip_cqr_g2", "lradd:grip_vg1", "lradd:muzzle_s_c784", "lradd:nsic_sight", "lradd:scope_holosun", "lradd:scope_re", "lradd:scope_strikefire2", "lradd:sight_holosun_reddot", "lradd:sight_romeo1", "tacz:ammo_mod_fmj", "tacz:ammo_mod_he", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:extended_mag_1", "tacz:extended_mag_2", "tacz:extended_mag_3", "tacz:grip_cobra", "tacz:grip_cqr", "tacz:grip_magpul_afg_2", "tacz:grip_osovets_black", "tacz:grip_rk0", "tacz:grip_rk1_b25u", "tacz:grip_rk6", "tacz:grip_se_5", "tacz:grip_td", "tacz:grip_vertical_military", "tacz:grip_vertical_ranger", "tacz:grip_vertical_talon", "tacz:laser_compact", "tacz:laser_lopro", "tacz:laser_nightstick", "tacz:laser_peq15", "tacz:muzzle_brake_cthulhu", "tacz:muzzle_brake_cyclone_d2", "tacz:muzzle_brake_pioneer", "tacz:muzzle_brake_trex", "tacz:muzzle_compensator_trident", "tacz:muzzle_silencer_knight_qd", "tacz:muzzle_silencer_phantom_s1", "tacz:muzzle_silencer_ursus", "tacz:scope_acog_ta31", "tacz:scope_elcan_4x", "tacz:scope_hamr", "tacz:scope_lpvo_1_6", "tacz:scope_mk5hd", "tacz:scope_qmk152", "tacz:scope_standard_8x", "tacz:scope_vudu", "tacz:sight_552", "tacz:sight_acro_rifle", "tacz:sight_coyote", "tacz:sight_deltapoint_rifle", "tacz:sight_exp3", "tacz:sight_fastfire_rifle", "tacz:sight_okp7", "tacz:sight_pk06_rifle", "tacz:sight_srs_02", "tacz:sight_t2", "tacz:sight_uh1", "tacz:stock_ak12", "tacz:stock_carbon_bone_c5", "tacz:stock_hk_slim_line", "tacz:stock_m4ss", "tacz:stock_militech_b5", "tacz:stock_moe", "tacz:stock_ripstock", "tacz:stock_sba3", "tacz:stock_tactical_ar", "vvip:ammo_mod_vvip"]
     extended-mag-capacities: [25, 30, 40]
+    exclusive:
+      "tacz:scope_standard_8x":
+        extended-mag-level: 0
   "tacz:scar_l":
     types: [EXTENDED_MAG, GRIP, LASER, MUZZLE, SCOPE, STOCK]
     compatible: ["bluearchive:grip_fuuka", "bluearchive:grip_kurumi", "bluearchive:grip_otogi", "bluearchive:grip_shiroko", "bluearchive:grip_yukino", "bluearchive:muzzle_fuuka", "bluearchive:muzzle_miyako", "bluearchive:muzzle_wakamo", "bluearchive:scope_fuuka", "bluearchive:scope_kurumi", "bluearchive:scope_makoto", "bluearchive:scope_miyako", "bluearchive:scope_miyuu", "bluearchive:scope_niko", "bluearchive:scope_noa", "bluearchive:scope_otogi", "bluearchive:scope_serika", "bluearchive:scope_shiroko", "bluearchive:scope_toki", "bluearchive:scope_yukino", "lradd:grip_bipod", "lradd:grip_cqr_g2", "lradd:grip_vg1", "lradd:muzzle_s_c784", "lradd:nsic_sight", "lradd:scope_holosun", "lradd:scope_re", "lradd:scope_strikefire2", "lradd:sight_holosun_reddot", "lradd:sight_romeo1", "tacz:ammo_mod_fmj", "tacz:ammo_mod_hp", "tacz:ammo_mod_i", "tacz:extended_mag_1", "tacz:extended_mag_2", "tacz:extended_mag_3", "tacz:grip_cobra", "tacz:grip_cqr", "tacz:grip_magpul_afg_2", "tacz:grip_osovets_black", "tacz:grip_rk0", "tacz:grip_rk1_b25u", "tacz:grip_rk6", "tacz:grip_se_5", "tacz:grip_td", "tacz:grip_vertical_military", "tacz:grip_vertical_ranger", "tacz:grip_vertical_talon", "tacz:laser_compact", "tacz:laser_lopro", "tacz:laser_nightstick", "tacz:laser_peq15", "tacz:muzzle_brake_cthulhu", "tacz:muzzle_brake_cyclone_d2", "tacz:muzzle_brake_pioneer", "tacz:muzzle_brake_trex", "tacz:muzzle_compensator_trident", "tacz:muzzle_silencer_knight_qd", "tacz:muzzle_silencer_phantom_s1", "tacz:muzzle_silencer_ursus", "tacz:scope_acog_ta31", "tacz:scope_elcan_4x", "tacz:scope_hamr", "tacz:scope_lpvo_1_6", "tacz:scope_mk5hd", "tacz:scope_qmk152", "tacz:scope_standard_8x", "tacz:scope_vudu", "tacz:sight_552", "tacz:sight_acro_rifle", "tacz:sight_coyote", "tacz:sight_deltapoint_rifle", "tacz:sight_exp3", "tacz:sight_fastfire_rifle", "tacz:sight_okp7", "tacz:sight_pk06_rifle", "tacz:sight_srs_02", "tacz:sight_t2", "tacz:sight_uh1", "tacz:stock_ak12", "tacz:stock_carbon_bone_c5", "tacz:stock_hk_slim_line", "tacz:stock_m4ss", "tacz:stock_militech_b5", "tacz:stock_moe", "tacz:stock_ripstock", "tacz:stock_sba3", "tacz:stock_tactical_ar", "vvip:ammo_mod_vvip"]

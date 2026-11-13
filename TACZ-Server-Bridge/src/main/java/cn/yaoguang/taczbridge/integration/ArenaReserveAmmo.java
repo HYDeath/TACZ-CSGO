@@ -3,11 +3,29 @@ package cn.yaoguang.taczbridge.integration;
 import java.util.HashMap;
 import java.util.Map;
 
-/** CSGO kit spare-ammo policy: two extra magazines, never for knives. */
+/**
+ * CSGO kit ammo. A gun that maps to a CS2 weapon gets the CS2 magazine size and
+ * reserve ammo; any other gun keeps its pack magazine and two spare magazines.
+ * Knives and the Zeus get none.
+ */
 public final class ArenaReserveAmmo {
     public static final int SPARE_MAGAZINES = 2;
 
-    public record GunNeed(String gunId, String ammoId, int magazineSize) {}
+    public record GunNeed(String gunId, String ammoId, int magazineSize, int reserveRounds) {
+        public GunNeed(String gunId, String ammoId, int magazineSize) {
+            this(gunId, ammoId, magazineSize, spareRounds(magazineSize));
+        }
+    }
+
+    /** Magazine size in a match: the CS2 one when the gun maps to a CS2 weapon. */
+    public static int magazine(cn.yaoguang.taczbridge.cs2data.Cs2WeaponDefinition cs2, int packCapacity) {
+        return cs2 != null && cs2.magazine > 0 ? cs2.magazine : packCapacity;
+    }
+
+    /** Reserve ammo in a match: the CS2 one when known, else two magazines. */
+    public static int reserve(cn.yaoguang.taczbridge.cs2data.Cs2WeaponDefinition cs2, int magazineSize) {
+        return cs2 != null && cs2.reserveAmmo > 0 ? cs2.reserveAmmo : spareRounds(magazineSize);
+    }
 
     private ArenaReserveAmmo() {}
 
@@ -32,7 +50,7 @@ public final class ArenaReserveAmmo {
         for (GunNeed gun : guns) {
             if (gun == null || !needed(gun.gunId(), gun.magazineSize())) continue;
             if (gun.ammoId() == null || gun.ammoId().isBlank()) continue;
-            targets.merge(gun.ammoId(), spareRounds(gun.magazineSize()), Integer::sum);
+            targets.merge(gun.ammoId(), Math.max(0, gun.reserveRounds()), Integer::sum);
         }
         return targets;
     }

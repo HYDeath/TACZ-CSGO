@@ -30,6 +30,9 @@ public final class Cs2WeaponDefinition {
     public final Double firePrimary;
     public final Double fireSecondary;
     public final double maxRangeCsUnits;
+    /** CS2 magazine size and reserve ammo; 0 when the weapon file does not give them. */
+    public int magazine;
+    public int reserveAmmo;
 
     public Cs2WeaponDefinition(
             String id, String category, String altFireKind,

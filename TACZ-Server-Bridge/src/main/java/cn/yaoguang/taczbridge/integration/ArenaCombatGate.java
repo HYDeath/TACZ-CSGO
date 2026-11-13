@@ -63,11 +63,33 @@ public final class ArenaCombatGate implements CombatGate {
                 plugin.getLogger().info("[TaczBridge] Arena denied " + kind + " damage "
                         + attacker.getName() + " -> " + victim.getName());
             }
+            if (allowed) noteDamageKind(attacker, victim, kind);
             return allowed;
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.WARNING,
                     "[TaczBridge] Arena damage authorization failed; damage denied", e);
             return false;
+        }
+    }
+
+    /**
+     * Tells Arena's economy what is about to hurt the victim, so a grenade or
+     * knife kill is paid as one whatever the killer holds by then.
+     */
+    private void noteDamageKind(Player attacker, Player victim, DamageKind kind) {
+        try {
+            var hint = switch (kind) {
+                case GUN -> cn.yaoguang.csgoarena.economy.DamageKindHint.Kind.GUN;
+                case MELEE -> cn.yaoguang.csgoarena.economy.DamageKindHint.Kind.KNIFE;
+                case GRENADE -> cn.yaoguang.csgoarena.economy.DamageKindHint.Kind.GRENADE;
+                default -> null;
+            };
+            if (hint != null) {
+                cn.yaoguang.csgoarena.economy.DamageKindHint.mark(
+                        victim.getUniqueId(), attacker.getUniqueId(), hint);
+            }
+        } catch (LinkageError olderArena) {
+            // An Arena build without the hint keeps paying by the held weapon.
         }
     }
 

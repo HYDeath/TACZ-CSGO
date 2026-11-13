@@ -8,13 +8,22 @@ version = '1.1.0'
 base {
     archivesName = 'YG-TACZServerBridge'
 }
-// Non-ASCII path workaround — same issue as TACZProtect. See build.sh for the full explanation.
-layout.buildDirectory = file('C:/gbuild/tacz-server-bridge')
+// Non-ASCII path workaround (Windows only, see build.sh): pass -PasciiBuildDir=C:/gbuild.
+// Elsewhere the default ./build is fine.
+def asciiBuildDir = providers.gradleProperty('asciiBuildDir').orNull
+if (asciiBuildDir) {
+    layout.buildDirectory = file("${asciiBuildDir}/tacz-server-bridge")
+}
 
 def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orElse(
         'E:/Minecraft - 服务端/测试服务器-folia/libraries/io/nanachiyo0721/shiroha-api/26.3.local-SNAPSHOT/shiroha-api-26.3.local-SNAPSHOT.jar')
+// YG-CSGOArena 的 jar：-PcsgoArenaApiJar=... > 相邻工程的 build/libs > 旧的 Windows 构建目录。
+// 先在 ../YG-CSGOArena 里跑一次 ./gradlew jar。
+def siblingArenaJar = file('../YG-CSGOArena/build/libs/YG-CSGOArena-1.1.0.jar')
 def csgoArenaApiJar = providers.gradleProperty('csgoArenaApiJar').orElse(
-        'C:/gbuild/yg-csgoarena/libs/YG-CSGOArena-1.1.0.jar')
+        asciiBuildDir ? "${asciiBuildDir}/yg-csgoarena/libs/YG-CSGOArena-1.1.0.jar"
+                : siblingArenaJar.exists() ? siblingArenaJar.path
+                : 'C:/gbuild/yg-csgoarena/libs/YG-CSGOArena-1.1.0.jar')
 def protocolLibJar = providers.gradleProperty('protocolLibJar').orElse(
         'E:/开发项目/瑶光/CSGO专属/Server/plugins/[前置]ProtocolLib.jar')
 
@@ -25,15 +34,36 @@ java {
 repositories {
     mavenCentral()
     maven { url = uri('https://repo.papermc.io/repository/maven-public/') }
+    maven { url = uri('https://repo.dmulloy2.net/repository/public/') }
 }
+
+// 服务端 API：-PserverApiJar=<本地 jar>（Windows 构建机上的自建 Folia 分支）优先；
+// 没给或文件不存在时退回 Paper 官方仓库的同版本 API，这样任何机器都能编译和跑单测。
+def paperApiVersion = providers.gradleProperty('paperApiVersion').orElse('26.3.build.249-stable').get()
+def serverApiFile = file(serverApiJar.get())
+def useLocalServerApi = serverApiFile.exists()
+if (!useLocalServerApi) {
+    logger.lifecycle("[build] serverApiJar not found (${serverApiFile}); using io.papermc.paper:paper-api:${paperApiVersion}")
+}
+
+def protocolLibFile = file(protocolLibJar.get())
+def useLocalProtocolLib = protocolLibFile.exists()
 
 // testImplementation extends compileOnly so API types are available in tests
 configurations { testImplementation.extendsFrom compileOnly }
 
 dependencies {
-    compileOnly files(serverApiJar)
+    if (useLocalServerApi) {
+        compileOnly files(serverApiFile)
+    } else {
+        compileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
+    }
     compileOnly files(csgoArenaApiJar)
-    compileOnly files(protocolLibJar)
+    if (useLocalProtocolLib) {
+        compileOnly files(protocolLibFile)
+    } else {
+        compileOnly('com.comphenix.protocol:ProtocolLib:5.3.0') { transitive = false }
+    }
     testImplementation files(csgoArenaApiJar)
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

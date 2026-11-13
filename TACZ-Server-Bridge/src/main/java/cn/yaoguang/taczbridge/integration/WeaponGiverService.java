@@ -46,7 +46,8 @@ public final class WeaponGiverService implements WeaponGiverPort {
 
     private MutationResult giveCreatedGun(Player player, String gunId, int hotbarSlot) {
         GunAmmoStore.Profile profile = plugin.getAmmoStore().get(gunId);
-        int ammo = (profile != null) ? profile.capacity() : 30;
+        int ammo = ArenaReserveAmmo.magazine(plugin.getCs2Weapons().resolveGun(gunId),
+                (profile != null) ? profile.capacity() : 30);
         String fireMode = profile == null ? "AUTO" : profile.defaultFireMode();
         float cmd = (float) plugin.getGunRegistry().getCustomModelData(gunId);
         ItemStack item = createArenaGun(gunId, ammo, fireMode, cmd);
@@ -75,18 +76,19 @@ public final class WeaponGiverService implements WeaponGiverPort {
                 new ProxyItemReader.AttachmentState(scopeId, ProxyGunFactory.attachmentItemSnbt(scopeId)));
         ProxyItemReader.ProxyState state = new ProxyItemReader.ProxyState(
                 gunId, UUID.randomUUID().toString(), ammo, fireMode, false, null, false, attachments);
-        return ProxyGunFactory.create(state, cmd, 1);
+        return ProxyGunFactory.create(ProxyGunFactory.withBuiltins(state), cmd, 1);
     }
 
     /**
-     * CSGO loadout: magazine in the gun plus two spare magazines as ammo proxies.
+     * CSGO loadout: magazine in the gun plus its reserve as ammo proxies (the CS2
+     * reserve for a CS2 weapon, two magazines otherwise).
      * Knives and unresolved gun ids get no reserve ammo.
      */
     private void giveReserveMagazines(Player player, String gunId, int magazineSize) {
         if (!ArenaReserveAmmo.needed(gunId, magazineSize)) return;
         String ammoId = plugin.getAmmoStore().getAmmoId(gunId);
         if (ammoId == null || ammoId.isBlank()) return;
-        int remaining = magazineSize * ArenaReserveAmmo.SPARE_MAGAZINES;
+        int remaining = ArenaReserveAmmo.reserve(plugin.getCs2Weapons().resolveGun(gunId), magazineSize);
         while (remaining > 0) {
             int stack = Math.min(64, remaining);
             ItemStack reserve = ProxyGunFactory.createAmmo(ammoId, stack);
@@ -168,11 +170,13 @@ public final class WeaponGiverService implements WeaponGiverPort {
         if (state == null) return null;
         String gunId = state.gunId();
         GunAmmoStore.Profile profile = plugin.getAmmoStore().get(gunId);
-        int capacity = profile != null ? profile.capacity() : 30;
+        var cs2 = plugin.getCs2Weapons().resolveGun(gunId);
+        int capacity = ArenaReserveAmmo.magazine(cs2, profile != null ? profile.capacity() : 30);
         if (!ArenaReserveAmmo.needed(gunId, capacity)) return null;
         String ammoId = plugin.getAmmoStore().getAmmoId(gunId);
         if (ammoId != null && !ammoId.isBlank()) {
-            guns.add(new ArenaReserveAmmo.GunNeed(gunId, ammoId, capacity));
+            guns.add(new ArenaReserveAmmo.GunNeed(gunId, ammoId, capacity,
+                    ArenaReserveAmmo.reserve(cs2, capacity)));
         }
         float cmd = plugin.getGunRegistry().getCustomModelData(gunId);
         ProxyItemReader.ProxyState updated = new ProxyItemReader.ProxyState(

@@ -69,6 +69,28 @@ public final class GunDamageResolver {
             this.frontHalfAngle = Math.max(0.0, Math.min(180.0, frontHalfAngle));
         }
 
+        /**
+         * This profile with the gun's installed attachments applied, the way the mod's
+         * {@code AttachmentCacheProperty} does it: damage (every falloff step), head-shot
+         * multiplier, armor ignore, pierce, per-stance inaccuracy, and the first falloff
+         * distance (effective range).
+         */
+        public Profile withAttachments(cn.yaoguang.taczbridge.item.AttachmentEffects effects) {
+            if (effects == null || effects.isEmpty()) return this;
+            double[] nextDist = adjustDist.clone();
+            double[] nextDmg = new double[adjustDmg.length];
+            for (int i = 0; i < adjustDmg.length; i++) nextDmg[i] = effects.damage(adjustDmg[i]);
+            // A negative distance is the open-ended last step; it has no range to stretch.
+            if (nextDist.length > 0 && nextDist[0] >= 0) nextDist[0] = effects.effectiveRange(nextDist[0]);
+            return new Profile(effects.damage(baseDamage), effects.headShotMultiplier(headMultiplier),
+                    chestMultiplier, stomachMultiplier, limbMultiplier,
+                    effects.armorIgnore(armorIgnore), pellets, effects.pierce(pierce),
+                    effects.hipInaccuracy(standInaccuracy), effects.hipInaccuracy(moveInaccuracy),
+                    effects.sneakInaccuracy(sneakInaccuracy), effects.lieInaccuracy(lieInaccuracy),
+                    effects.aimInaccuracy(aimInaccuracy), nextDist, nextDmg,
+                    shieldPolicy, shieldDurabilityDamage, frontHalfAngle);
+        }
+
         public double damageAtDistance(double distance) {
             if (adjustDist.length == 0) return baseDamage;
             for (int i = 0; i < adjustDist.length; i++) {
