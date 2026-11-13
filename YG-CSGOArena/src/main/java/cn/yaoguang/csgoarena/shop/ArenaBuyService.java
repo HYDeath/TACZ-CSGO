@@ -154,6 +154,11 @@ public final class ArenaBuyService implements ArenaBuyPort {
 
         var economy = session.matchEconomy();
         int price = entry.price();
+        if (slot == LoadoutSlot.ARMOR) {
+            price = LoadoutReplacePolicy.armorPrice(entry.gunId(), price,
+                    shop.find(ArenaArmorItems.VEST_TOKEN).map(ShopEntry::price).orElse(0),
+                    owned.contains(ArenaArmorItems.VEST_TOKEN), owned.contains(ArenaArmorItems.HELMET_TOKEN));
+        }
         if (price > 0 && (economy == null || !economy.deduct(player.getUniqueId(), price)))
             return remember(key, requestId, BuyResult.failure(requestId, BuyFailureCode.INSUFFICIENT_FUNDS, itemId, balance(session, player)));
 
@@ -202,7 +207,9 @@ public final class ArenaBuyService implements ArenaBuyPort {
         if (slot == LoadoutSlot.ARMOR) {
             String chest = ArenaArmorItems.shopToken(player.getInventory().getChestplate());
             String helm = ArenaArmorItems.shopToken(player.getInventory().getHelmet());
-            if (ArenaArmorItems.VEST_TOKEN.equals(chest) || ArenaArmorItems.HELMET_TOKEN.equals(chest)) {
+            // A vest that has lost armor points counts as missing: it can be bought again.
+            if ((ArenaArmorItems.VEST_TOKEN.equals(chest) || ArenaArmorItems.HELMET_TOKEN.equals(chest))
+                    && ArenaArmorItems.isFullVest(player.getInventory().getChestplate())) {
                 owned.add(ArenaArmorItems.VEST_TOKEN);
             }
             if (ArenaArmorItems.HELMET_TOKEN.equals(helm)) owned.add(ArenaArmorItems.HELMET_TOKEN);
@@ -219,7 +226,10 @@ public final class ArenaBuyService implements ArenaBuyPort {
         for (ItemStack item : player.getInventory().getContents()) {
             if (item == null || !giver.isArenaKitItem(item)) continue;
             String id = giver.readKitIdentity(item);
-            if (id != null && BuyReplaceDropPolicy.matchesDisplaced(slot, id)) owned.add(id);
+            if (id == null || !BuyReplaceDropPolicy.matchesDisplaced(slot, id)) continue;
+            // Grenades are counted one by one: two flashbangs sit in one stack.
+            int copies = slot == LoadoutSlot.GRENADE ? Math.max(1, item.getAmount()) : 1;
+            for (int i = 0; i < copies; i++) owned.add(id);
         }
         return owned;
     }
@@ -290,7 +300,7 @@ public final class ArenaBuyService implements ArenaBuyPort {
             return true;
         }
         if ("KEVLAR_HELMET".equals(itemId)) {
-            if (!ArenaArmorItems.isVest(player.getInventory().getChestplate())) {
+            if (!ArenaArmorItems.isFullVest(player.getInventory().getChestplate())) {
                 player.getInventory().setChestplate(ArenaArmorItems.vest(plugin));
             }
             if (!ArenaArmorItems.isHelmet(player.getInventory().getHelmet())) {
@@ -300,7 +310,7 @@ public final class ArenaBuyService implements ArenaBuyPort {
                     && ArenaArmorItems.isHelmet(player.getInventory().getHelmet());
         }
         if ("KEVLAR".equals(itemId)) {
-            if (ArenaArmorItems.isVest(player.getInventory().getChestplate())) return false;
+            if (ArenaArmorItems.isFullVest(player.getInventory().getChestplate())) return false;
             player.getInventory().setChestplate(ArenaArmorItems.vest(plugin));
             return ArenaArmorItems.isVest(player.getInventory().getChestplate());
         }

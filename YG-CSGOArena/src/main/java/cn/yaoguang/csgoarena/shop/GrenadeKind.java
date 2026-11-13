@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /**
  * One occupancy / buy-limit family for CSGO nades. HE, flash and smoke are
- * independent; C4 is never a shop nade slot.
+ * independent (two flashbangs may be carried); C4 is never a shop nade slot.
  */
 public enum GrenadeKind {
     HE,
@@ -13,8 +13,17 @@ public enum GrenadeKind {
     C4,
     NONE;
 
+    /** CS2: at most four grenades in total. */
+    public static final int MAX_CARRIED_TOTAL = 4;
+
     public boolean isNade() {
         return this == HE || this == FLASH || this == SMOKE;
+    }
+
+    /** CS2: two flashbangs, one of every other grenade. */
+    public int maxCarry() {
+        if (this == FLASH) return 2;
+        return isNade() ? 1 : 0;
     }
 
     public static GrenadeKind of(String id) {

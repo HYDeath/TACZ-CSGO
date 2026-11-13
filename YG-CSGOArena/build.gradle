@@ -6,8 +6,12 @@ plugins {
 group = 'cn.yaoguang'
 version = '1.1.0'
 
-// Non-ASCII path workaround — same as other subprojects in this repo
-layout.buildDirectory = file('C:/gbuild/yg-csgoarena')
+// Non-ASCII path workaround (Windows only): pass -PasciiBuildDir=C:/gbuild to build outside the
+// Chinese-named workspace. Elsewhere the default ./build is fine.
+def asciiBuildDir = providers.gradleProperty('asciiBuildDir').orNull
+if (asciiBuildDir) {
+    layout.buildDirectory = file("${asciiBuildDir}/yg-csgoarena")
+}
 
 def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orElse(
         'E:/Minecraft - 服务端/测试服务器-folia/libraries/io/nanachiyo0721/shiroha-api/26.3.local-SNAPSHOT/shiroha-api-26.3.local-SNAPSHOT.jar')
@@ -20,9 +24,41 @@ repositories {
     maven { url = 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
 }
 
+// 服务端 API：-PserverApiJar=<本地 jar>（Windows 构建机上的自建 Folia 分支）优先；
+// 没给或文件不存在时退回 Paper 官方仓库的同版本 API，这样任何机器都能编译和跑单测。
+def paperApiVersion = providers.gradleProperty('paperApiVersion').orElse('26.3.build.249-stable').get()
+def serverApiFile = file(serverApiJar.get())
+def useLocalServerApi = serverApiFile.exists()
+if (!useLocalServerApi) {
+    logger.lifecycle("[build] serverApiJar not found (${serverApiFile}); using io.papermc.paper:paper-api:${paperApiVersion}")
+}
+
+// YG-MarketTax 是可选联动。没有它的 API jar 时，用 compat-stubs/markettax 里的仅编译替身顶上
+// （只有 ServicesMarketTaxBridge 引用它，运行时也只在 MarketTax 启用后才加载）。
+// 替身的签名是按调用点推出来的：发布用的 jar 请带真正的 -PmarketTaxApiJar 构建。
+def marketTaxApiFile = file(marketTaxApiJar.get())
+def hasMarketTaxApi = marketTaxApiFile.exists()
+if (!hasMarketTaxApi) {
+    logger.lifecycle("[build] marketTaxApiJar not found (${marketTaxApiFile}); compiling against compat-stubs/markettax (dev/test only)")
+    sourceSets {
+        marketTaxStub {
+            java { srcDir 'compat-stubs/markettax' }
+        }
+    }
+}
+
 dependencies {
-    compileOnly files(serverApiJar)
-    compileOnly files(marketTaxApiJar)
+    if (useLocalServerApi) {
+        compileOnly files(serverApiFile)
+    } else {
+        compileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
+    }
+    if (hasMarketTaxApi) {
+        compileOnly files(marketTaxApiFile)
+    } else {
+        compileOnly sourceSets.marketTaxStub.output
+        testCompileOnly sourceSets.marketTaxStub.output
+    }
     compileOnly('net.kyori:adventure-api:5.2.0')
     compileOnly('com.google.guava:guava:33.5.0-jre')
     compileOnly('net.md-5:bungeecord-chat:1.21-R0.2-deprecated+build.21')
@@ -33,11 +69,19 @@ dependencies {
     implementation 'com.zaxxer:HikariCP:6.2.1'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
-    testCompileOnly files(serverApiJar)
+    if (useLocalServerApi) {
+        testCompileOnly files(serverApiFile)
+    } else {
+        testCompileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
+    }
     testCompileOnly 'org.jetbrains:annotations:26.0.2'
     testCompileOnly 'net.kyori:adventure-api:5.2.0'
     testCompileOnly 'com.google.guava:guava:33.5.0-jre'
-    testRuntimeOnly files(serverApiJar)
+    if (useLocalServerApi) {
+        testRuntimeOnly files(serverApiFile)
+    } else {
+        testRuntimeOnly "io.papermc.paper:paper-api:${paperApiVersion}"
+    }
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

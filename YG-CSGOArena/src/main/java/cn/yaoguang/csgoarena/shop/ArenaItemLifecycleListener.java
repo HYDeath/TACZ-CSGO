@@ -200,13 +200,19 @@ public final class ArenaItemLifecycleListener implements Listener {
         if (session == null) return;
         event.setKeepInventory(true);
         event.getDrops().clear();
+        boolean carriesPrimary = false;
+        for (int i = 0; i < 36 && !carriesPrimary; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            String id = "gun".equals(shopType(stack)) ? giver.readKitIdentity(stack) : null;
+            carriesPrimary = id != null && shop.slotFor(id) == LoadoutSlot.PRIMARY;
+        }
         for (int i = 0; i < 36; i++) {
             ItemStack stack = player.getInventory().getItem(i);
             String type = shopType(stack);
             if (type == null) continue;
             String id = giver.readKitIdentity(stack);
             LoadoutSlot slot = id == null ? null : shop.slotFor(id);
-            if (!DeathDropPolicy.shouldDrop(type, slot) && !isC4(stack)) continue;
+            if (!DeathDropPolicy.shouldDrop(type, slot, carriesPrimary) && !isC4(stack)) continue;
             spawnDeathDrop(player, session, stack, type);
             player.getInventory().setItem(i, null);
         }
@@ -215,7 +221,7 @@ public final class ArenaItemLifecycleListener implements Listener {
         if (offType != null) {
             String id = giver.readKitIdentity(offhand);
             LoadoutSlot slot = id == null ? null : shop.slotFor(id);
-            if (DeathDropPolicy.shouldDrop(offType, slot) || isC4(offhand)) {
+            if (DeathDropPolicy.shouldDrop(offType, slot, carriesPrimary) || isC4(offhand)) {
                 spawnDeathDrop(player, session, offhand, offType);
                 player.getInventory().setItemInOffHand(null);
             }
@@ -316,7 +322,24 @@ public final class ArenaItemLifecycleListener implements Listener {
         if (isDefuseKit(stack) && !DefuseKitPolicy.canHold(participant.team())) return false;
         LoadoutSlotPolicy.OccupancySlot incoming = classifyStack(stack);
         if (incoming == null) return true;
+        GrenadeKind nade = GrenadeKind.of(giver.readKitIdentity(stack));
+        if (nade.isNade()) {
+            return LoadoutSlotPolicy.canPickGrenade(nade, carriedNades(player, nade),
+                    carriedNades(player, null), stack.getAmount());
+        }
         return LoadoutSlotPolicy.canPick(occupiedSlots(player), incoming);
+    }
+
+    /** Grenades of one kind the player carries, or of every kind when {@code kind} is null. */
+    private int carriedNades(Player player, GrenadeKind kind) {
+        int count = 0;
+        for (ItemStack held : player.getInventory().getContents()) {
+            if (held == null || held.getType().isAir()) continue;
+            GrenadeKind heldKind = GrenadeKind.of(giver.readKitIdentity(held));
+            if (!heldKind.isNade() || (kind != null && heldKind != kind)) continue;
+            count += held.getAmount();
+        }
+        return count;
     }
 
     private EnumSet<LoadoutSlotPolicy.OccupancySlot> occupiedSlots(Player player) {

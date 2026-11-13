@@ -1,6 +1,6 @@
 # CS:GO 战局商店 — 仅 CS2 枪包 / 刀包 / CS2 投掷物
 # catalog-version 低于插件内置版本时会覆盖本文件。自定义前请先备份。
-catalog-version: 6
+catalog-version: 7
 
 # 战局内只发放这些 TACZ 命名空间。原版 tacz: 与其他枪包会被忽略。
 allow-namespaces:
@@ -9,6 +9,8 @@ allow-namespaces:
   - cs2_wt
   - lrtactical
   - x27
+  - lradd      # P250 / FAMAS / AUG / SG 553 / P90
+  - zyadd      # UMP-45 / MP5
 
 # 冻结阶段热键栏打开物（仅加入战局后发放，战斗开始后收回）
 open-item:
@@ -24,7 +26,9 @@ open-item:
 # price: 局内货币；刀具一律免费
 # team: T / CT / 留空=双方
 # delivery: gun / melee / throwable / gear（可省略，插件按 Pack 推断）
-# limit-per-round: 手雷/闪光/烟雾各 1；枪/刀为 0（同槽替换，不限次）
+# limit-per-round: 每回合最多买几次。高爆 1、闪光 2、烟雾 1；枪/刀为 0（同槽替换，不限次）
+# 携带上限按 CS2：闪光弹 2 颗，其余投掷物各 1 颗，合计最多 4 颗。
+# 价格按 CS2 现行数值。
 
 weapons:
 
@@ -53,6 +57,9 @@ weapons:
       displayName: "USP-S"
       price: 200
       team: CT
+    - gunId: lradd:p250
+      displayName: "P250"
+      price: 300
     - gunId: cs2guns:deagle_fire
       displayName: "Desert Eagle 火焰"
       price: 700
@@ -87,17 +94,25 @@ weapons:
       displayName: "Galil AR"
       price: 1800
       team: T
+    - gunId: lradd:sg553
+      displayName: "SG 553"
+      price: 3000
+      team: T
+    - gunId: lradd:famas
+      displayName: "FAMAS"
+      price: 1950
+      team: CT
     - gunId: cs2guns:m4a4_fcjy
       displayName: "M4A4 飞翠流玉"
-      price: 3100
+      price: 2900
       team: CT
     - gunId: cs2guns:m4a4_fswj
       displayName: "M4A4 福寿万疆"
-      price: 3100
+      price: 2900
       team: CT
     - gunId: cs2guns:m4a4_paoxiao
       displayName: "M4A4 咆哮"
-      price: 3100
+      price: 2900
       team: CT
     - gunId: cs2guns:m4a1s_dhcl
       displayName: "M4A1-S 渐变"
@@ -110,6 +125,10 @@ weapons:
     - gunId: cs2_wt:m4a1
       displayName: "M4A1-S"
       price: 2900
+      team: CT
+    - gunId: lradd:aug
+      displayName: "AUG"
+      price: 3300
       team: CT
 
   SNIPER:
@@ -138,6 +157,18 @@ weapons:
       displayName: "MP9"
       price: 1250
       team: CT
+    - gunId: zyadd:ump45_fushe
+      displayName: "UMP-45 辐射"
+      price: 1200
+    - gunId: zyadd:ump45_jianbian
+      displayName: "UMP-45 渐变"
+      price: 1200
+    - gunId: zyadd:mp5_tanyuan
+      displayName: "MP5-SD 碳元"
+      price: 1400
+    - gunId: lradd:p90
+      displayName: "P90"
+      price: 2350
 
   SHOTGUN:
     - gunId: cs2_wt:nova
@@ -163,7 +194,7 @@ weapons:
     - gunId: lrtactical:flash_grenade
       displayName: "闪光弹"
       price: 200
-      limit-per-round: 1
+      limit-per-round: 2
     - gunId: lrtactical:smoke_grenade
       displayName: "烟雾弹"
       price: 300
@@ -173,6 +204,7 @@ weapons:
     - gunId: KEVLAR
       displayName: "凯夫拉护甲"
       price: 650
+    # 已穿护甲时只补头盔的差价（1000 - 650 = 350）
     - gunId: KEVLAR_HELMET
       displayName: "凯夫拉+头盔"
       price: 1000

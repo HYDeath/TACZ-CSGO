@@ -26,14 +26,22 @@ public final class MatchEconomy {
     public static final int OVERTIME_START_MONEY = 10_000;
 
     private final EconomyConfig cfg;
-    /** Consecutive losses per team since their last win (updated in distributeRoundStart). */
-    private final Map<Team, Integer> consecutiveLosses = new ConcurrentHashMap<>();
+    /**
+     * CS2 loss-bonus level per team: starts each half at {@link EconomyConfig#lossStreakStart()},
+     * goes up one on a loss and down one on a win (updated in distributeRoundStart).
+     */
+    private final Map<Team, Integer> lossLevels = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, AtomicInteger> wallets = new ConcurrentHashMap<>();
 
     public MatchEconomy(EconomyConfig cfg) {
         this.cfg = cfg;
-        consecutiveLosses.put(Team.T,  0);
-        consecutiveLosses.put(Team.CT, 0);
+        lossLevels.put(Team.T,  cfg.lossStreakStart());
+        lossLevels.put(Team.CT, cfg.lossStreakStart());
+    }
+
+    /** Current loss-bonus level of a team (0 = the next loss pays the lowest bonus). */
+    public int lossLevel(Team team) {
+        return lossLevels.getOrDefault(team, cfg.lossStreakStart());
     }
 
     // ── Wallet access ─────────────────────────────────────────────────────────
@@ -88,32 +96,38 @@ public final class MatchEconomy {
      */
     public void distributeRoundStart(RoomSession session, Team lastWinner,
                                      RoundEndReason lastReason, boolean bombPlanted) {
-        boolean firstRound = (lastWinner == null);
+        distributeRoundStart(session, lastWinner, lastReason, bombPlanted, java.util.Set.of());
+    }
 
-        if (!firstRound) {
-            // Update consecutive-loss counters first, then distribute
-            for (Team t : Team.values()) {
-                if (t == lastWinner) {
-                    consecutiveLosses.put(t, 0);
-                } else {
-                    consecutiveLosses.merge(t, 1, Integer::sum);
-                }
-            }
-        }
+    /**
+     * @param survivors players who were alive when the previous round ended
+     */
+    public void distributeRoundStart(RoomSession session, Team lastWinner,
+                                     RoundEndReason lastReason, boolean bombPlanted,
+                                     java.util.Set<UUID> survivors) {
+        boolean firstRound = (lastWinner == null);
+        // The loss is paid at the level the team had going into it; the level moves afterwards.
+        Map<Team, Integer> paidLevels = Map.of(Team.T, lossLevel(Team.T), Team.CT, lossLevel(Team.CT));
 
         session.participants().forEach((uuid, participant) -> {
             if (participant.disconnected()) return;
             Team team = participant.team();
             if (firstRound) {
                 register(uuid, cfg.startMoneyFirstRound());
-            } else {
+            } else if (team == Team.T || team == Team.CT) {
                 int bonus = (team == lastWinner)
                         ? RoundPayoutPolicy.winBonus(cfg, lastReason)
-                        : RoundPayoutPolicy.lossBonus(cfg,
-                        consecutiveLosses.getOrDefault(team, 1), team, lastWinner, bombPlanted);
+                        : RoundPayoutPolicy.lossBonus(cfg, paidLevels.get(team), team, lastWinner,
+                        bombPlanted, lastReason, survivors != null && survivors.contains(uuid));
                 add(uuid, bonus);
             }
         });
+
+        if (!firstRound) {
+            for (Team t : new Team[]{Team.T, Team.CT}) {
+                lossLevels.put(t, RoundPayoutPolicy.nextLossLevel(cfg, lossLevel(t), t == lastWinner));
+            }
+        }
     }
 
     /**
@@ -123,8 +137,8 @@ public final class MatchEconomy {
      * after the wipe.
      */
     public void resetForHalf(RoomSession session, int startMoney) {
-        consecutiveLosses.put(Team.T, 0);
-        consecutiveLosses.put(Team.CT, 0);
+        lossLevels.put(Team.T, cfg.lossStreakStart());
+        lossLevels.put(Team.CT, cfg.lossStreakStart());
         int money = clamp(startMoney);
         session.participants().forEach((uuid, participant) -> {
             if (participant.disconnected() || participant.team() == Team.SPECTATOR) return;
@@ -150,6 +164,11 @@ public final class MatchEconomy {
      */
     public int awardKill(UUID killerId, WeaponCategory category) {
         return add(killerId, cfg.killBonusFor(category));
+    }
+
+    /** Kill reward for one weapon; see {@link EconomyConfig#killBonusFor(WeaponCategory, String)}. */
+    public int awardKill(UUID killerId, WeaponCategory category, String weaponId) {
+        return add(killerId, cfg.killBonusFor(category, weaponId));
     }
 
     /**

@@ -75,6 +75,14 @@ public final class LoadoutSlotPolicy {
         };
     }
 
+    /** Grenades are gated by count: two flashbangs, one of each other kind, four in total. */
+    public static boolean canPickGrenade(GrenadeKind kind, int carriedOfKind, int carriedTotal, int incomingAmount) {
+        if (kind == null || !kind.isNade()) return true;
+        int incoming = Math.max(1, incomingAmount);
+        return carriedOfKind + incoming <= kind.maxCarry()
+                && carriedTotal + incoming <= GrenadeKind.MAX_CARRIED_TOTAL;
+    }
+
     /** Unknown / non-kit incoming items are not gated. */
     public static boolean canPick(Set<OccupancySlot> occupied, OccupancySlot incoming) {
         if (incoming == null) return true;

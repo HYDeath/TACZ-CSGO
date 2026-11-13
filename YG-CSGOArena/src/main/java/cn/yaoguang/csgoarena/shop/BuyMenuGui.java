@@ -296,6 +296,16 @@ public final class BuyMenuGui implements Listener {
                         : slot == LoadoutSlot.GRENADE ? "投掷物" : "主武器";
                 lore.add("§7购买后把身上的" + series + "掉到脚下并手持新的");
             }
+            if (slot == LoadoutSlot.GRENADE) {
+                int carry = GrenadeKind.of(e.gunId()).maxCarry();
+                if (carry > 0) {
+                    lore.add("§7最多携带 " + carry + " 颗，投掷物合计 " + GrenadeKind.MAX_CARRIED_TOTAL + " 颗");
+                }
+            } else if (ArenaArmorItems.HELMET_TOKEN.equals(e.gunId())) {
+                lore.add("§7已有满值护甲时只收头盔的差价");
+            } else if (ArenaArmorItems.VEST_TOKEN.equals(e.gunId())) {
+                lore.add("§7护甲值被打掉后可以重新购买");
+            }
         }
         if (e.teamOnly() != null) {
             lore.add("§7专属: " + (e.teamOnly() == Team.T ? "§cT (恐怖分子)" : "§9CT (反恐精英)"));

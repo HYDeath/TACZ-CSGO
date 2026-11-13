@@ -18,13 +18,30 @@ public final class RoundPayoutPolicy {
         return cfg.roundWinBonus();
     }
 
-    public static int lossBonus(EconomyConfig cfg, int consecutiveLosses, Team team,
+    public static int lossBonus(EconomyConfig cfg, int lossLevel, Team team,
                                 Team winner, boolean bombPlanted) {
+        return lossBonus(cfg, lossLevel, team, winner, bombPlanted, null, false);
+    }
+
+    /**
+     * @param lossLevel the team's loss-bonus level before this loss is counted
+     * @param survived  whether this player was alive when the round ended
+     */
+    public static int lossBonus(EconomyConfig cfg, int lossLevel, Team team, Team winner,
+                                boolean bombPlanted, RoundEndReason reason, boolean survived) {
         if (cfg == null) return 0;
-        int bonus = cfg.loserBonus(consecutiveLosses);
+        // A terrorist who runs the clock out without planting and stays alive is paid nothing.
+        if (team == Team.T && reason == RoundEndReason.TIME_EXPIRED && survived && !bombPlanted) return 0;
+        int bonus = cfg.lossBonusAtLevel(lossLevel);
         if (winner != null && team == Team.T && team != winner && bombPlanted) {
             bonus += cfg.plantLossBonus();
         }
         return bonus;
+    }
+
+    /** Loss-bonus level after a round: one up on a loss, one down on a win. */
+    public static int nextLossLevel(EconomyConfig cfg, int level, boolean won) {
+        int max = cfg == null ? 4 : cfg.maxLossLevel();
+        return Math.max(0, Math.min(max, won ? level - 1 : level + 1));
     }
 }

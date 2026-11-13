@@ -1,6 +1,5 @@
 package cn.yaoguang.csgoarena.listener;
 
-import cn.yaoguang.csgoarena.domain.RoundPhase;
 import cn.yaoguang.csgoarena.domain.RoomState;
 import cn.yaoguang.csgoarena.service.Cs2FallDamage;
 import cn.yaoguang.csgoarena.service.RoomRegistry;
@@ -17,7 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** CS2 fall curve only while the player is in a LIVE arena round. */
+/** CS2 fall damage for combatants for as long as their match runs (freeze, live and the post-round linger). */
 public final class Cs2FallDamageListener implements Listener {
     private final RoomRegistry rooms;
     private final Set<UUID> airborne = ConcurrentHashMap.newKeySet();
@@ -73,11 +72,18 @@ public final class Cs2FallDamageListener implements Listener {
         }
     }
 
+    /**
+     * Combatants are on 100 health from the first freeze to the end of the match;
+     * vanilla's one point per block would be meaningless at any moment of it.
+     */
     private boolean inLiveRound(Player player) {
         var session = rooms.findByPlayer(player.getUniqueId()).orElse(null);
-        if (session == null || session.state() != RoomState.LIVE) return false;
-        return session.match().flatMap(match -> match.currentRound())
-                .map(round -> round.phase() == RoundPhase.LIVE)
-                .orElse(false);
+        if (session == null || (session.state() != RoomState.LIVE && session.state() != RoomState.ROUND_END)) {
+            return false;
+        }
+        var participant = session.participant(player.getUniqueId()).orElse(null);
+        return participant != null && !participant.disconnected()
+                && participant.team() != cn.yaoguang.csgoarena.domain.Team.SPECTATOR
+                && session.match().flatMap(match -> match.currentRound()).isPresent();
     }
 }

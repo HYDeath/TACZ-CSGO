@@ -10,10 +10,10 @@ import java.util.Set;
  */
 public final class ShopCatalogPolicy {
 
-    public static final int CATALOG_VERSION = 6;
+    public static final int CATALOG_VERSION = 7;
 
     public static final Set<String> DEFAULT_NAMESPACES = Set.of(
-            "cs2guns", "cs2knife", "cs2_wt", "lrtactical", "x27");
+            "cs2guns", "cs2knife", "cs2_wt", "lrtactical", "x27", "lradd", "zyadd");
 
     public static final Set<String> GEAR_TOKENS = Set.of(
             "KEVLAR", "KEVLAR_HELMET", "DEFUSE_KIT");
@@ -26,6 +26,8 @@ public final class ShopCatalogPolicy {
 
     public static boolean isAllowed(String id, Collection<String> namespaces) {
         if (id == null || id.isBlank()) return false;
+        // C4 is never for sale: one terrorist is handed it at the start of each round.
+        if (BuyReplaceDropPolicy.isBomb(id)) return false;
         if (isGearToken(id)) return true;
         int colon = id.indexOf(':');
         if (colon <= 0) return false;

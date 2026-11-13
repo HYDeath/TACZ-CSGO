@@ -36,7 +36,8 @@ public final class EconomyEventHandler implements Listener {
     /** How long (ms) to consider a cached attacker entry valid after the last hit. */
     private static final long ATTACKER_TTL_MS = 5_000L;
 
-    private record AttackerEntry(UUID attackerId, Team attackerTeam, WeaponCategory category, long timestampMs) {}
+    private record AttackerEntry(UUID attackerId, Team attackerTeam, WeaponCategory category,
+                                 String weaponId, long timestampMs) {}
 
     private final RoomRegistry rooms;
     private final WeaponShop   shop;
@@ -65,10 +66,23 @@ public final class EconomyEventHandler implements Listener {
 
         Team attackerTeam = session.participants().get(attacker.getUniqueId()) != null
                 ? session.participants().get(attacker.getUniqueId()).team() : null;
-        WeaponCategory cat = detectCategory(attacker.getInventory().getItemInMainHand());
+        // The Bridge says what actually did the damage; the held item is only the fallback
+        // (a grenade lands after its thrower has switched back to a gun).
+        DamageKindHint.Kind kind = DamageKindHint.take(victim.getUniqueId(), attacker.getUniqueId());
+        ItemStack held = attacker.getInventory().getItemInMainHand();
+        WeaponCategory cat;
+        String weaponId = null;
+        if (kind == DamageKindHint.Kind.GRENADE) {
+            cat = WeaponCategory.GRENADE;
+        } else if (kind == DamageKindHint.Kind.KNIFE) {
+            cat = WeaponCategory.KNIFE;
+        } else {
+            cat = detectCategory(held);
+            weaponId = shop.extractGunId(held);
+        }
 
-        lastAttacker.put(victim.getUniqueId(),
-                new AttackerEntry(attacker.getUniqueId(), attackerTeam, cat, System.currentTimeMillis()));
+        lastAttacker.put(victim.getUniqueId(), new AttackerEntry(
+                attacker.getUniqueId(), attackerTeam, cat, weaponId, System.currentTimeMillis()));
     }
 
     // ── Process kill on death ─────────────────────────────────────────────────
@@ -110,11 +124,19 @@ public final class EconomyEventHandler implements Listener {
             }
         } else {
             // Valid kill — reward attacker
-            int reward  = economy.config().killBonusFor(entry.category());
-            int newBal  = economy.awardKill(entry.attackerId(), entry.category());
+            int reward  = economy.config().killBonusFor(entry.category(), entry.weaponId());
+            int newBal  = economy.awardKill(entry.attackerId(), entry.category(), entry.weaponId());
             Player attacker = event.getEntity().getServer().getPlayer(entry.attackerId());
             if (attacker != null) {
                 attacker.sendMessage("§a[经济] 击杀奖励 §e+" + reward + " §a→ 余额 §e$" + newBal);
+            }
+            // CS2: every CT is paid a small team bonus for each terrorist killed.
+            int teamBonus = economy.config().ctKillTeamBonus();
+            if (teamBonus > 0 && attackerTeam == Team.CT && victimTeam == Team.T) {
+                session.participants().forEach((uuid, participant) -> {
+                    if (participant.disconnected() || participant.team() != Team.CT) return;
+                    economy.add(uuid, teamBonus);
+                });
             }
         }
     }

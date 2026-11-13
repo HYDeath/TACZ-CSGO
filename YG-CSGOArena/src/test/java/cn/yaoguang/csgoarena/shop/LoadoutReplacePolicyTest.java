@@ -51,6 +51,43 @@ class LoadoutReplacePolicyTest {
     }
 
     @Test
+    void twoFlashbangsOneOfEverythingElseFourInTotal() {
+        String flash = "lrtactical:flash_grenade";
+        assertEquals(LoadoutReplacePolicy.Outcome.STACK_OK,
+                LoadoutReplacePolicy.decide(LoadoutSlot.GRENADE, List.of(flash), flash, 1, 2));
+        assertEquals(LoadoutReplacePolicy.Outcome.ALREADY_OWNED,
+                LoadoutReplacePolicy.decide(LoadoutSlot.GRENADE, List.of(flash, flash), flash, 0, 2));
+        assertEquals(LoadoutReplacePolicy.Outcome.STACK_LIMIT,
+                LoadoutReplacePolicy.decide(LoadoutSlot.GRENADE, List.of(), flash, 2, 2));
+        assertEquals(LoadoutReplacePolicy.Outcome.ALREADY_OWNED,
+                LoadoutReplacePolicy.decide(LoadoutSlot.GRENADE,
+                        List.of("lrtactical:smoke_grenade"), "lrtactical:smoke_grenade", 0, 1));
+        // 2 flash + HE: smoke is the fourth and last grenade
+        assertEquals(LoadoutReplacePolicy.Outcome.STACK_OK,
+                LoadoutReplacePolicy.decide(LoadoutSlot.GRENADE,
+                        List.of(flash, flash, "lrtactical:m67"), "lrtactical:smoke_grenade", 0, 1));
+    }
+
+    @Test
+    void pickingUpGrenadesFollowsTheSameCounts() {
+        assertEquals(true, LoadoutSlotPolicy.canPickGrenade(GrenadeKind.FLASH, 1, 1, 1));
+        assertEquals(false, LoadoutSlotPolicy.canPickGrenade(GrenadeKind.FLASH, 2, 2, 1));
+        assertEquals(false, LoadoutSlotPolicy.canPickGrenade(GrenadeKind.FLASH, 1, 1, 2));
+        assertEquals(false, LoadoutSlotPolicy.canPickGrenade(GrenadeKind.HE, 1, 1, 1));
+        assertEquals(true, LoadoutSlotPolicy.canPickGrenade(GrenadeKind.SMOKE, 0, 3, 1));
+        assertEquals(false, LoadoutSlotPolicy.canPickGrenade(GrenadeKind.SMOKE, 0, 4, 1));
+    }
+
+    @Test
+    void helmetAloneCostsTheDifferenceWhenTheVestIsWorn() {
+        assertEquals(1000, LoadoutReplacePolicy.armorPrice("KEVLAR_HELMET", 1000, 650, false, false));
+        assertEquals(350, LoadoutReplacePolicy.armorPrice("KEVLAR_HELMET", 1000, 650, true, false));
+        assertEquals(650, LoadoutReplacePolicy.armorPrice("KEVLAR", 650, 650, false, false));
+        // helmet kept, vest worn down: pay for the vest only
+        assertEquals(650, LoadoutReplacePolicy.armorPrice("KEVLAR_HELMET", 1000, 650, false, true));
+    }
+
+    @Test
     void armorUpgradesInsteadOfReplacingTheChest() {
         assertEquals(LoadoutReplacePolicy.Outcome.ALREADY_OWNED,
                 LoadoutReplacePolicy.decideArmor(List.of("KEVLAR"), "KEVLAR"));

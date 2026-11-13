@@ -20,6 +20,9 @@ import java.util.List;
 public final class ArenaArmorItems {
     public static final String VEST_TOKEN = "KEVLAR";
     public static final String HELMET_TOKEN = "KEVLAR_HELMET";
+    /** Written by the Bridge as hits wear the vest down ({@code yg_arena:armor_value}). */
+    public static final String VALUE_KEY = "armor_value";
+    public static final int FULL_ARMOR = 100;
 
     private static final Color VEST_COLOR = Color.fromRGB(36, 40, 44);
     private static final Color HELMET_COLOR = Color.fromRGB(48, 52, 56);
@@ -28,7 +31,7 @@ public final class ArenaArmorItems {
 
     public static ItemStack vest(Plugin plugin) {
         return create(Material.LEATHER_CHESTPLATE, VEST_COLOR, "§7凯夫拉护甲",
-                List.of("§8身体中弹减伤", "§7不保护头部"), WeaponGiverPort.ARMOR_VEST, plugin);
+                List.of("§8身体中弹减伤，护甲值会被打掉", "§7不保护头部"), WeaponGiverPort.ARMOR_VEST, plugin);
     }
 
     public static ItemStack helmet(Plugin plugin) {
@@ -38,6 +41,19 @@ public final class ArenaArmorItems {
 
     public static boolean isVest(ItemStack item) {
         return WeaponGiverPort.ARMOR_VEST.equals(readToken(item));
+    }
+
+    /** Armor points left on a vest: 0 for anything else, 100 on a vest that was never hit. */
+    public static int armorValue(ItemStack item) {
+        if (!isVest(item)) return 0;
+        Integer stored = item.getItemMeta().getPersistentDataContainer().get(
+                new NamespacedKey(WeaponGiverPort.ARENA_KIT_NAMESPACE, VALUE_KEY), PersistentDataType.INTEGER);
+        return stored == null ? FULL_ARMOR : Math.max(0, Math.min(FULL_ARMOR, stored));
+    }
+
+    /** A worn vest may be bought again; a full one may not. */
+    public static boolean isFullVest(ItemStack item) {
+        return armorValue(item) >= FULL_ARMOR;
     }
 
     public static boolean isHelmet(ItemStack item) {

@@ -720,7 +720,7 @@ public final class MatchCoordinator {
                         ? MatchEconomy.OVERTIME_START_MONEY
                         : economy.config().startMoneyFirstRound());
             } else {
-                economy.distributeRoundStart(s, lastWinner, lastReason, lastBombPlanted);
+                economy.distributeRoundStart(s, lastWinner, lastReason, lastBombPlanted, survivors);
             }
         }
 
@@ -1156,6 +1156,19 @@ public final class MatchCoordinator {
         File file = new File(plugin.getDataFolder(), "economy.yml");
         if (!file.exists()) {
             plugin.saveResource("economy.yml", false);
+        } else if (YamlConfiguration.loadConfiguration(file).getInt("economy-version", 1) < EconomyConfig.FILE_VERSION) {
+            // Older files carry pre-CS2 numbers; keep the admin's copy next to the new one.
+            File backup = new File(plugin.getDataFolder(), "economy.yml.bak");
+            try {
+                java.nio.file.Files.copy(file.toPath(), backup.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                plugin.saveResource("economy.yml", true);
+                log.info("[Arena] economy.yml updated to version " + EconomyConfig.FILE_VERSION
+                        + "; the previous file was kept as economy.yml.bak");
+            } catch (java.io.IOException e) {
+                log.warning("[Arena] Could not back up economy.yml (" + e.getMessage()
+                        + ") - keeping the old file.");
+            }
         }
         if (!file.exists()) {
             log.warning("[Arena] economy.yml not found — using built-in defaults.");

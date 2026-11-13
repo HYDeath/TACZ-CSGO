@@ -20,6 +20,9 @@ class ShopCatalogPolicyTest {
         assertFalse(ShopCatalogPolicy.isAllowed("tacz:ump45", ShopCatalogPolicy.DEFAULT_NAMESPACES));
         assertFalse(ShopCatalogPolicy.isAllowed("bluearchive:midori", ShopCatalogPolicy.DEFAULT_NAMESPACES));
         assertFalse(ShopCatalogPolicy.isAllowed("ak47", ShopCatalogPolicy.DEFAULT_NAMESPACES));
+        // C4 is handed to one terrorist each round and can never be bought, whatever shop.yml lists.
+        assertFalse(ShopCatalogPolicy.isAllowed("lrtactical:c4", ShopCatalogPolicy.DEFAULT_NAMESPACES));
+        assertFalse(ShopCatalogPolicy.isAllowed("lrtactical:c4_destroy", ShopCatalogPolicy.DEFAULT_NAMESPACES));
     }
 
     @Test
