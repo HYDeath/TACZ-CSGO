@@ -130,8 +130,17 @@ public class LocalPlayerMelee {
             // 播放音效
             SoundPlayManager.playMeleePushSound(player, display);
             // 发送执行近战的数据包，通知服务器
-            ClientPlayNetworking.send(new ClientMessagePlayerMelee(KnifeGunClient.takeAction()));
-            YsmActionBridge.mark(player, "melee", 900L);
+            int action = KnifeGunClient.takeAction();
+            ClientPlayNetworking.send(new ClientMessagePlayerMelee(action));
+            if (com.tacz.guns.api.item.builder.GunDurability.isMeleeGun(player.getMainHandItem())) {
+                // 刀枪：轻击 / 重击分开标记，和服务端发给旁观者的 MELEE_LEFT / MELEE_RIGHT、时长一致，
+                // 这样自己（F5）和别人看到的 YSM 动作是同一个。
+                boolean heavy = action == KnifeGunClient.HEAVY;
+                YsmActionBridge.mark(player, heavy ? "melee_right" : "melee_left",
+                        heavy ? KnifeGunClient.HEAVY_INTERVAL_MS : KnifeGunClient.LIGHT_INTERVAL_MS);
+            } else {
+                YsmActionBridge.mark(player, "melee", 900L);
+            }
             // 动画状态机转移状态
             AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
             if (animationStateMachine != null) {
