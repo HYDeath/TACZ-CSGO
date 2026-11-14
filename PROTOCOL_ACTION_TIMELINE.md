@@ -6,7 +6,7 @@ The server-authoritative third-person action timeline. It implements step B of `
 |---|---|
 | Encoder (Bridge) | `TACZ-Server-Bridge/.../network/ActionTimeline.java`, sent from `TaczShootHandler` |
 | Channel constant | `TaczChannels.S2C_ACTION_TIMELINE`, registered in `TaczBridgePlugin` |
-| Decoder (client) | `TACZ-Refabricated-26.3/.../network/message/event/ServerMessageActionTimeline.java` |
+| Decoder (client) | `TACZ-Refabricated-26.3/.../network/message/event/ServerMessageActionTimeline.java`, same file in `TACZ-Refabricated-26.1.2` (ported 2026-11-14) |
 | Consumer | `cn.sh1rocu.tacz.compat.YsmActionBridge.markTimeline` / `endTimeline` (actions), `markAimTimeline` / `endAimTimeline` / `markDrawTimeline` (states), read by OpenYSM `TacCompatImpl` |
 | Contract tests | Bridge `ActionTimelineTest`, client `ActionTimelineWireTest`. Both pin the same bytes |
 

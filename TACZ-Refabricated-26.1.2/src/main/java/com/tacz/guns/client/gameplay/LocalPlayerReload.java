@@ -39,6 +39,7 @@ public class LocalPlayerReload {
         data.clientReloadEndTimestamp = -1L;
         data.clearReloadRequestLatch();
         if (!clientReloading) return;
+        YsmActionBridge.clear(player, "reload");
 
         NetworkHandler.sendToServer(new ClientMessagePlayerCancelReload());
         ItemStack mainHandItem = player.getMainHandItem();
@@ -156,7 +157,23 @@ public class LocalPlayerReload {
      * feed 则是中途装入弹药的时间点，二者不能相加。空仓换弹（empty）用 emptyTime，
      * 战术换弹（tactical）用 tacticalTime，与 doReload 里的 noAmmo 判定保持一致。
      */
-    private long estimateReloadMillis(IGun iGun, GunData gunData, ItemStack mainHandItem) {
+    /**
+     * Estimates the remaining reload duration for any shooter's held gun. Remote observers use the same
+     * formula as the local player so the YSM body action ends with the Bridge's reload completion.
+     *
+     * @return the duration in milliseconds, or -1 when the stack is not a TACZ gun with loaded gun data
+     */
+    public static long estimateReloadMillis(ItemStack heldItem) {
+        if (heldItem == null || heldItem.isEmpty()) return -1L;
+        ItemStack stack = com.tacz.guns.client.util.ProxyGunRebuilder.tryRebuild(heldItem);
+        IGun iGun = IGun.getIGunOrNull(stack);
+        if (iGun == null) return -1L;
+        GunData gunData = TimelessAPI.getClientGunIndex(iGun.getGunId(stack)).map(ClientGunIndex::getGunData).orElse(null);
+        if (gunData == null || gunData.getReloadData() == null) return -1L;
+        return estimateReloadMillis(iGun, gunData, stack);
+    }
+
+    static long estimateReloadMillis(IGun iGun, GunData gunData, ItemStack mainHandItem) {
         GunReloadData reloadData = gunData.getReloadData();
         boolean noAmmo;
         if (gunData.getBolt() == Bolt.OPEN_BOLT) {

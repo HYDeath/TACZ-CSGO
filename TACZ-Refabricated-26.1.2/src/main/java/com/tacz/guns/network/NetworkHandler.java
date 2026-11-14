@@ -131,6 +131,7 @@ public class NetworkHandler {
         registerS2CType(ServerMessageGunMelee.TYPE);
         registerS2CType(ServerMessageGunReload.TYPE);
         registerS2CType(ServerMessageGunShoot.TYPE);
+        registerS2CType(ServerMessageActionTimeline.TYPE);
         registerS2CType(ServerMessageSyncBaseTimestamp.TYPE);
         PayloadTypeRegistry.clientboundPlay().register(IEntityAdditionalSpawnData.ExtraDataPayload.TYPE, IEntityAdditionalSpawnData.ExtraDataPayload.STREAM_CODEC);
 
@@ -176,6 +177,7 @@ public class NetworkHandler {
         registerS2CReceiver(ServerMessageGunMelee.TYPE, ServerMessageGunMelee::handle);
         registerS2CReceiver(ServerMessageGunReload.TYPE, ServerMessageGunReload::handle);
         registerS2CReceiver(ServerMessageGunShoot.TYPE, ServerMessageGunShoot::handle);
+        registerS2CReceiver(ServerMessageActionTimeline.TYPE, ServerMessageActionTimeline::handle);
         registerS2CReceiver(ServerMessageSyncBaseTimestamp.TYPE, ServerMessageSyncBaseTimestamp::handle);
     }
 

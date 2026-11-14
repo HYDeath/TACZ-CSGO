@@ -284,12 +284,17 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                 rootNode.additionalQuaternion.mul(Axis.XP.rotationDegrees(xRot * 0.05F));
                 rootNode.additionalQuaternion.mul(Axis.YP.rotationDegrees(yRot * 0.05F));
             }
+            // YSM/TACZ step D probe: first person is owned entirely by TACZ; poses are logged in view space.
+            cn.sh1rocu.tacz.compat.GunPoseProbe.beginAbsolute("tacz-first-person", player, String.valueOf(ctx));
+            cn.sh1rocu.tacz.compat.GunPoseProbe.mark("fp.handBase", poseStack);
             // 从渲染原点 (0, 24, 0) 移动到模型原点 (0, 0, 0)
             poseStack.translate(0, 1.5f, 0);
             // 基岩版模型是上下颠倒的，需要翻转过来。
             poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
+            cn.sh1rocu.tacz.compat.GunPoseProbe.mark("fp.beforeGunTransform", poseStack);
             // 应用持枪姿态变换，如第一人称摄像机定位
             FirstPersonRenderGunEvent.applyFirstPersonGunTransform(player, stack, poseStack, gunModel, partialTick);
+            cn.sh1rocu.tacz.compat.GunPoseProbe.mark("fp.final", poseStack);
 
             // 开启第一人称弹壳和火焰渲染
             MuzzleFlashRender.isSelf = true;
@@ -314,6 +319,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             gunModel.setRenderHand(renderHand);
             // 渲染完成后，将动画数据从模型中清除，不对其他视角下的模型渲染产生影响
             poseStack.popPose();
+            cn.sh1rocu.tacz.compat.GunPoseProbe.end();
             gunModel.cleanAnimationTransform();
             // 关闭第一人称弹壳和火焰渲染
             MuzzleFlashRender.isSelf = false;
@@ -404,14 +410,25 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
                 renderSlotTexture(poseStack, collector, pPackedLight, pPackedOverlay, gunIndex.getSlotTexture());
                 return;
             }
+            // YSM/TACZ step D probe: from here on TACZ owns only the gun-local transform (model origin, flip,
+            // positioning group and scale). The hand-to-item placement before this point belongs to whoever
+            // opened the probe frame: OpenYSM's hand locator ("ysm-body") or vanilla ItemInHandLayer ("vanilla-arm").
+            boolean probe = transformType == THIRD_PERSON_RIGHT_HAND || transformType == THIRD_PERSON_LEFT_HAND;
+            if (probe) {
+                cn.sh1rocu.tacz.compat.GunPoseProbe.countSubmit();
+                cn.sh1rocu.tacz.compat.GunPoseProbe.mark("tacz.entry", poseStack);
+            }
             // 移动到模型原点
             poseStack.translate(0.5, 2, 0.5);
             // 反转模型
             poseStack.scale(-1, -1, 1);
+            if (probe) cn.sh1rocu.tacz.compat.GunPoseProbe.mark("tacz.beforePositioning", poseStack);
             // 应用定位组的变换（位移和旋转，不包括缩放）
             applyPositioningTransform(transformType, gunIndex.getTransform().getScale(), gunModel, poseStack);
+            if (probe) cn.sh1rocu.tacz.compat.GunPoseProbe.mark("tacz.afterPositioning", poseStack);
             // 应用 display 数据中的缩放
             applyScaleTransform(transformType, gunIndex.getTransform().getScale(), poseStack);
+            if (probe) cn.sh1rocu.tacz.compat.GunPoseProbe.mark("tacz.final", poseStack);
             // 渲染枪械模型
             RenderType renderType = RenderTypes.entityCutout(gunTexture);
             gunModel.submit(poseStack, stack, transformType, collector, renderType, pPackedLight, pPackedOverlay);
