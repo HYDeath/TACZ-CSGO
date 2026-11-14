@@ -3,8 +3,6 @@ package com.tacz.guns.client.gameplay;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.network.message.ClientMessagePlayerAim;
-import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.resource.modifier.custom.AdsModifier;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -28,7 +26,7 @@ public class LocalPlayerAim {
         if (!ClientAimCapability.canAim(mainHandItem)) {
             if (data.clientIsAiming) {
                 data.clientIsAiming = false;
-                NetworkHandler.sendToServerRateLimited(new ClientMessagePlayerAim(false), 50L);
+                AimSendQueue.send(false);
             }
             data.clientAimingProgress = 0;
             LocalPlayerDataHolder.oldAimingProgress = 0;
@@ -41,7 +39,7 @@ public class LocalPlayerAim {
         if (shouldRejectAimRequest(isAim, data.isReloadBlockingActions())) {
             if (data.clientIsAiming) {
                 data.clientIsAiming = false;
-                NetworkHandler.sendToServerRateLimited(new ClientMessagePlayerAim(false), 50L);
+                AimSendQueue.send(false);
             }
             // 守卫期内强制归零，缩放当帧消失且不会被后续 tick 重新拉起
             data.clientAimingProgress = 0;
@@ -54,7 +52,7 @@ public class LocalPlayerAim {
                 return;
             }
             data.clientIsAiming = isAim;
-            NetworkHandler.sendToServerRateLimited(new ClientMessagePlayerAim(isAim), 50L);
+            AimSendQueue.send(isAim);
         });
     }
 
@@ -71,6 +69,8 @@ public class LocalPlayerAim {
     }
 
     public void tickAimingProgress() {
+        // 被限流挡下的瞄准变化在间隔过后补发，服务端和观察者才不会卡在开镜状态
+        AimSendQueue.flush();
         ItemStack mainHandItem = player.getMainHandItem();
         // 如果主手物品不是枪械，则取消瞄准状态并将 aimingProgress 归零，返回。
         if (!(mainHandItem.getItem() instanceof IGun iGun) || !ClientAimCapability.canAim(mainHandItem)) {

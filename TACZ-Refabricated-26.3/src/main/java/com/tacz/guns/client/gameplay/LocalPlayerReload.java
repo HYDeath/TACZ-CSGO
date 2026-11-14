@@ -12,7 +12,6 @@ import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
 import com.tacz.guns.client.sound.SoundPlayManager;
-import com.tacz.guns.network.message.ClientMessagePlayerAim;
 import com.tacz.guns.network.message.ClientMessagePlayerCancelReload;
 import com.tacz.guns.network.message.ClientMessagePlayerReloadGun;
 import com.tacz.guns.resource.pojo.data.gun.Bolt;
@@ -121,7 +120,7 @@ public class LocalPlayerReload {
         data.clientAimingProgress = 0;
         LocalPlayerDataHolder.oldAimingProgress = 0;
         if (wasAiming) {
-            NetworkHandler.sendToServer(new ClientMessagePlayerAim(false));
+            AimSendQueue.sendCancelNow();
         }
         // 显示资源缺失不能阻止服务端权威换弹，只跳过本地声音/动画。
         TimelessAPI.getGunDisplay(mainHandItem)

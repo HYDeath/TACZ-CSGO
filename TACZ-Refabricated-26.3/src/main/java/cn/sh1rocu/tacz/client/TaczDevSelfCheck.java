@@ -520,7 +520,19 @@ final class TaczDevSelfCheck {
         steps.add(shoot);
         steps.add(shoot);
         steps.add(shoot);
-        steps.add(new Step(2_500L, client -> {
+        // 开镜后立刻松开：松开的那个包曾经被 50ms 限流丢掉，服务端（和所有观察者）一直以为还在开镜。
+        // 客户端这边只能看本地状态；服务端日志里 aim=true 之后必须跟着 aim=false。
+        steps.add(new Step(1_000L, client -> {
+            IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(client.player);
+            operator.aim(true);
+            operator.aim(false);
+            log("quick aim tap sent (server log must show aim=true then aim=false)");
+        }));
+        steps.add(new Step(500L, client -> {
+            boolean aiming = IClientPlayerGunOperator.fromLocalPlayer(client.player).isAim();
+            check("online-quick-aim-release-local", !aiming, "client aiming=" + aiming);
+        }));
+        steps.add(new Step(2_000L, client -> {
             int ammo = heldAmmo(client);
             check("online-shoot-consumes-ammo", ammoMark - ammo == 3, "ammo " + ammoMark + " -> " + ammo);
             // 像创造栏那样取物：本地放进槽位 + 发创造槽包（Mixin 会把它换成代理纸）。
