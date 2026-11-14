@@ -165,6 +165,8 @@ public final class TaczShootHandler implements PluginMessageListener {
     private final Map<UUID, ThrowableCool> throwableCooldownUntil = new ConcurrentHashMap<>();
     /** 服务端从 C2S_AIM 观察到的 ADS 状态，绑定当前枪实例，防止换枪后残留。 */
     private final Map<UUID, AimState> aiming = new ConcurrentHashMap<>();
+    /** Timeline sequence of the AIM state observers were told about, until its END. */
+    private final Map<UUID, Long> aimTimeline = new ConcurrentHashMap<>();
     private final Map<UUID, PlantedBomb> plantedBombs = new ConcurrentHashMap<>();
     private final Map<UUID, io.papermc.paper.threadedregions.scheduler.ScheduledTask> bombTasks = new ConcurrentHashMap<>();
     private final Map<UUID, io.papermc.paper.threadedregions.scheduler.ScheduledTask> defuseTasks = new ConcurrentHashMap<>();
@@ -760,6 +762,12 @@ public final class TaczShootHandler implements PluginMessageListener {
             if (!player.isOnline()) return;
             byte[] pkt = buildEntityDualItemPacket(player.getEntityId());
             TaczMux.send(plugin, player, TaczChannels.S2C_GUN_DRAW, pkt);
+            // Observers: a weapon switch ends any aim, and a drawn gun gets a DRAW state.
+            broadcastAimEnd(player, ActionTimeline.EndReason.CANCELLED);
+            if (ProxyItemReader.readState(player.getInventory().getItemInMainHand()) != null) {
+                sendTimeline(actionObservers(player), ActionTimeline.start(player.getEntityId(),
+                        ActionTimeline.nextSequence(), ActionTimeline.Action.DRAW, 0L, DRAW_ACTION_MS, 0));
+            }
         }, null);
     }
 
@@ -2293,6 +2301,8 @@ public final class TaczShootHandler implements PluginMessageListener {
     private static final long FIRE_ACTION_MS = 250L;
     /** Nominal gun (bayonet/stock) melee action; matches LocalPlayerMelee on the client. */
     private static final long GUN_MELEE_ACTION_MS = 900L;
+    /** Observers' DRAW state; TACZ's default gun draw time (GunData.drawTime = 0.4 s). */
+    private static final long DRAW_ACTION_MS = 400L;
 
     /** Players who would receive the shooter's legacy action packets. Must run on the shooter's region. */
     private java.util.List<Player> actionObservers(Player shooter) {
@@ -2848,13 +2858,38 @@ public final class TaczShootHandler implements PluginMessageListener {
         ProxyItemReader.ProxyState state = ProxyItemReader.readState(held);
         if (state == null) {
             aiming.remove(player.getUniqueId());
+            scheduleAimBroadcast(player, false, ActionTimeline.EndReason.CANCELLED);
             return;
         }
         aiming.put(player.getUniqueId(), new AimState(isAim, state.instanceId(), System.currentTimeMillis()));
+        scheduleAimBroadcast(player, isAim, ActionTimeline.EndReason.COMPLETED);
         if (plugin.getMoveSpeed() != null) plugin.getMoveSpeed().apply(player);
         if (plugin.isDebug()) {
             plugin.getLogger().info("[TaczBridge] " + player.getName() + " aim=" + isAim);
         }
+    }
+
+    /** Tells observers about an aim change, on the player's region thread (the client sends changes only). */
+    private void scheduleAimBroadcast(Player player, boolean isAim, ActionTimeline.EndReason endReason) {
+        player.getScheduler().run(plugin, task -> {
+            if (!player.isOnline()) return;
+            if (isAim) broadcastAimStart(player);
+            else broadcastAimEnd(player, endReason);
+        }, null);
+    }
+
+    private void broadcastAimStart(Player player) {
+        long sequence = ActionTimeline.nextSequence();
+        if (aimTimeline.putIfAbsent(player.getUniqueId(), sequence) != null) return;
+        sendTimeline(actionObservers(player), ActionTimeline.start(player.getEntityId(), sequence,
+                ActionTimeline.Action.AIM, 0L, 0L, 0));
+    }
+
+    private void broadcastAimEnd(Player player, ActionTimeline.EndReason reason) {
+        Long sequence = aimTimeline.remove(player.getUniqueId());
+        if (sequence == null) return;
+        sendTimeline(actionObservers(player), ActionTimeline.end(player.getEntityId(), sequence,
+                ActionTimeline.Action.AIM, 0L, reason));
     }
 
     private void handleZoom(Player player) {
@@ -3095,6 +3130,7 @@ public final class TaczShootHandler implements PluginMessageListener {
         throwableCooldownUntil.remove(playerId);
         gunMeleeCooldownUntil.remove(playerId);
         aiming.remove(playerId);
+        aimTimeline.remove(playerId);
         shotSequence.remove(playerId);
         boltInProgress.remove(playerId);
         recentHorizontalSpeed.remove(playerId);

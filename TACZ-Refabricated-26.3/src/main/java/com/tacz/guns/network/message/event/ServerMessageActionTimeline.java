@@ -30,7 +30,9 @@ public class ServerMessageActionTimeline implements FabricPacket {
     public static final int VERSION = 1;
     public static final int PHASE_START = 0;
     public static final int PHASE_END = 1;
-    private static final String[] ACTION_NAMES = {"fire", "reload", "melee", "melee_left", "melee_right"};
+    private static final String[] ACTION_NAMES = {"fire", "reload", "melee", "melee_left", "melee_right", "aim", "draw"};
+    public static final int ACTION_AIM = 5;
+    public static final int ACTION_DRAW = 6;
     private static final String[] END_REASONS = {"none", "completed", "cancelled", "interrupted", "aborted"};
 
     private final int version;
@@ -111,6 +113,19 @@ public class ServerMessageActionTimeline implements FabricPacket {
         // The acting player's own client owns its timeline; the server never sends it this packet, but a
         // stray copy must not restart local animations.
         if (actor instanceof LocalPlayer) {
+            return;
+        }
+        if (action == ACTION_AIM) {
+            // A state, not a body action: it runs alongside fire/reload until its END.
+            if (phase == PHASE_START) YsmActionBridge.markAimTimeline(actor, sequence);
+            else if (phase == PHASE_END) YsmActionBridge.endAimTimeline(actor, sequence);
+            return;
+        }
+        if (action == ACTION_DRAW) {
+            if (phase == PHASE_START) {
+                long elapsed = (long) elapsedMs + estimatedOneWayLatencyMillis(player);
+                YsmActionBridge.markDrawTimeline(actor, sequence, elapsed, durationMs);
+            }
             return;
         }
         String actionName = ACTION_NAMES[action];

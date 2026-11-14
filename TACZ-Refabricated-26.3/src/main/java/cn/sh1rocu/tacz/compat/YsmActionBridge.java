@@ -32,6 +32,15 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class YsmActionBridge {
     private static final Map<UUID, Action> ACTIONS = new ConcurrentHashMap<>();
+    /** Aim and draw are states that run alongside a body action, so they are kept apart from {@link #ACTIONS}. */
+    private static final Map<UUID, State> AIMS = new ConcurrentHashMap<>();
+    private static final Map<UUID, State> DRAWS = new ConcurrentHashMap<>();
+    /**
+     * Upper bound for an aim with no END: the client only reports aim changes and rate-limits them, so a lost
+     * "aim off" must not freeze an observer in the aim pose. A longer aim ends early on observers, which is the
+     * lesser error.
+     */
+    static final long AIM_SAFETY_MILLIS = 60_000L;
     private static final AtomicLong SEQUENCE = new AtomicLong();
     private static final boolean DIAGNOSTICS = YsmTaczDiagnostics.ENABLED;
     /** Set by the first timeline packet on this connection; cleared on disconnect. */
@@ -90,6 +99,88 @@ public final class YsmActionBridge {
                     entity.getUUID(), current.sequence(), serverSequence, current.name(),
                     System.currentTimeMillis() - current.start(), reason);
         }
+    }
+
+    /** Timeline AIM START: the entity aims with its current gun until the matching END or a gun switch. */
+    public static void markAimTimeline(LivingEntity entity, long serverSequence) {
+        timelineProtocolActive = true;
+        if (entity == null) return;
+        State current = AIMS.get(entity.getUUID());
+        if (current != null && current.serverSequence() == serverSequence) return;
+        State next = new State(serverSequence, System.currentTimeMillis(), AIM_SAFETY_MILLIS, gunKey(entity.getMainHandItem()));
+        AIMS.put(entity.getUUID(), next);
+        if (DIAGNOSTICS) {
+            GunMod.LOGGER.info("[YsmTaczDiag] phase=bridgeAim entity={} serverSeq={} event=start gun={}",
+                    entity.getUUID(), serverSequence, next.gunKey());
+        }
+    }
+
+    /** Timeline AIM END. Only clears the aim it belongs to. */
+    public static void endAimTimeline(LivingEntity entity, long serverSequence) {
+        timelineProtocolActive = true;
+        if (entity == null) return;
+        State current = AIMS.get(entity.getUUID());
+        if (current != null && current.serverSequence() == serverSequence && AIMS.remove(entity.getUUID(), current)
+                && DIAGNOSTICS) {
+            GunMod.LOGGER.info("[YsmTaczDiag] phase=bridgeAim entity={} serverSeq={} event=end elapsedMs={}",
+                    entity.getUUID(), serverSequence, System.currentTimeMillis() - current.start());
+        }
+    }
+
+    /** Timeline DRAW START for another entity; a draw also ends that entity's aim. */
+    public static void markDrawTimeline(LivingEntity entity, long serverSequence, long elapsedMillis, long durationMillis) {
+        timelineProtocolActive = true;
+        markDraw(entity, serverSequence, elapsedMillis, durationMillis, "timeline");
+    }
+
+    /** Local draw of this client's own player (first-person path), with the gun's own draw time. */
+    public static void markLocalDraw(LivingEntity entity, long durationMillis) {
+        markDraw(entity, 0L, 0L, durationMillis, "local");
+    }
+
+    private static void markDraw(LivingEntity entity, long serverSequence, long elapsedMillis, long durationMillis,
+                                 String source) {
+        if (entity == null) return;
+        long duration = Math.max(1L, durationMillis);
+        long start = System.currentTimeMillis() - Math.max(0L, Math.min(elapsedMillis, duration));
+        // Not bound to a gun: the equipment update for the new gun may arrive after this packet.
+        DRAWS.put(entity.getUUID(), new State(serverSequence, start, duration, null));
+        AIMS.remove(entity.getUUID());
+        if (DIAGNOSTICS) {
+            GunMod.LOGGER.info("[YsmTaczDiag] phase=bridgeDraw entity={} source={} serverSeq={} durationMs={} backdatedMs={}",
+                    entity.getUUID(), source, serverSequence, duration, System.currentTimeMillis() - start);
+        }
+    }
+
+    /** True while the entity aims according to the server timeline (observers). */
+    public static boolean isAiming(LivingEntity entity) {
+        return activeState(AIMS, entity, "aim") != null;
+    }
+
+    /** True while the entity's draw is running (server timeline for observers, local input for this player). */
+    public static boolean isDrawing(LivingEntity entity) {
+        return activeState(DRAWS, entity, "draw") != null;
+    }
+
+    private static State activeState(Map<UUID, State> states, LivingEntity entity, String name) {
+        if (entity == null) return null;
+        UUID id = entity.getUUID();
+        State state = states.get(id);
+        if (state == null) return null;
+        String reason = null;
+        if (System.currentTimeMillis() >= state.start() + state.duration()) {
+            reason = "expired";
+        } else if (entity.isRemoved() || entity.isDeadOrDying()) {
+            reason = "deadOrRemoved";
+        } else if (state.gunKey() != null && !state.gunKey().equals(gunKey(entity.getMainHandItem()))) {
+            reason = "gunChanged";
+        }
+        if (reason == null) return state;
+        if (states.remove(id, state) && DIAGNOSTICS) {
+            GunMod.LOGGER.info("[YsmTaczDiag] phase=bridgeClear entity={} serverSeq={} state={} elapsedMs={} reason={}",
+                    id, state.serverSequence(), name, System.currentTimeMillis() - state.start(), reason);
+        }
+        return null;
     }
 
     /** True once the server has sent a timeline packet on this connection. */
@@ -178,6 +269,8 @@ public final class YsmActionBridge {
     /** Drops every action, used when the client leaves a server. */
     public static void clearAll() {
         ACTIONS.clear();
+        AIMS.clear();
+        DRAWS.clear();
         timelineProtocolActive = false;
     }
 
@@ -236,6 +329,10 @@ public final class YsmActionBridge {
         Source(String id) {
             this.id = id;
         }
+    }
+
+    /** A timed or open-ended state; {@code gunKey == null} means it is not bound to the held gun. */
+    private record State(long serverSequence, long start, long duration, String gunKey) {
     }
 
     private record Action(long sequence, String name, long start, long duration, Source source,

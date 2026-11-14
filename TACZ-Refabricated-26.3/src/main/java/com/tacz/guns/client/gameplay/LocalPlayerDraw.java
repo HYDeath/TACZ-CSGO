@@ -1,5 +1,6 @@
 package com.tacz.guns.client.gameplay;
 
+import cn.sh1rocu.tacz.compat.YsmActionBridge;
 import cn.sh1rocu.tacz.api.LogicalSide;
 import cn.sh1rocu.tacz.mixin.accessor.BlockableEventLoopAccessor;
 import com.tacz.guns.api.TimelessAPI;
@@ -58,6 +59,10 @@ public class LocalPlayerDraw {
 
         // 异步放映抬枪动画
         if (currentGun != null) {
+            // YSM third person (F5): the draw state covers the put-away plus this gun's draw time.
+            long gunDrawMillis = TimelessAPI.getCommonGunIndex(currentGun.getGunId(currentItem))
+                    .map(index -> (long) (index.getGunData().getDrawTime() * 1000)).orElse(400L);
+            YsmActionBridge.markLocalDraw(player, putAwayTime + gunDrawMillis);
             doDraw(currentItem, putAwayTime);
             // 刷新配件数据
             AttachmentPropertyManager.postChangeEvent(player, currentItem);

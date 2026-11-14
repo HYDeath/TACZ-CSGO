@@ -67,4 +67,17 @@ class ActionTimelineTest {
         assertThrows(IllegalArgumentException.class, () -> ActionTimeline.decode(new byte[]{2, 1}));
         assertThrows(IllegalArgumentException.class, () -> ActionTimeline.decode(new byte[]{1, 1}));
     }
+
+    @Test
+    void aimAndDrawUseActionCodesFiveAndSix() {
+        // Pinned for the Fabric client: AIM START is open-ended (duration 0), DRAW carries its duration.
+        assertArrayEquals(new byte[]{1, 1, 2, 0, 5, 0, 0, 0, 0},
+                ActionTimeline.start(1, 2L, ActionTimeline.Action.AIM, 0L, 0L, 0));
+        assertArrayEquals(new byte[]{1, 1, 3, 0, 6, 0, (byte) 0x90, 0x03, 0, 0},
+                ActionTimeline.start(1, 3L, ActionTimeline.Action.DRAW, 0L, 400L, 0));
+        ActionTimeline.Packet end = ActionTimeline.decode(
+                ActionTimeline.end(1, 2L, ActionTimeline.Action.AIM, 0L, ActionTimeline.EndReason.COMPLETED));
+        assertEquals(ActionTimeline.Action.AIM, end.action());
+        assertEquals(ActionTimeline.Phase.END, end.phase());
+    }
 }

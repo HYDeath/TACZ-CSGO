@@ -12,14 +12,18 @@ import java.util.concurrent.atomic.AtomicLong;
  * VarInt  entityId       shooter entity id
  * VarLong sequence       server-wide monotonic; START and END of one action share it
  * u8      phase          0 START, 1 END
- * u8      action         0 FIRE, 1 RELOAD, 2 MELEE, 3 MELEE_LEFT, 4 MELEE_RIGHT
+ * u8      action         0 FIRE, 1 RELOAD, 2 MELEE, 3 MELEE_LEFT, 4 MELEE_RIGHT, 5 AIM, 6 DRAW
  * VarInt  elapsedMs      server time between the action start and this packet (clock-independent)
- * VarInt  durationMs     nominal action length for START; 0 for END
+ * VarInt  durationMs     nominal action length for START (0 = open-ended, AIM); 0 for END
  * u8      flags          bit0 interruptible, bit1 empty reload, bit2 shell (per-round) reload
  * u8      endReason      END only: 1 COMPLETED, 2 CANCELLED, 3 INTERRUPTED, 4 ABORTED; 0 for START
  * </pre>
  *
- * <p>Readers must ignore unknown versions and skip trailing bytes so later versions can append fields.
+ * <p>AIM and DRAW are states, not body actions: AIM runs from START until its END (or the observer sees a gun
+ * switch), DRAW runs for its duration. Clients that only know actions 0-4 ignore them.
+ *
+ * <p>Readers must ignore unknown versions and unknown actions, and skip trailing bytes so later versions can
+ * append fields.
  * The packet is only sent to observers; the acting player's client already owns its local timeline.
  */
 public final class ActionTimeline {
@@ -33,7 +37,7 @@ public final class ActionTimeline {
 
     public enum Phase { START, END }
 
-    public enum Action { FIRE, RELOAD, MELEE, MELEE_LEFT, MELEE_RIGHT }
+    public enum Action { FIRE, RELOAD, MELEE, MELEE_LEFT, MELEE_RIGHT, AIM, DRAW }
 
     public enum EndReason { NONE, COMPLETED, CANCELLED, INTERRUPTED, ABORTED }
 

@@ -51,4 +51,18 @@ class ActionTimelineWireTest {
         assertEquals(0L, packet.getSequence());
         assertEquals(0, buf.readableBytes());
     }
+
+    @Test
+    void decodesBridgeEncodedAimAndDrawStarts() {
+        // Same bytes as the Bridge's ActionTimelineTest.aimAndDrawUseActionCodesFiveAndSix.
+        FriendlyByteBuf aim = new FriendlyByteBuf(Unpooled.wrappedBuffer(new byte[]{1, 1, 2, 0, 5, 0, 0, 0, 0}));
+        assertEquals(2L, new ServerMessageActionTimeline(aim).getSequence());
+        assertEquals(0, aim.readableBytes());
+        FriendlyByteBuf draw = new FriendlyByteBuf(Unpooled.wrappedBuffer(
+                new byte[]{1, 1, 3, 0, 6, 0, (byte) 0x90, 0x03, 0, 0}));
+        assertEquals(3L, new ServerMessageActionTimeline(draw).getSequence());
+        assertEquals(0, draw.readableBytes());
+        assertEquals(5, ServerMessageActionTimeline.ACTION_AIM);
+        assertEquals(6, ServerMessageActionTimeline.ACTION_DRAW);
+    }
 }
