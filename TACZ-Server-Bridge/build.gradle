@@ -8,24 +8,22 @@ version = '1.1.0'
 base {
     archivesName = 'YG-TACZServerBridge'
 }
-// Non-ASCII path workaround (Windows only, see build.sh): pass -PasciiBuildDir=C:/gbuild.
+// Non-ASCII path workaround (Windows only): pass -PasciiBuildDir=C:/gbuild.
 // Elsewhere the default ./build is fine.
 def asciiBuildDir = providers.gradleProperty('asciiBuildDir').orNull
 if (asciiBuildDir) {
     layout.buildDirectory = file("${asciiBuildDir}/tacz-server-bridge")
 }
 
-def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orElse(
-        'E:/Minecraft - 服务端/测试服务器-folia/libraries/io/nanachiyo0721/shiroha-api/26.3.local-SNAPSHOT/shiroha-api-26.3.local-SNAPSHOT.jar')
-// YG-CSGOArena 的 jar：-PcsgoArenaApiJar=... > 相邻工程的 build/libs > 旧的 Windows 构建目录。
-// 先在 ../YG-CSGOArena 里跑一次 ./gradlew jar。
-def siblingArenaJar = file('../YG-CSGOArena/build/libs/YG-CSGOArena-1.1.0.jar')
-def csgoArenaApiJar = providers.gradleProperty('csgoArenaApiJar').orElse(
+// Optional local server API jar (e.g. a self-built Folia fork): -PserverApiJar=<jar>.
+def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orNull
+// YG-CSGOArena jar: -PcsgoArenaApiJar=<jar>, otherwise the sibling project's build output.
+// Build ../YG-CSGOArena first (./gradlew jar there, or ./build-all.sh at the repository root).
+def csgoArenaApiJar = file(providers.gradleProperty('csgoArenaApiJar').orElse(
         asciiBuildDir ? "${asciiBuildDir}/yg-csgoarena/libs/YG-CSGOArena-1.1.0.jar"
-                : siblingArenaJar.exists() ? siblingArenaJar.path
-                : 'C:/gbuild/yg-csgoarena/libs/YG-CSGOArena-1.1.0.jar')
-def protocolLibJar = providers.gradleProperty('protocolLibJar').orElse(
-        'E:/开发项目/瑶光/CSGO专属/Server/plugins/[前置]ProtocolLib.jar')
+                : '../YG-CSGOArena/build/libs/YG-CSGOArena-1.1.0.jar').get())
+// Optional local ProtocolLib jar: -PprotocolLibJar=<jar>; otherwise ProtocolLib 5.3.0 from Maven.
+def protocolLibJar = providers.gradleProperty('protocolLibJar').orNull
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
@@ -40,14 +38,24 @@ repositories {
 // 服务端 API：-PserverApiJar=<本地 jar>（Windows 构建机上的自建 Folia 分支）优先；
 // 没给或文件不存在时退回 Paper 官方仓库的同版本 API，这样任何机器都能编译和跑单测。
 def paperApiVersion = providers.gradleProperty('paperApiVersion').orElse('26.3.build.249-stable').get()
-def serverApiFile = file(serverApiJar.get())
-def useLocalServerApi = serverApiFile.exists()
-if (!useLocalServerApi) {
+def serverApiFile = serverApiJar ? file(serverApiJar) : null
+def useLocalServerApi = serverApiFile != null && serverApiFile.exists()
+if (serverApiJar && !useLocalServerApi) {
     logger.lifecycle("[build] serverApiJar not found (${serverApiFile}); using io.papermc.paper:paper-api:${paperApiVersion}")
 }
 
-def protocolLibFile = file(protocolLibJar.get())
-def useLocalProtocolLib = protocolLibFile.exists()
+def protocolLibFile = protocolLibJar ? file(protocolLibJar) : null
+def useLocalProtocolLib = protocolLibFile != null && protocolLibFile.exists()
+
+tasks.named('compileJava') {
+    doFirst {
+        if (!csgoArenaApiJar.exists()) {
+            throw new GradleException("YG-CSGOArena jar not found at ${csgoArenaApiJar}. "
+                    + "Build ../YG-CSGOArena first (./gradlew jar), run ./build-all.sh from the repository root, "
+                    + "or pass -PcsgoArenaApiJar=<jar>.")
+        }
+    }
+}
 
 // testImplementation extends compileOnly so API types are available in tests
 configurations { testImplementation.extendsFrom compileOnly }
@@ -101,13 +109,15 @@ processResources {
     }
 }
 
-// ── 构建产物复制到统一输出目录 ────────────────────────────────────────────────
-def unifiedOutputDir = 'E:/开发项目/瑶光/CSGO专属/构建'
-
-tasks.register('publishPlugin', Copy) {
-    description = '构建并发布插件到统一输出目录'
-    doNotTrackState('统一输出目录还包含其他项目和不可读的 Gradle 锁文件')
-    dependsOn tasks.named('jar')
-    from(tasks.named('jar').map { it.archiveFile })
-    into(unifiedOutputDir)
+// Optional copy of the plugin jar to a shared output folder: -PoutputDir=<dir>.
+def outputDir = providers.gradleProperty('outputDir').orNull
+if (outputDir) {
+    tasks.register('copyToOutput', Copy) {
+        description = 'Copies the plugin jar to -PoutputDir'
+        doNotTrackState('the output folder may be shared with other projects')
+        dependsOn tasks.named('jar')
+        from(tasks.named('jar').map { it.archiveFile })
+        into(outputDir)
+    }
+    tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
 }

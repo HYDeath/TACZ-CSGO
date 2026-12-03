@@ -6,6 +6,7 @@
 # Gradle / build outputs (regenerable)
 **/.gradle/
 **/build/
+dist/
 
 # Dev run dirs (gun packs there are runtime copies of src/main/resources/assets/tacz/custom)
 TACZ-Refabricated-26.3/run/

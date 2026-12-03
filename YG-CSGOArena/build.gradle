@@ -13,10 +13,10 @@ if (asciiBuildDir) {
     layout.buildDirectory = file("${asciiBuildDir}/yg-csgoarena")
 }
 
-def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orElse(
-        'E:/Minecraft - 服务端/测试服务器-folia/libraries/io/nanachiyo0721/shiroha-api/26.3.local-SNAPSHOT/shiroha-api-26.3.local-SNAPSHOT.jar')
-def marketTaxApiJar = providers.gradleProperty('marketTaxApiJar').orElse(
-        'E:/开发项目/瑶光/YG-MarketTax/build/libs/[YG][税收小号]YG-MarketTax.jar')
+// Optional local server API jar (e.g. a self-built Folia fork): -PserverApiJar=<jar>.
+def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orNull
+// YG-MarketTax API jar: -PmarketTaxApiJar=<jar>, or drop it at libs/YG-MarketTax-api.jar.
+def marketTaxApiJar = providers.gradleProperty('marketTaxApiJar').orElse('libs/YG-MarketTax-api.jar')
 
 repositories {
     mavenCentral()
@@ -27,9 +27,9 @@ repositories {
 // 服务端 API：-PserverApiJar=<本地 jar>（Windows 构建机上的自建 Folia 分支）优先；
 // 没给或文件不存在时退回 Paper 官方仓库的同版本 API，这样任何机器都能编译和跑单测。
 def paperApiVersion = providers.gradleProperty('paperApiVersion').orElse('26.3.build.249-stable').get()
-def serverApiFile = file(serverApiJar.get())
-def useLocalServerApi = serverApiFile.exists()
-if (!useLocalServerApi) {
+def serverApiFile = serverApiJar ? file(serverApiJar) : null
+def useLocalServerApi = serverApiFile != null && serverApiFile.exists()
+if (serverApiJar && !useLocalServerApi) {
     logger.lifecycle("[build] serverApiJar not found (${serverApiFile}); using io.papermc.paper:paper-api:${paperApiVersion}")
 }
 
@@ -39,7 +39,7 @@ if (!useLocalServerApi) {
 def marketTaxApiFile = file(marketTaxApiJar.get())
 def hasMarketTaxApi = marketTaxApiFile.exists()
 if (!hasMarketTaxApi) {
-    logger.lifecycle("[build] marketTaxApiJar not found (${marketTaxApiFile}); compiling against compat-stubs/markettax (dev/test only)")
+    logger.lifecycle("[build] no YG-MarketTax API jar at ${marketTaxApiFile}; compiling against compat-stubs/markettax (dev/test only)")
     sourceSets {
         marketTaxStub {
             java { srcDir 'compat-stubs/markettax' }
@@ -104,14 +104,16 @@ processResources {
     filesMatching('plugin.yml') { expand(version: project.version) }
 }
 
-// ── 构建产物复制到统一输出目录 ────────────────────────────────────────────────
-def unifiedOutputDir = 'E:/开发项目/瑶光/CSGO专属/构建'
-
-tasks.register('publishPlugin', Copy) {
-    description = '构建并发布插件到统一输出目录'
-    dependsOn tasks.named('build')
-    from(tasks.named('shadowJar').map { it.archiveFile })
-    into(unifiedOutputDir)
+// Optional copy of the plugin jar to a shared output folder: -PoutputDir=<dir>.
+def outputDir = providers.gradleProperty('outputDir').orNull
+if (outputDir) {
+    tasks.register('copyToOutput', Copy) {
+        description = 'Copies the plugin jar to -PoutputDir'
+        dependsOn tasks.named('shadowJar')
+        from(tasks.named('shadowJar').map { it.archiveFile })
+        into(outputDir)
+    }
+    tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
 }
 
 jar {
