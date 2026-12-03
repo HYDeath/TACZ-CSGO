@@ -306,6 +306,10 @@ public final class ArenaPlayerListener implements Listener {
             } else {
                 session.removeParticipant(playerId);
             }
+            if (state == RoomState.LOBBY && session.def().stakeAmount() > 0
+                    && plugin.getStakeEscrows() != null) {
+                plugin.getStakeEscrows().cancel(session, playerId, "disconnect-lobby");
+            }
             broadcastRoom(session, "§7[Arena] " + name + " 离开了大厅。");
             if (session.totalParticipants() == 0 && session.ownerId().isPresent()) {
                 coordinator.closeRoom(session.id());
@@ -457,6 +461,18 @@ public final class ArenaPlayerListener implements Listener {
                 return false;
             }
             plugin.getServer().getGlobalRegionScheduler().run(plugin, t -> {
+                // The checks above ran on the caller's thread; two quick joins could both
+                // pass them. Re-check here, where every seat change is serialised.
+                if (rooms.findByPlayer(player.getUniqueId()).isPresent()) {
+                    player.sendMessage("§c[Arena] 你已经在一个比赛房间中了。");
+                    return;
+                }
+                if (s.isClosing() || rooms.find(s.id()).orElse(null) != s
+                        || s.state() == RoomState.FINISHED || s.state() == RoomState.CLOSED
+                        || (!watch && s.isFull())) {
+                    player.sendMessage("§c[Arena] 当前房间状态不允许加入。");
+                    return;
+                }
                 boolean waitNextRound = liveJoin && !watch
                         && s.def().gameMode() != cn.yaoguang.csgoarena.domain.RoomDefinition.GameMode.TEAM_DEATHMATCH;
                 Team seated = waitNextRound ? Team.SPECTATOR : team;
