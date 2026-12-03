@@ -38,9 +38,18 @@ import java.util.logging.Level;
  *   UTF-8 bytes: channelString   (e.g. "tacz:c2s_player_shoot")
  *   remaining bytes: payload
  * </pre>
- * We skip the VarInt packet-id, read the channel string, and check whether it
- * starts with {@code "tacz:"}.  If it does we handle the payload here and
- * release the buffer; otherwise we pass the buffer through unmodified.
+ * We read the VarInt packet-id and, when the plugin determined the server's
+ * play-phase custom-payload id at start-up ({@link CustomPayloadPacketId}),
+ * require it to match; then we read the channel string and check it against
+ * the known TACZ C2S channels. Without the id check, any serverbound packet
+ * whose first field is a string (a chat message, a command) equal to a TACZ
+ * channel name would be swallowed here. If the id could not be determined the
+ * check is skipped (the plugin logs one warning) so TACZ payloads keep working.
+ * A matching payload is handled here and the buffer released; anything else is
+ * passed through unmodified.
+ *
+ * <p>Intercepted payloads never reach Paper's packet limiter, so this handler
+ * applies its own per-connection budget ({@link PayloadRateLimiter}).
  *
  * <p>The reader-index is fully reset if the scan fails so the normal decoder
  * receives exactly the same buffer it would have without this handler.
@@ -53,12 +62,23 @@ public final class TaczPayloadPreDecoder extends ChannelInboundHandlerAdapter {
     private static final int MAX_CHANNEL_LENGTH = 128;
     private static final int MAX_PAYLOAD_LENGTH = 1 << 20;
 
+    /** Minimum gap between two "over budget" warnings for one connection. */
+    private static final long RATE_WARN_INTERVAL_NANOS = 10_000_000_000L;
+
     private final TaczBridgePlugin  plugin;
     private final TaczShootHandler  shootHandler;
+    /** Play-phase serverbound custom-payload id, or {@link CustomPayloadPacketId#UNKNOWN}. */
+    private final int customPayloadPacketId;
+    /** One handler instance per channel, used only on its event loop: no synchronisation. */
+    private final PayloadRateLimiter rateLimiter = PayloadRateLimiter.forTaczPayloads();
+    private long lastRateWarnNanos;
+    private long droppedSinceWarn;
 
-    public TaczPayloadPreDecoder(TaczBridgePlugin plugin, TaczShootHandler shootHandler) {
+    public TaczPayloadPreDecoder(TaczBridgePlugin plugin, TaczShootHandler shootHandler,
+                                 int customPayloadPacketId) {
         this.plugin       = plugin;
         this.shootHandler = shootHandler;
+        this.customPayloadPacketId = customPayloadPacketId;
     }
 
     @Override
@@ -71,7 +91,7 @@ public final class TaczPayloadPreDecoder extends ChannelInboundHandlerAdapter {
         int savedIdx = buf.readerIndex();
         String channel;
         try {
-            channel = tryReadTaczChannel(buf);
+            channel = tryReadTaczChannel(buf, customPayloadPacketId);
         } catch (RuntimeException ignored) {
             // Any parse error means this is not a TACZ custom-payload packet.
             channel = null;
@@ -92,6 +112,21 @@ public final class TaczPayloadPreDecoder extends ChannelInboundHandlerAdapter {
             plugin.getLogger().warning("[TaczBridge] dropped oversized TACZ payload on " + channel
                     + " (" + payloadLen + " bytes) from "
                     + (player == null ? "<unknown>" : player.getName()));
+            return;
+        }
+        long now = System.nanoTime();
+        if (!rateLimiter.tryAcquire(now)) {
+            // Over budget: drop. Handing it to the vanilla decoder would only cost more.
+            buf.release();
+            droppedSinceWarn++;
+            if (lastRateWarnNanos == 0L || now - lastRateWarnNanos >= RATE_WARN_INTERVAL_NANOS) {
+                var player = getPlayerFromCtx(ctx);
+                plugin.getLogger().warning("[TaczBridge] dropped " + droppedSinceWarn
+                        + " TACZ payload(s) over the rate budget from "
+                        + (player == null ? "<unknown>" : player.getName()) + " (last: " + channel + ")");
+                lastRateWarnNanos = now;
+                droppedSinceWarn = 0L;
+            }
             return;
         }
         byte[] payload = new byte[payloadLen];
@@ -115,11 +150,17 @@ public final class TaczPayloadPreDecoder extends ChannelInboundHandlerAdapter {
      * <p>Expected layout (after the splitter):
      * <pre>VarInt packet-id | VarInt stringLen | UTF-8 channel</pre>
      *
-     * @return the channel string if it starts with {@code "tacz:"}, else {@code null}
+     * @param expectedPacketId the play-phase serverbound custom-payload id, or a
+     *                         negative value to accept any packet id
+     * @return the channel string if it is a known TACZ C2S channel (the reader index
+     *         then sits on the first payload byte), else {@code null} (reader index
+     *         unspecified; the caller restores it)
      */
-    private static String tryReadTaczChannel(ByteBuf buf) {
+    static String tryReadTaczChannel(ByteBuf buf, int expectedPacketId) {
         if (!buf.isReadable()) return null;
-        skipVarInt(buf);             // skip packet-id VarInt
+        int packetId = readVarInt(buf);
+        if (packetId < 0) return null;
+        if (expectedPacketId >= 0 && packetId != expectedPacketId) return null;
         if (!buf.isReadable()) return null;
         String channel = readString(buf);
         return (channel != null && TaczChannels.isKnownC2S(channel)) ? channel : null;
@@ -134,16 +175,7 @@ public final class TaczPayloadPreDecoder extends ChannelInboundHandlerAdapter {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
-    /** Reads and discards a VarInt. */
-    private static void skipVarInt(ByteBuf buf) {
-        for (int i = 0; i < 5; i++) {
-            if (!buf.isReadable()) return;
-            byte b = buf.readByte();
-            if ((b & 0x80) == 0) return; // MSB clear → last byte
-        }
-    }
-
-    /** Reads a VarInt value (up to 5 bytes). Returns -1 on failure. */
+    /** Reads a VarInt value (up to 5 bytes). Returns -1 on failure or a negative value. */
     private static int readVarInt(ByteBuf buf) {
         int value = 0;
         int shift = 0;

@@ -9,12 +9,34 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class BallisticSessionStore {
     private static final long MIN_BURST_RESET_MS = 350L;
     private static final double INTERVAL_TOLERANCE = 0.92;
+    /**
+     * How far ahead of the server's own clock a player's accepted shots may run. The
+     * cadence check above it uses the client's shot timestamps, which a modified client
+     * can space out at will while sending the packets all at once; this budget, kept on
+     * the server's receive clock, caps the sustained rate at the gun's cadence and only
+     * forgives network jitter of up to this much.
+     */
+    static final long SERVER_CLOCK_LEAD_NANOS = 500_000_000L;
+    /** Pass as {@code serverNowNanos} to skip the server-clock budget. */
+    public static final long NO_SERVER_CLOCK = Long.MIN_VALUE;
 
     private final Map<Key, Session> sessions = new ConcurrentHashMap<>();
+    /** Kept apart from {@link #sessions}: reload/weapon switch reset bursts, not the budget. */
+    private final Map<Key, ServerClockBudget> budgets = new ConcurrentHashMap<>();
     private final long serverSecret = new SecureRandom().nextLong();
 
     public Shot accept(UUID playerId, String instanceId, String gunId,
                        long nowNanos, long minimumIntervalMs) {
+        return accept(playerId, instanceId, gunId, nowNanos, minimumIntervalMs, NO_SERVER_CLOCK);
+    }
+
+    /**
+     * @param nowNanos       the shot time the client reported
+     * @param serverNowNanos when the server received the shot ({@link System#nanoTime()}),
+     *                       or {@link #NO_SERVER_CLOCK}
+     */
+    public Shot accept(UUID playerId, String instanceId, String gunId,
+                       long nowNanos, long minimumIntervalMs, long serverNowNanos) {
         String stableGun = instanceId == null || instanceId.isBlank() ? gunId : instanceId;
         Key key = new Key(playerId, stableGun);
         Session session = sessions.computeIfAbsent(key,
@@ -24,11 +46,18 @@ public final class BallisticSessionStore {
             long elapsedMs = session.lastAcceptedNanos == 0L ? Long.MAX_VALUE
                     : Math.max(0L, (nowNanos - session.lastAcceptedNanos) / 1_000_000L);
             long resetMs = Math.max(MIN_BURST_RESET_MS, minimumIntervalMs * 3L);
-            if (elapsedMs >= resetMs) session.resetBurst();
 
             long acceptedInterval = Math.max(1L,
                     (long) Math.floor(minimumIntervalMs * INTERVAL_TOLERANCE));
-            if (session.lastAcceptedNanos != 0L && nowNanos < session.nextAllowedNanos) return null;
+            if (session.lastAcceptedNanos != 0L && elapsedMs < resetMs
+                    && nowNanos < session.nextAllowedNanos) return null;
+            if (serverNowNanos != NO_SERVER_CLOCK) {
+                ServerClockBudget budget = budgets.computeIfAbsent(key, ignored -> new ServerClockBudget());
+                synchronized (budget) {
+                    if (!budget.tryCharge(serverNowNanos, acceptedInterval * 1_000_000L)) return null;
+                }
+            }
+            if (elapsedMs >= resetMs) session.resetBurst();
 
             int shotIndex = session.shotIndex++;
             session.lastAcceptedNanos = nowNanos;
@@ -49,8 +78,15 @@ public final class BallisticSessionStore {
         }
     }
 
+    /** Resets the player's bursts (reload, weapon switch). The server-clock budget stays. */
     public void clearPlayer(UUID playerId) {
         sessions.keySet().removeIf(key -> key.playerId.equals(playerId));
+    }
+
+    /** Forgets everything about the player (quit, death). */
+    public void removePlayer(UUID playerId) {
+        clearPlayer(playerId);
+        budgets.keySet().removeIf(key -> key.playerId.equals(playerId));
     }
 
     private static long mix(long value) {
@@ -70,6 +106,25 @@ public final class BallisticSessionStore {
     }
 
     private record Key(UUID playerId, String stableGun) {}
+
+    /** Leaky bucket on the server clock: each shot adds its interval, real time drains it. */
+    private static final class ServerClockBudget {
+        long debtNanos;
+        long lastNanos;
+        boolean started;
+
+        boolean tryCharge(long nowNanos, long intervalNanos) {
+            if (started) {
+                long elapsed = nowNanos - lastNanos;
+                if (elapsed > 0) debtNanos = Math.max(0L, debtNanos - elapsed);
+            }
+            started = true;
+            lastNanos = nowNanos;
+            if (debtNanos > SERVER_CLOCK_LEAD_NANOS) return false;
+            debtNanos += intervalNanos;
+            return true;
+        }
+    }
 
     private static final class Session {
         final long nonce;

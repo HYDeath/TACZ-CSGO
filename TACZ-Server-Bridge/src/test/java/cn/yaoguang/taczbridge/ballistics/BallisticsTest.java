@@ -26,6 +26,44 @@ class BallisticsTest {
     }
 
     @Test
+    void forgedClientTimestampsCannotOutrunServerClock() {
+        BallisticSessionStore store = new BallisticSessionStore();
+        UUID player = UUID.randomUUID();
+        long server = 5_000_000_000L;
+        // A modified client spaces its timestamps 100 ms apart but sends 30 shots at once.
+        int accepted = 0;
+        for (int i = 0; i < 30; i++) {
+            if (store.accept(player, "gun", "tacz:ak47", 1_000_000_000L + i * 100_000_000L, 100,
+                    server) != null) accepted++;
+        }
+        // 92 ms accepted interval, 500 ms lead: the first six fit, the rest wait for real time.
+        assertEquals(6, accepted);
+        // A reload or weapon switch resets bursts but not the budget.
+        store.clearPlayer(player);
+        assertNull(store.accept(player, "gun", "tacz:ak47", 9_000_000_000L, 100, server));
+        // Once real time passes, shots are accepted again.
+        assertNotNull(store.accept(player, "gun", "tacz:ak47", 9_100_000_000L, 100, server + 1_000_000_000L));
+        store.removePlayer(player);
+        assertNotNull(store.accept(player, "gun", "tacz:ak47", 9_200_000_000L, 100, server + 1_000_000_000L));
+    }
+
+    @Test
+    void steadyFireWithJitterIsNeverRejectedByServerClock() {
+        BallisticSessionStore store = new BallisticSessionStore();
+        UUID player = UUID.randomUUID();
+        long client = 1_000_000_000L;
+        long server = 7_000_000_000L;
+        java.util.Random jitter = new java.util.Random(42);
+        for (int i = 0; i < 300; i++) {
+            long clientShot = client + i * 100_000_000L;
+            // Arrival jitter of up to 150 ms each way, plus one 400 ms stall that bunches packets.
+            long arrival = server + i * 100_000_000L + (long) ((jitter.nextDouble() * 2 - 1) * 150_000_000L);
+            if (i >= 100 && i < 104) arrival = server + 104 * 100_000_000L;
+            assertNotNull(store.accept(player, "gun", "tacz:ak47", clientShot, 100, arrival), "shot " + i);
+        }
+    }
+
+    @Test
     void pathologicalValuesAndShotgunsStayBounded() {
         // 病态输入被夹到各类上限（RIFLE 9.0 / SNIPER 2.35 / SHOTGUN 6.0）。
         double rifleCone = ShotPatternGenerator.normalizedConeDegrees(1000,

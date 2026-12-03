@@ -76,6 +76,11 @@ public final class CreativeSlotGuard extends ChannelInboundHandlerAdapter {
      */
     private Boolean hasTaczMod = null;
 
+    /** At most one decode-error line per connection per interval; a client can send these in a loop. */
+    private static final long DECODE_ERROR_LOG_INTERVAL_MS = 5_000L;
+    private long lastDecodeErrorLogMs = 0L;
+    private int suppressedDecodeErrors = 0;
+
     public CreativeSlotGuard(TaczBridgePlugin plugin) {
         this.plugin = plugin;
     }
@@ -191,10 +196,18 @@ public final class CreativeSlotGuard extends ChannelInboundHandlerAdapter {
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
         // Netty path deliberately performs no Bukkit lookup or inventory resync.
         if (isTaczPacketError(cause)) {
-            Player player = ctx.channel().attr(PlayerJoinListener.PLAYER_KEY).get();
-            String name = player == null ? "<unknown>" : player.getName();
-            plugin.getLogger().warning("[TaczBridge][TACZ-DIAG][decode-error] player=" + name
-                    + " cause=" + cause.getClass().getSimpleName() + ":" + cause.getMessage());
+            long now = System.currentTimeMillis();
+            if (lastDecodeErrorLogMs == 0L || now - lastDecodeErrorLogMs >= DECODE_ERROR_LOG_INTERVAL_MS) {
+                Player player = ctx.channel().attr(PlayerJoinListener.PLAYER_KEY).get();
+                String name = player == null ? "<unknown>" : player.getName();
+                plugin.getLogger().warning("[TaczBridge][TACZ-DIAG][decode-error] player=" + name
+                        + " cause=" + cause.getClass().getSimpleName() + ":" + cause.getMessage()
+                        + (suppressedDecodeErrors > 0 ? " (+" + suppressedDecodeErrors + " suppressed)" : ""));
+                lastDecodeErrorLogMs = now;
+                suppressedDecodeErrors = 0;
+            } else {
+                suppressedDecodeErrors++;
+            }
             // 创造栏中的 TACZ 原始物品在 Paper 无法解析时，只丢弃这一帧。
             // 不做 updateInventory，避免错误帧触发库存回写洪水。
             if (isCreativeSlotDecodeError(cause)) {
