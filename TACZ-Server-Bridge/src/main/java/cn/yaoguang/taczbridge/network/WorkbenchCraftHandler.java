@@ -42,6 +42,9 @@ public final class WorkbenchCraftHandler implements PluginMessageListener {
     private final WorkbenchRecipeStore recipes;
     private final RestrictedItemAcquisitionGate acquisitionGate;
     private final NamespacedKey workbenchKey;
+    private static final long REJECT_LOG_INTERVAL_MS = 2_000L;
+    /** Touched only on the requesting player's region thread; one entry per player. */
+    private final Map<UUID, Long> lastRejectLogMs = new java.util.concurrent.ConcurrentHashMap<>();
 
     public WorkbenchCraftHandler(TaczBridgePlugin plugin,
                                  WorkbenchSessionStore sessions,
@@ -71,13 +74,20 @@ public final class WorkbenchCraftHandler implements PluginMessageListener {
             recipeId = readIdentifier(buffer);
             sessionId = readVarInt(buffer);
             if (buffer.isReadable() || sessionId <= 0) return;
-            plugin.getLogger().info("[TaczBridge][craft-request] player=" + player.getName()
-                    + " recipe=" + recipeId + " session=" + sessionId);
+            if (plugin.isDebug()) {
+                plugin.getLogger().info("[TaczBridge][craft-request] player=" + player.getName()
+                        + " recipe=" + recipeId + " session=" + sessionId);
+            }
         } catch (IllegalArgumentException | IndexOutOfBoundsException ignored) {
             return;
         }
 
         player.getScheduler().run(plugin, task -> craft(player, recipeId, sessionId), null);
+    }
+
+    /** Drops per-player bookkeeping (quit). */
+    public void forget(UUID playerId) {
+        if (playerId != null) lastRejectLogMs.remove(playerId);
     }
 
     private void craft(Player player, String recipeId, int sessionId) {
@@ -252,6 +262,12 @@ public final class WorkbenchCraftHandler implements PluginMessageListener {
     }
 
     private void reject(Player player, String recipeId, int sessionId, String reason) {
+        // Requests are client-driven: one warning per player per interval keeps a spamming
+        // client from flooding the log, the rest only with debug on.
+        long now = System.currentTimeMillis();
+        Long last = lastRejectLogMs.get(player.getUniqueId());
+        if (!plugin.isDebug() && last != null && now - last < REJECT_LOG_INTERVAL_MS) return;
+        lastRejectLogMs.put(player.getUniqueId(), now);
         plugin.getLogger().warning("[TaczBridge][craft-rejected] player=" + player.getName()
                 + " recipe=" + recipeId + " session=" + sessionId + " reason=" + reason);
     }

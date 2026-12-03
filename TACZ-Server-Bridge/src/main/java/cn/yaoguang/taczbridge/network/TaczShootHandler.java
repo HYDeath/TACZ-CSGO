@@ -265,17 +265,19 @@ public final class TaczShootHandler implements PluginMessageListener {
     private void handleCsgoWalk(Player player, byte[] message) {
         if (player == null || message == null || message.length < 1) return;
         boolean walking = message[0] != 0;
-        WalkState walkState = plugin.walkState();
-        if (walkState == null) return;
-        if (!plugin.getCombatGate().isManaged(player)) {
-            walkState.clear(player.getUniqueId());
-            return;
-        }
-        walkState.set(player.getUniqueId(), walking);
-        if (plugin.isDebug()) {
-            plugin.getLogger().info("[walk] " + player.getName() + " walking=" + walking);
-        }
+        // The combat gate looks at the player's arena state: ask it on the player's region thread.
         player.getScheduler().run(plugin, task -> {
+            if (!player.isOnline()) return;
+            WalkState walkState = plugin.walkState();
+            if (walkState == null) return;
+            if (!plugin.getCombatGate().isManaged(player)) {
+                walkState.clear(player.getUniqueId());
+                return;
+            }
+            walkState.set(player.getUniqueId(), walking);
+            if (plugin.isDebug()) {
+                plugin.getLogger().info("[walk] " + player.getName() + " walking=" + walking);
+            }
             if (plugin.getMoveSpeed() != null) plugin.getMoveSpeed().apply(player);
         }, null);
     }
@@ -371,6 +373,8 @@ public final class TaczShootHandler implements PluginMessageListener {
             return;
         }
         // buf is a wrapped (not heap-allocated) buffer — no explicit release needed.
+        // Receive time on the server clock: the cadence gate must not trust the client's timestamps alone.
+        long receivedNanos = System.nanoTime();
 
         // All entity / world operations must run on the owning Folia region thread.
         player.getScheduler().run(plugin, task -> {
@@ -455,7 +459,7 @@ public final class TaczShootHandler implements PluginMessageListener {
                         : cycle;
             }
             BallisticSessionStore.Shot authoritativeShot = ballisticSessions.accept(
-                    uuid, state.instanceId(), gunId, shotTimeNanos, minimumInterval);
+                    uuid, state.instanceId(), gunId, shotTimeNanos, minimumInterval, receivedNanos);
             if (authoritativeShot == null) {
                 logShootReject(player, state, "rate-or-duplicate");
                 return;
@@ -1148,6 +1152,11 @@ public final class TaczShootHandler implements PluginMessageListener {
                     + " attachment[" + attachmentSlot + "]=" + describeSlot(attachmentItem));
             return;
         }
+        // Proxy guns are paper and can stack; one attachment must not end up on every gun of a stack.
+        if (gunItem.getAmount() != 1) {
+            logRefitReject(player, "install", "gun stack of " + gunItem.getAmount());
+            return;
+        }
         ProxyItemReader.ProxyState gun = ProxyItemReader.readState(gunItem);
         ProxyItemReader.AttachmentState attachment = ProxyItemReader.readAttachment(attachmentItem);
         if (gun == null || attachment == null) {
@@ -1250,6 +1259,10 @@ public final class TaczShootHandler implements PluginMessageListener {
         ItemStack gunItem = player.getInventory().getItem(gunSlot);
         if (!ProxyGunFactory.TYPE_GUN.equals(ProxyItemReader.readProxyType(gunItem))) {
             logRefitReject(player, "unload", "slot contents gun[" + gunSlot + "]=" + describeSlot(gunItem));
+            return;
+        }
+        if (gunItem.getAmount() != 1) {
+            logRefitReject(player, "unload", "gun stack of " + gunItem.getAmount());
             return;
         }
         ProxyItemReader.ProxyState gun = ProxyItemReader.readState(gunItem);
@@ -1755,6 +1768,8 @@ public final class TaczShootHandler implements PluginMessageListener {
             ArmorStand projectile = (ArmorStand) world.spawnEntity(eye.clone().add(eye.getDirection().multiply(0.5)), EntityType.ARMOR_STAND);
             projectile.setInvisible(true);
             projectile.setMarker(true);
+            // Never saved: a stand left over by a restart or an unloaded chunk would stay forever.
+            projectile.setPersistent(false);
             projectile.setGravity(false);
             projectile.setVelocity(new Vector(0, 0, 0));
             UUID projectileId = projectile.getUniqueId();
@@ -2851,30 +2866,28 @@ public final class TaczShootHandler implements PluginMessageListener {
     // ── Aim ──────────────────────────────────────────────────────────────────
 
     private void handleAim(Player player, byte[] message) {
-        ByteBuf buf = Unpooled.wrappedBuffer(message);
-        if (message.length != 1 || !buf.isReadable()) return;
-        boolean isAim = buf.readBoolean();
-        ItemStack held = player.getInventory().getItemInMainHand();
-        ProxyItemReader.ProxyState state = ProxyItemReader.readState(held);
-        if (state == null) {
-            aiming.remove(player.getUniqueId());
-            scheduleAimBroadcast(player, false, ActionTimeline.EndReason.CANCELLED);
-            return;
-        }
-        aiming.put(player.getUniqueId(), new AimState(isAim, state.instanceId(), System.currentTimeMillis()));
-        scheduleAimBroadcast(player, isAim, ActionTimeline.EndReason.COMPLETED);
-        if (plugin.getMoveSpeed() != null) plugin.getMoveSpeed().apply(player);
-        if (plugin.isDebug()) {
-            plugin.getLogger().info("[TaczBridge] " + player.getName() + " aim=" + isAim);
-        }
-    }
-
-    /** Tells observers about an aim change, on the player's region thread (the client sends changes only). */
-    private void scheduleAimBroadcast(Player player, boolean isAim, ActionTimeline.EndReason endReason) {
+        if (message.length != 1) return;
+        boolean isAim = message[0] != 0;
+        // The held item and the movement-speed attribute belong to the player's region thread;
+        // this method runs on the netty thread. The entity scheduler keeps packet order, so a
+        // shot queued after this aim change still sees it.
         player.getScheduler().run(plugin, task -> {
             if (!player.isOnline()) return;
+            ItemStack held = player.getInventory().getItemInMainHand();
+            ProxyItemReader.ProxyState state = ProxyItemReader.readState(held);
+            if (state == null) {
+                aiming.remove(player.getUniqueId());
+                broadcastAimEnd(player, ActionTimeline.EndReason.CANCELLED);
+                return;
+            }
+            aiming.put(player.getUniqueId(), new AimState(isAim, state.instanceId(), System.currentTimeMillis()));
+            // Observers learn about aim changes only (the client sends changes only).
             if (isAim) broadcastAimStart(player);
-            else broadcastAimEnd(player, endReason);
+            else broadcastAimEnd(player, ActionTimeline.EndReason.COMPLETED);
+            if (plugin.getMoveSpeed() != null) plugin.getMoveSpeed().apply(player);
+            if (plugin.isDebug()) {
+                plugin.getLogger().info("[TaczBridge] " + player.getName() + " aim=" + isAim);
+            }
         }, null);
     }
 
@@ -3134,7 +3147,9 @@ public final class TaczShootHandler implements PluginMessageListener {
         shotSequence.remove(playerId);
         boltInProgress.remove(playerId);
         recentHorizontalSpeed.remove(playerId);
-        ballisticSessions.clearPlayer(playerId);
+        ballisticSessions.removePlayer(playerId);
+        warnedNoArena.remove(playerId);
+        if (craftHandler instanceof WorkbenchCraftHandler crafting) crafting.forget(playerId);
         plugin.getSmokeVolumes().clearPlayer(playerId);
         if (plugin.getGsitHook() != null) plugin.getGsitHook().forget(playerId);
     }
