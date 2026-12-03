@@ -50,6 +50,8 @@ public final class MatchCoordinator {
     private cn.yaoguang.csgoarena.port.MarketTaxPort marketTax;
     private final MapLeaseRegistry mapLeases = new MapLeaseRegistry();
     private final Map<UUID, Team> pendingHudWinner = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Match ids whose official reward reservation is already paid out or released. */
+    private final Set<String> settledRewards = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final java.util.concurrent.ConcurrentHashMap<UUID, TdmRuntime> tdmRuntimes = new java.util.concurrent.ConcurrentHashMap<>();
     private final TdmRespawnService tdmRespawns = new TdmRespawnService();
     public MatchCoordinator(CsgoArenaPlugin plugin, RoomRegistry rooms,
@@ -99,6 +101,7 @@ public final class MatchCoordinator {
 
     public void closeRoom(UUID roomId) {
         rooms.find(roomId).ifPresent(s -> {
+            s.markClosing();
             setFreezeLock(s, false);
             hideMatchHud(s);
             cancelPhase(s);
@@ -107,6 +110,8 @@ public final class MatchCoordinator {
             if (stakeEscrows != null && s.def().stakeAmount() > 0) {
                 stakeEscrows.refundAll(roomId, "room-closed");
             }
+            // A forced close skips settleRewards(); the reserved pool must not stay locked.
+            s.match().ifPresent(m -> releaseUnsettledReward(m.id(), "room closed"));
             combatActions.removeRoom(roomId);
             if (combatContexts != null) combatContexts.removeRoom(roomId);
             plugin.cleanupArenaDrops(roomId);
@@ -156,6 +161,11 @@ public final class MatchCoordinator {
                 }
                 stakeEscrows.lockAll(s, matchId).whenComplete((locked, lockError) ->
                         plugin.getServer().getGlobalRegionScheduler().run(plugin, lockTask -> {
+                            if (s.isClosing()) {
+                                // closeRoom already refunded; catch stakes that locked after it.
+                                stakeEscrows.refundAll(roomId, "room-closed");
+                                return;
+                            }
                             if (lockError != null || !Boolean.TRUE.equals(locked)) {
                                 mapLeases.release(roomId);
                                 s.setState(RoomState.LOBBY);
@@ -267,10 +277,14 @@ public final class MatchCoordinator {
                 "CSGO official match reward pool: " + match.id())
                 .whenComplete((reservation, reserveError) ->
                         plugin.getServer().getGlobalRegionScheduler().run(plugin, task -> {
-                            if (s.state() != RoomState.STARTING) return;
                             boolean ok = reserveError == null && reservation != null
                                     && (reservation.outcome() == cn.yaoguang.csgoarena.port.MarketTaxPort.ReserveOutcome.RESERVED
                                     || reservation.outcome() == cn.yaoguang.csgoarena.port.MarketTaxPort.ReserveOutcome.ALREADY_EXISTS);
+                            if (s.state() != RoomState.STARTING || s.isClosing()) {
+                                // The start was cancelled while the treasury answered: give the pool back.
+                                if (ok) releaseRewardReservation(match.id(), "match start cancelled during reservation");
+                                return;
+                            }
                             if (!ok) {
                                 abortStartBeforeField(s, match, "§c[Arena] 官方奖励预留失败，比赛未开始。",
                                         "reward reservation failed");
@@ -299,7 +313,7 @@ public final class MatchCoordinator {
     }
 
     private void beginCapturedMatch(RoomSession s, Match match) {
-        if (s.state() != RoomState.STARTING) {
+        if (s.state() != RoomState.STARTING || s.isClosing()) {
             releaseRewardReservation(match.id(), "match start cancelled before inventory capture");
             return;
         }
@@ -348,6 +362,10 @@ public final class MatchCoordinator {
         return "csgo-reward-" + matchId + "-" + playerId;
     }
 
+    private void releaseUnsettledReward(String matchId, String reason) {
+        if (matchId != null && !settledRewards.contains(matchId)) releaseRewardReservation(matchId, reason);
+    }
+
     private void releaseRewardReservation(String matchId, String reason) {
         if (marketTax == null) return;
         marketTax.release(rewardRequestId(matchId), reason).whenComplete((result, error) -> {
@@ -356,7 +374,7 @@ public final class MatchCoordinator {
     }
 
     private void beginCapturedTdm(RoomSession s, Match compatibilityMatch) {
-        if (s.state() != RoomState.STARTING) {
+        if (s.state() != RoomState.STARTING || s.isClosing()) {
             releaseRewardReservation(compatibilityMatch.id(), "TDM start cancelled before inventory capture");
             mapLeases.release(s.id());
             return;
@@ -496,6 +514,7 @@ public final class MatchCoordinator {
         TdmRuntime runtime = tdmRuntimes.remove(s.id());
         if (runtime == null) return;
         s.match().ifPresent(m -> {
+            settledRewards.add(m.id());
             refundStakes(s, m.id(), "tdm-tie");
             releaseRewardReservation(m.id(), "tdm-tie");
         });
@@ -1083,6 +1102,7 @@ public final class MatchCoordinator {
 
     private void settleTdmRewards(RoomSession s, TdmMatch match, Team winner) {
         if (marketTax == null) return;
+        settledRewards.add(s.match().orElseThrow().id());
         s.commitRound();
         var teams = new java.util.HashMap<UUID, Team>();
         s.participants().forEach((id, p) -> teams.put(id, p.team()));
@@ -1099,6 +1119,7 @@ public final class MatchCoordinator {
         Match match = s.match().orElse(null);
         if (match == null) return;
         var winner = MatchWinnerPolicy.regulationWinner(match.tScore(), match.ctScore());
+        if (marketTax != null) settledRewards.add(match.id());
         if (winner.isEmpty()) {
             refundStakes(s, match.id(), "defusal-tie");
             releaseRewardReservation(match.id(), "defusal-tie");
@@ -1191,6 +1212,9 @@ public final class MatchCoordinator {
             Match match = s.match().orElse(null);
             Round round = match == null ? null : match.currentRound().orElse(null);
             if (round == null) return false;
+            // The final round is recorded and settlement is scheduled: pausing now would
+            // cancel that task and the resumed freeze would end the match unsettled.
+            if (match.state() == MatchState.FINISHED || match.state() == MatchState.CANCELLED) return false;
             hideMatchHud(s);
             cancelPhase(s);
             roundDeadlines.remove(roomId);
@@ -1496,9 +1520,7 @@ public final class MatchCoordinator {
             if (combatContexts != null) combatContexts.removeRoom(session.id());
             plugin.cleanupArenaDrops(session.id());
             Match match = session.match().orElse(null);
-            if (match != null && match.state() != MatchState.FINISHED && match.state() != MatchState.CANCELLED) {
-                releaseRewardReservation(match.id(), "arena plugin disabled");
-            }
+            if (match != null) releaseUnsettledReward(match.id(), "arena plugin disabled");
             mapLeases.release(session.id());
             if (plugin.getYsmTeamModels() != null) plugin.getYsmTeamModels().restoreSession(session);
         }

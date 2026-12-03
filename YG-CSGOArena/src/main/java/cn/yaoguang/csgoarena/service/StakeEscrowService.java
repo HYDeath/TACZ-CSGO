@@ -82,10 +82,21 @@ public final class StakeEscrowService {
      */
     public CompletionStage<Boolean> lockAll(RoomSession session, String matchId) {
         List<StakeEscrow> confirmed;
+        List<StakeEscrow> strays;
         synchronized (this) {
-            confirmed = ledger.byRoom(session.id()).stream()
+            // Only players who actually fight this match may have money frozen. A
+            // CONFIRMED escrow left behind by a lobby disconnect or by a switch to
+            // spectator would otherwise be frozen and then paid to the winners.
+            java.util.Set<UUID> combatants = new java.util.HashSet<>();
+            session.participants().values().stream()
+                    .filter(p -> !p.disconnected() && p.team() != Team.SPECTATOR)
+                    .forEach(p -> combatants.add(p.playerId()));
+            List<StakeEscrow> ready = ledger.byRoom(session.id()).stream()
                     .filter(e -> e.state() == StakeEscrow.State.CONFIRMED).toList();
+            confirmed = ready.stream().filter(e -> combatants.contains(e.playerId())).toList();
+            strays = ready.stream().filter(e -> !combatants.contains(e.playerId())).toList();
         }
+        for (StakeEscrow stray : strays) refundOne(stray, "not-in-match");
         if (marketTax == null) return CompletableFuture.completedFuture(false);
         String requestId = "csgo-stake-" + session.id() + "-" + matchId;
         List<CompletableFuture<Boolean>> freezes = new ArrayList<>();
@@ -94,19 +105,27 @@ public final class StakeEscrowService {
                             escrow.operationId("lock-" + matchId), escrow.playerId(), escrow.amount(),
                             "CSGO stake for match " + matchId)
                     .toCompletableFuture()
-                    .thenApply(result -> {
+                    .thenCompose(result -> {
                         boolean held = result.outcome() == MarketTaxPort.StakeOutcome.HELD
                                 || result.outcome() == MarketTaxPort.StakeOutcome.ALREADY_HELD;
-                        if (held) {
-                            synchronized (this) {
-                                escrow.lock(matchId, SYSTEM);
-                                ledger.save(escrow);
-                            }
-                        } else {
+                        if (!held) {
                             logger.warning("Stake freeze rejected for " + escrow.escrowId()
                                     + ": " + result.outcome() + " " + result.message());
+                            return CompletableFuture.completedFuture(false);
                         }
-                        return held;
+                        synchronized (this) {
+                            if (escrow.state() == StakeEscrow.State.CONFIRMED) {
+                                escrow.lock(matchId, SYSTEM);
+                                ledger.save(escrow);
+                                return CompletableFuture.completedFuture(true);
+                            }
+                        }
+                        // The escrow was refunded (room closed, offer withdrawn) while the
+                        // freeze was in flight: the money is held but nothing tracks it any
+                        // more, so give it back now instead of leaving it frozen.
+                        logger.warning("Stake " + escrow.escrowId() + " was " + escrow.state()
+                                + " when its freeze for " + matchId + " completed; releasing the hold");
+                        return releaseOrphanFreeze(requestId, escrow, matchId);
                     })
                     .exceptionally(error -> {
                         logger.warning("Stake freeze failed for " + escrow.escrowId() + ": " + error.getMessage());
@@ -118,6 +137,33 @@ public final class StakeEscrowService {
             if (allHeld) return CompletableFuture.completedFuture(true);
             return refundAll(session.id(), "stake lock incomplete").thenApply(v -> false);
         });
+    }
+
+    private CompletableFuture<Boolean> releaseOrphanFreeze(String requestId, StakeEscrow escrow, String matchId) {
+        return marketTax.refundStake(requestId, escrow.escrowId(), refundOperationId(escrow, matchId),
+                        "CSGO stake refund: freeze completed after cancel")
+                .toCompletableFuture()
+                .handle((result, error) -> {
+                    boolean refunded = error == null && result != null
+                            && (result.outcome() == MarketTaxPort.StakeOutcome.REFUNDED
+                            || result.outcome() == MarketTaxPort.StakeOutcome.ALREADY_REFUNDED);
+                    if (!refunded) {
+                        logger.severe("Orphaned stake hold " + escrow.escrowId() + " in " + requestId
+                                + " could not be released; admin action required: "
+                                + (error != null ? error.getMessage()
+                                : result == null ? "no result" : result.outcome() + " " + result.message()));
+                    }
+                    return false;
+                });
+    }
+
+    /**
+     * Refund idempotency key. It carries the match id: the escrow id is the
+     * same for every match the player stakes in this room, so a key without it
+     * would make a second match's refund look like a replay of the first.
+     */
+    static String refundOperationId(StakeEscrow escrow, String matchId) {
+        return escrow.operationId(matchId == null || matchId.isBlank() ? "refund" : "refund-" + matchId);
     }
 
     // ── Settlement ─────────────────────────────────────────────────────────────
@@ -245,8 +291,10 @@ public final class StakeEscrowService {
     private CompletionStage<Boolean> refundOne(StakeEscrow escrow, String reason) {
         if (!escrow.fundsHeld()) {
             synchronized (this) {
-                escrow.refund(SYSTEM, reason);
-                ledger.save(escrow);
+                if (!escrow.state().terminal()) {
+                    escrow.refund(SYSTEM, reason);
+                    ledger.save(escrow);
+                }
             }
             return CompletableFuture.completedFuture(true);
         }
@@ -255,7 +303,7 @@ public final class StakeEscrowService {
             return CompletableFuture.completedFuture(false);
         }
         return marketTax.refundStake(escrow.requestId(), escrow.escrowId(),
-                        escrow.operationId("refund"), "CSGO stake refund: " + reason)
+                        refundOperationId(escrow, escrow.matchId()), "CSGO stake refund: " + reason)
                 .toCompletableFuture()
                 .thenApply(result -> {
                     boolean refunded = result.outcome() == MarketTaxPort.StakeOutcome.REFUNDED
@@ -263,8 +311,10 @@ public final class StakeEscrowService {
                             || result.outcome() == MarketTaxPort.StakeOutcome.NOT_FOUND;
                     if (refunded) {
                         synchronized (this) {
-                            escrow.refund(SYSTEM, reason);
-                            ledger.save(escrow);
+                            if (!escrow.state().terminal()) {
+                                escrow.refund(SYSTEM, reason);
+                                ledger.save(escrow);
+                            }
                         }
                     } else {
                         logger.severe("Stake refund rejected for " + escrow.escrowId()

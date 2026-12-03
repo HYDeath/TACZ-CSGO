@@ -125,6 +125,14 @@ public final class InventorySnapshotStore implements AutoCloseable {
                 return true;
             } catch (RuntimeException first) {
                 RecoveryRecord sanitized = sanitizeUnserializableItems(record);
+                int omitted = occupiedSlots(record.snapshot()) - occupiedSlots(sanitized.snapshot());
+                if (omitted > 0) {
+                    // Entering the field clears the live inventory. A journal without these
+                    // items would destroy them for good, so refuse the capture instead: the
+                    // player keeps the real pack and is told to stash the odd item first.
+                    throw new IllegalStateException(omitted + " item(s) cannot be written to the recovery"
+                            + " journal; capture refused so they are not cleared", first);
+                }
                 records.replace(playerId, record, sanitized);
                 writeAtomic(sanitized, target);
                 plugin.getLogger().warning("Retried inventory snapshot with sanitized items for "
@@ -255,6 +263,13 @@ public final class InventorySnapshotStore implements AutoCloseable {
         RecoveryRecord record = records.get(player.getUniqueId());
         if (record == null) return "no journal";
         return describeItemMismatch(record.snapshot(), snapshotOf(player, null));
+    }
+
+    static int occupiedSlots(Snapshot snapshot) {
+        if (snapshot == null) return 0;
+        ItemStack offhand = snapshot.offhand();
+        return occupied(snapshot.contents()) + occupied(snapshot.armor())
+                + (offhand == null || offhand.getType().isAir() ? 0 : 1);
     }
 
     public static int occupied(ItemStack[] items) {

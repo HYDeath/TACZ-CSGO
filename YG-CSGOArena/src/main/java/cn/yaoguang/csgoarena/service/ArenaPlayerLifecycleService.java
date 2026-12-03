@@ -48,6 +48,23 @@ public final class ArenaPlayerLifecycleService {
         this.snapshots = snapshots;
     }
 
+    /**
+     * Folia drops tasks for an entity that is gone: a player who quits between
+     * hops would leave the caller's future (and the transition lock, and any
+     * room waiting on exitAll) pending forever. Run {@code retired} instead.
+     */
+    private void onPlayer(Player player,
+                          java.util.function.Consumer<io.papermc.paper.threadedregions.scheduler.ScheduledTask> body,
+                          Runnable retired) {
+        if (player.getScheduler().run(plugin, body, retired) == null) retired.run();
+    }
+
+    private void onPlayerLater(Player player,
+                               java.util.function.Consumer<io.papermc.paper.threadedregions.scheduler.ScheduledTask> body,
+                               Runnable retired, long delayTicks) {
+        if (player.getScheduler().runDelayed(plugin, body, retired, delayTicks) == null) retired.run();
+    }
+
     public void setLoadout(LoadoutManager loadout) { this.loadout = loadout; }
     public void setOverlayHud(OverlayHudSuppressor overlayHud) { this.overlayHud = overlayHud; }
     public void setInventoryLease(InventoryLeaseService inventoryLease) { this.inventoryLease = inventoryLease; }
@@ -96,7 +113,7 @@ public final class ArenaPlayerLifecycleService {
                     () -> beginPrepare(player, session, matchId, true, false, lockAttempt + 1));
         }
         CompletableFuture<Boolean> result = new CompletableFuture<>();
-        player.getScheduler().run(plugin, task -> {
+        onPlayer(player, task -> {
             if (!player.isOnline() || !session.contains(player.getUniqueId())) {
                 result.complete(false);
                 return;
@@ -110,7 +127,7 @@ public final class ArenaPlayerLifecycleService {
             if (JournalReusePolicy.retargetInsteadOfRecapture(hasJournal)) {
                 if (inventoryLease != null) inventoryLease.claim(player, InventoryLeasePort.CSGO_OWNER);
                 snapshots.retargetSite(playerId, session.id(), matchId, session.def().boundsSpec())
-                        .whenComplete((ignored, retargetError) -> player.getScheduler().run(plugin, mutate -> {
+                        .whenComplete((ignored, retargetError) -> onPlayer(player, mutate -> {
                             if (!stillEnteringField(player, session, matchId)) {
                                 result.complete(false);
                                 return;
@@ -118,14 +135,14 @@ public final class ArenaPlayerLifecycleService {
                             if (applyHands) applyMatchHands(player);
                             snapshots.markActive(playerId).whenComplete((ok, activeError) ->
                                     result.complete(retargetError == null && activeError == null));
-                        }, null));
+                        }, () -> result.complete(false)));
                 return;
             }
             if (JournalReusePolicy.refuseKitCapture(false, inventoryLooksLikeArenaKit(player))) {
                 plugin.getLogger().warning("[Arena] Refusing to snapshot arena kit for "
                         + player.getName() + "; reactivating last survival history");
                 snapshots.reactivateHistory(playerId, 1, session.id(), matchId, session.def().boundsSpec())
-                        .whenComplete((ok, error) -> player.getScheduler().run(plugin, retry -> {
+                        .whenComplete((ok, error) -> onPlayer(player, retry -> {
                             if (Boolean.TRUE.equals(ok)) {
                                 if (inventoryLease != null) inventoryLease.claim(player, InventoryLeasePort.CSGO_OWNER);
                                 if (applyHands) applyMatchHands(player);
@@ -142,11 +159,11 @@ public final class ArenaPlayerLifecycleService {
                             var giver = plugin.getWeaponGiver();
                             if (giver != null) giver.clearArenaKitItems(player);
                             captureFresh(player, session, matchId, result, applyHands);
-                        }, null));
+                        }, () -> result.complete(false)));
                 return;
             }
             captureFresh(player, session, matchId, result, applyHands);
-        }, null);
+        }, () -> result.complete(false));
         return result.whenComplete((ignored, error) -> transitions.remove(playerId));
     }
 
@@ -192,7 +209,7 @@ public final class ArenaPlayerLifecycleService {
      */
     private void attemptRestore(Player player, RoomSession session, ExitReason reason,
                                 CompletableFuture<Boolean> result, int attempt) {
-        player.getScheduler().run(plugin, task -> {
+        onPlayer(player, task -> {
             if (!player.isOnline()) {
                 result.complete(false);
                 return;
@@ -210,7 +227,7 @@ public final class ArenaPlayerLifecycleService {
                     retryOrGiveUp(player, session, reason, result, attempt, restoreError);
                     return;
                 }
-                player.getScheduler().run(plugin, homeTask -> {
+                onPlayer(player, homeTask -> {
                     if (!player.isOnline()) {
                         result.complete(false);
                         return;
@@ -223,9 +240,9 @@ public final class ArenaPlayerLifecycleService {
                         }
                         restampThenComplete(player, session, reason, result, attempt, fromSpectator);
                     });
-                }, null);
+                }, () -> result.complete(false));
             });
-        }, null);
+        }, () -> result.complete(false));
     }
 
     /** Foreign-owned journal: try Practice/Duels first; fall back to our snapshot. */
@@ -370,7 +387,7 @@ public final class ArenaPlayerLifecycleService {
         InventorySnapshotStore.Snapshot snapshot = history.get().snapshot();
         return snapshots.discardPending(playerId).thenCompose(ignored -> {
             CompletableFuture<Boolean> done = new CompletableFuture<>();
-            player.getScheduler().run(plugin, task -> {
+            onPlayer(player, task -> {
                 if (!player.isOnline()) {
                     done.complete(false);
                     return;
@@ -407,7 +424,7 @@ public final class ArenaPlayerLifecycleService {
                 || snapshots.hasPending(playerId)) {
             if (inventoryLease != null) inventoryLease.claim(player, InventoryLeasePort.CSGO_OWNER);
             snapshots.retargetSite(playerId, session.id(), matchId, session.def().boundsSpec())
-                    .whenComplete((ignored, retargetError) -> player.getScheduler().run(plugin, mutate -> {
+                    .whenComplete((ignored, retargetError) -> onPlayer(player, mutate -> {
                         if (!stillEnteringField(player, session, matchId)) {
                             result.complete(false);
                             return;
@@ -415,7 +432,7 @@ public final class ArenaPlayerLifecycleService {
                         if (applyHands) applyMatchHands(player);
                         snapshots.markActive(playerId).whenComplete((ok, activeError) ->
                                 result.complete(retargetError == null && activeError == null));
-                    }, null));
+                    }, () -> result.complete(false)));
             return;
         }
         String memoryOwner = inventoryLease == null ? null : inventoryLease.ownerPlugin(playerId);
@@ -466,7 +483,7 @@ public final class ArenaPlayerLifecycleService {
                     + " armor=" + InventorySnapshotStore.occupied(snap == null ? null : snap.armor())
                     + " foreign=" + (foreignOwner.isBlank() ? "no" : foreignOwner)
                     + " file=" + snapshots.activeJournalName(playerId));
-            player.getScheduler().run(plugin, mutate -> {
+            onPlayer(player, mutate -> {
                 if (!stillEnteringField(player, session, matchId)) {
                     snapshots.markRestorePending(player.getUniqueId());
                     result.complete(false);
@@ -475,7 +492,10 @@ public final class ArenaPlayerLifecycleService {
                 if (applyHands) applyMatchHands(player);
                 snapshots.markActive(player.getUniqueId()).whenComplete((ignored, activeError) ->
                         result.complete(activeError == null));
-            }, null);
+            }, () -> {
+                snapshots.markRestorePending(playerId);
+                result.complete(false);
+            });
         });
     }
 
@@ -546,7 +566,7 @@ public final class ArenaPlayerLifecycleService {
      */
     private void restampThenComplete(Player player, RoomSession session, ExitReason reason,
                                      CompletableFuture<Boolean> result, int attempt, boolean fromSpectator) {
-        player.getScheduler().run(plugin, restamp -> {
+        onPlayer(player, restamp -> {
             if (!player.isOnline()) {
                 result.complete(false);
                 return;
@@ -556,7 +576,7 @@ public final class ArenaPlayerLifecycleService {
                     retryOrGiveUp(player, session, reason, result, attempt, stampError);
                     return;
                 }
-                player.getScheduler().runDelayed(plugin, delayed -> {
+                onPlayerLater(player, delayed -> {
                     if (!player.isOnline()) {
                         result.complete(false);
                         return;
@@ -572,14 +592,14 @@ public final class ArenaPlayerLifecycleService {
                         }
                         finishIfMatched(player, session, reason, result, attempt);
                     });
-                }, null, InventoryRestorePolicy.delayedRestampTicks());
+                }, () -> result.complete(false), InventoryRestorePolicy.delayedRestampTicks());
             });
-        }, null);
+        }, () -> result.complete(false));
     }
 
     private void restampAfterSpectator(Player player, RoomSession session, ExitReason reason,
                                        CompletableFuture<Boolean> result, int attempt) {
-        player.getScheduler().runDelayed(plugin, extra -> {
+        onPlayerLater(player, extra -> {
             if (!player.isOnline()) {
                 result.complete(false);
                 return;
@@ -591,7 +611,7 @@ public final class ArenaPlayerLifecycleService {
                 }
                 finishIfMatched(player, session, reason, result, attempt);
             });
-        }, null, InventoryRestorePolicy.spectatorRestampTicks());
+        }, () -> result.complete(false), InventoryRestorePolicy.spectatorRestampTicks());
     }
 
     private void finishIfMatched(Player player, RoomSession session, ExitReason reason,

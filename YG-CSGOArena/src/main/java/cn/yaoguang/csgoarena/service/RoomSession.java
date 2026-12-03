@@ -63,6 +63,7 @@ public final class RoomSession {
     private volatile long pausedAtMillis;
     volatile io.papermc.paper.threadedregions.scheduler.ScheduledTask phaseTask;
     private volatile boolean explodeLinger;
+    private volatile boolean closing;
     private volatile boolean defuseLinger;
 
     public RoomSession(UUID id, RoomDefinition definition) {
@@ -76,6 +77,10 @@ public final class RoomSession {
     }
 
     public UUID id() { return id; }
+
+    /** Set once a close begins; async start callbacks must not revive the room. */
+    public void markClosing() { closing = true; }
+    public boolean isClosing() { return closing; }
     public RoomDefinition def() { return definition; }
 
     public void replaceDefinition(RoomDefinition next) {
