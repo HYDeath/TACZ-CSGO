@@ -45,7 +45,7 @@ public final class PlayerGuiController implements Listener {
     private final TutorialManager tutorial;
 
     /** Tracks which player has which GUI open so we can handle clicks. */
-    private final Map<UUID, GuiContext> open = new HashMap<>();
+    private final Map<UUID, GuiContext> open = new java.util.concurrent.ConcurrentHashMap<>();
 
     public PlayerGuiController(CsgoArenaPlugin plugin, RoomRegistry rooms,
                                TutorialManager tutorial) {
@@ -240,7 +240,7 @@ public final class PlayerGuiController implements Listener {
             player.closeInventory();
             var buy = plugin.getBuyMenuGui();
             if (buy != null) {
-                plugin.getServer().getGlobalRegionScheduler().run(plugin, t -> buy.open(player));
+                player.getScheduler().run(plugin, t -> buy.open(player), null);
             } else {
                 player.sendMessage("§c[Arena] 购买菜单尚未就绪（TACZ Bridge 未加载）。");
             }
@@ -261,8 +261,7 @@ public final class PlayerGuiController implements Listener {
             plugin.getServer().getGlobalRegionScheduler().run(plugin, t -> {
                 plugin.getArenaListener().switchTeam(player, team);
                 // Reopen to reflect the new team selection
-                plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin,
-                        t2 -> open(player), 2L);
+                player.getScheduler().runDelayed(plugin, t2 -> open(player), null, 2L);
             });
             return;
         }

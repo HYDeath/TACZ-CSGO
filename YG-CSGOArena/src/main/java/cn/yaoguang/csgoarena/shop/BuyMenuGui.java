@@ -18,8 +18,6 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,8 +37,9 @@ public final class BuyMenuGui implements Listener {
     private final RoomRegistry   rooms;
     private final WeaponShop     shop;
 
-    private final Map<UUID, GuiState> open = new HashMap<>();
-    private final Set<UUID> switching = new HashSet<>();
+    // Touched from every player's entity thread (Folia), so these must be concurrent.
+    private final Map<UUID, GuiState> open = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<UUID> switching = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final class GuiState {
         WeaponCategory tab = WeaponCategory.PISTOL;
@@ -202,8 +201,9 @@ public final class BuyMenuGui implements Listener {
             if (team == null) return;
             switching.add(player.getUniqueId());
             GuiState tabState = state;
-            plugin.getServer().getGlobalRegionScheduler().run(plugin,
-                    t -> render(player, session, team, tabState));
+            // openInventory must run on the player's own thread, not the global region.
+            player.getScheduler().run(plugin, t -> render(player, session, team, tabState),
+                    () -> switching.remove(player.getUniqueId()));
             return;
         }
         if (slot == 8) return;
@@ -250,8 +250,8 @@ public final class BuyMenuGui implements Listener {
             }
 
             switching.add(player.getUniqueId());
-            plugin.getServer().getGlobalRegionScheduler().run(plugin,
-                    t -> render(player, session, team, state));
+            player.getScheduler().run(plugin, t -> render(player, session, team, state),
+                    () -> switching.remove(player.getUniqueId()));
         }
     }
 

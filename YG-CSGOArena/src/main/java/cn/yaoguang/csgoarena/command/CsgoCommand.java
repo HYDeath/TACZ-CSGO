@@ -429,10 +429,11 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
 
     private boolean adminRoomAction(Player player, String[] args, int roomArgIndex,
                                     java.util.function.Function<UUID, String> action) {
-        if (args.length < roomArgIndex + 2) {
+        // roomArgIndex is the index of the room id itself: /csgo admin start <id> -> args[2].
+        if (args.length <= roomArgIndex) {
             player.sendMessage("§c用法: /csgo admin " + args[1] + " <房间ID>"); return true;
         }
-        UUID roomId = resolveRoomId(player, args[roomArgIndex + 1]);
+        UUID roomId = resolveRoomId(player, args[roomArgIndex]);
         if (roomId == null) return true;
         UUID finalRoomId = roomId;
         plugin.getServer().getGlobalRegionScheduler().run(plugin, t ->

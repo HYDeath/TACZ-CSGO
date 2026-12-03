@@ -36,7 +36,7 @@ public final class AdminGuiController implements Listener {
     private final MatchCoordinator coordinator;
     private final TutorialManager  tutorial;
 
-    private final Map<UUID, AdminContext> open = new HashMap<>();
+    private final Map<UUID, AdminContext> open = new java.util.concurrent.ConcurrentHashMap<>();
 
     public AdminGuiController(CsgoArenaPlugin plugin, RoomRegistry rooms,
                               MatchCoordinator coordinator, TutorialManager tutorial) {
@@ -95,6 +95,12 @@ public final class AdminGuiController implements Listener {
         if (!(event.getView().getTopInventory().getHolder() instanceof Holder holder)
                 || !holder.playerId().equals(admin.getUniqueId())) return;
         event.setCancelled(true);
+        // Re-check on every click: the panel can outlive a revoked permission.
+        if (!cn.yaoguang.csgoarena.ArenaPermissions.isAdmin(admin)) {
+            open.remove(admin.getUniqueId());
+            admin.closeInventory();
+            return;
+        }
         AdminContext ctx = open.get(admin.getUniqueId());
         if (ctx == null) return;
         int slot = event.getRawSlot();
