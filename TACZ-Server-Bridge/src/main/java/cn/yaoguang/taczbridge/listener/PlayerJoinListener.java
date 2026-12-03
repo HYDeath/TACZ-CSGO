@@ -149,7 +149,8 @@ public final class PlayerJoinListener implements Listener {
             try {
                 String anchor = ch.pipeline().get("decoder") != null ? "decoder" : "packet_handler";
                 ch.pipeline().addBefore(anchor, TaczPayloadPreDecoder.HANDLER_NAME,
-                        new TaczPayloadPreDecoder(plugin, plugin.getShootHandler()));
+                        new TaczPayloadPreDecoder(plugin, plugin.getShootHandler(),
+                                plugin.getCustomPayloadPacketId()));
                 if (plugin.isDebug())
                     plugin.getLogger().info("[TaczBridge] payload pre-decoder injected for " + player.getName()
                             + " before=" + anchor);
@@ -172,6 +173,25 @@ public final class PlayerJoinListener implements Listener {
             }
         }
     }
+    /** Removes this plugin's handlers from every online player's pipeline (plugin disable). */
+    public void uninjectAll() {
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            Channel ch = getPlayerChannel(player);
+            if (ch == null) continue;
+            try {
+                if (ch.attr(PLAYER_KEY).get() == player) ch.attr(PLAYER_KEY).set(null);
+                if (ch.pipeline().get(CreativeSlotGuard.HANDLER_NAME) != null)
+                    ch.pipeline().remove(CreativeSlotGuard.HANDLER_NAME);
+                if (ch.pipeline().get(TaczPayloadPreDecoder.HANDLER_NAME) != null)
+                    ch.pipeline().remove(TaczPayloadPreDecoder.HANDLER_NAME);
+            } catch (RuntimeException e) {
+                // The handler can vanish between get() and remove() when the channel closes.
+                if (plugin.isDebug())
+                    plugin.getLogger().info("[TaczBridge] handler removal skipped for " + player.getName() + ": " + e);
+            }
+        }
+    }
+
     // ── Reflection-based channel access ───────────────────────────────────────
 
     private Channel getPlayerChannel(Player player) {

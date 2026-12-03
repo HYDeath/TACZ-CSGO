@@ -81,6 +81,8 @@ public final class TaczBridgePlugin extends JavaPlugin {
     private WeaponMoveSpeedListener moveSpeed;
     private ArenaMovementTracker movementTracker;
     private WalkState walkState;
+    private PlayerJoinListener joinListener;
+    private int customPayloadPacketId = cn.yaoguang.taczbridge.network.CustomPayloadPacketId.UNKNOWN;
 
     @Override
     public void onEnable() {
@@ -121,7 +123,9 @@ public final class TaczBridgePlugin extends JavaPlugin {
         shootHandler.setCraftHandler(workbenchCraftHandler);
 
         // ── Netty handlers: pre-decoder interceptor + exception guard ─────────
-        getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
+        customPayloadPacketId = detectCustomPayloadPacketId();
+        joinListener = new PlayerJoinListener(this);
+        getServer().getPluginManager().registerEvents(joinListener, this);
 
         // ── Creative slot: replace TaczBridgeProxy stub with correct CMD ──────
         getServer().getPluginManager().registerEvents(new CreativeSlotListener(this, acquisitionGate), this);
@@ -227,12 +231,34 @@ public final class TaczBridgePlugin extends JavaPlugin {
         if (smokeVolumes != null) smokeVolumes.close();
         if (workbenchSessions != null) workbenchSessions.clear();
         if (gsitHook != null) gsitHook.clearAll();
+        // Netty handlers outlive the plugin otherwise: they would keep the old class loader
+        // alive and, on a plugin reload, block the new instance from installing its own.
+        if (joinListener != null) joinListener.uninjectAll();
         getServer().getMessenger().unregisterIncomingPluginChannel(this);
         getServer().getMessenger().unregisterOutgoingPluginChannel(this);
         getLogger().info("TACZServerBridge disabled.");
     }
 
     public boolean isDebug() { return debug; }
+
+    /** Play-phase serverbound custom-payload packet id, or {@code CustomPayloadPacketId.UNKNOWN}. */
+    public int getCustomPayloadPacketId() { return customPayloadPacketId; }
+
+    private int detectCustomPayloadPacketId() {
+        var result = cn.yaoguang.taczbridge.network.CustomPayloadPacketId.detect(
+                getServer().getClass().getClassLoader(), getClass().getClassLoader());
+        if (result.reliable()) {
+            getLogger().info("TACZServerBridge: custom-payload packet id " + result.packetId()
+                    + " (from " + result.source() + ").");
+            if (debug && !result.problems().isEmpty()) {
+                getLogger().info("TACZServerBridge: packet id detection notes: " + result.problems());
+            }
+        } else {
+            getLogger().warning("TACZServerBridge: could not determine the custom-payload packet id "
+                    + result.problems() + "; TACZ payloads are matched by channel name only.");
+        }
+        return result.packetId();
+    }
     public int getC4FuseTicks() { return c4FuseTicks; }
     public int getC4PlantTicks() { return c4PlantTicks; }
     public int getC4DefuseTicks(boolean kit) { return kit ? c4DefuseKitTicks : c4DefuseTicks; }
