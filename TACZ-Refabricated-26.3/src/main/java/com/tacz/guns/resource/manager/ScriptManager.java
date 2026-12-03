@@ -109,10 +109,11 @@ public class ScriptManager extends SimplePreparableReloadListener<List<Map.Entry
         return loader == null ? null : loader.get();
     }
 
-    private static Globals secureStandardGlobals() {
+    static Globals secureStandardGlobals() {
         Globals globals = new Globals();
         globals.load(new JseBaseLib());
-        globals.load(new PackageLib());
+        PackageLib packageLib = new PackageLib();
+        globals.load(packageLib);
         globals.load(new Bit32Lib());
         globals.load(new TableLib());
         globals.load(new JseStringLib());
@@ -123,6 +124,19 @@ public class ScriptManager extends SimplePreparableReloadListener<List<Map.Entry
         // No LuajavaLib
         LoadState.install(globals);
         LuaC.install(globals);
+        // Scripts can come from resource packs a server pushes to the client. LuaJ's default
+        // require searchers read Lua files from the file system and instantiate any Java class by
+        // name (require("org.luaj.vm2.lib.jse.LuajavaLib") hands out full Java access), and
+        // dofile/loadfile read arbitrary files. Pack modules only ever resolve through
+        // package.preload, so keep that searcher alone.
+        LuaTable searchers = new LuaTable();
+        searchers.set(1, packageLib.preload_searcher);
+        LuaValue packageTable = globals.get("package");
+        packageTable.set("searchers", searchers);
+        packageTable.set("path", LuaValue.valueOf(""));
+        packageTable.set("loadlib", LuaValue.NIL);
+        globals.set("dofile", LuaValue.NIL);
+        globals.set("loadfile", LuaValue.NIL);
         return globals;
     }
 

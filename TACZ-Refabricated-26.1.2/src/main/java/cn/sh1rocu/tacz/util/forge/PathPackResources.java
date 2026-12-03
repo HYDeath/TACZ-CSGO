@@ -154,6 +154,10 @@ public class PathPackResources extends AbstractPackResources {
 
     @Override
     public IoSupplier<InputStream> getResource(PackType type, Identifier location) {
+        // Identifier paths may hold "." and ".." segments; resolving those would read files outside the pack.
+        if (FileUtil.decomposePath(location.getPath()).result().isEmpty()) {
+            return null;
+        }
         IoSupplier<InputStream> sup = this.getRootResource(getPathFromLocation(location.getPath().startsWith("lang/") ? PackType.CLIENT_RESOURCES : type, location));
         if (sup == null && type == PackType.SERVER_DATA) {
             // 尝试旧路径回退（recipe/loot_table/tags 等）

@@ -4,6 +4,7 @@ import com.tacz.guns.GunMod;
 import com.tacz.guns.client.compat.RecipeViewerReloadBridge;
 import com.tacz.guns.client.resource.ClientIndexManager;
 import com.tacz.guns.client.resource.LrTacticalCreativeRefresh;
+import com.tacz.guns.network.ByteBufMaps;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.network.CommonNetworkCache;
 import com.tacz.guns.resource.network.DataType;
@@ -40,11 +41,11 @@ public class ServerMessageSyncGunPack implements FabricPacket {
      */
     private static Map<DataType, Map<Identifier, String>> readCache(FriendlyByteBuf buf) {
         int typeCount = buf.readVarInt();
-        Map<DataType, Map<Identifier, String>> cache = new HashMap<>(Math.max(16, typeCount));
+        Map<DataType, Map<Identifier, String>> cache = new HashMap<>(ByteBufMaps.initialCapacity(buf, typeCount));
         for (int i = 0; i < typeCount; i++) {
             DataType dataType = buf.readEnum(DataType.class);
             int entryCount = buf.readVarInt();
-            Map<Identifier, String> entries = new HashMap<>(Math.max(16, entryCount));
+            Map<Identifier, String> entries = new HashMap<>(ByteBufMaps.initialCapacity(buf, entryCount));
             for (int j = 0; j < entryCount; j++) {
                 Identifier id = buf.readIdentifier();
                 entries.put(id, buf.readUtf());

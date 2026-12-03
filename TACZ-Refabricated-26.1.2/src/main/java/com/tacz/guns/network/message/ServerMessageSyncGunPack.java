@@ -4,6 +4,7 @@ import com.tacz.guns.GunMod;
 import com.tacz.guns.client.compat.RecipeViewerReloadBridge;
 import com.tacz.guns.client.resource.ClientIndexManager;
 import com.tacz.guns.client.resource.LrTacticalCreativeRefresh;
+import com.tacz.guns.network.ByteBufMaps;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.network.CommonNetworkCache;
 import com.tacz.guns.resource.network.DataType;
@@ -25,8 +26,9 @@ public class ServerMessageSyncGunPack implements FabricPacket {
     private final Map<DataType, Map<Identifier, String>> cache;
 
     public ServerMessageSyncGunPack(FriendlyByteBuf buf) {
-        this(buf.readMap(buf1 -> buf1.readEnum(DataType.class),
-                buf2 -> buf2.readMap(FriendlyByteBuf::readIdentifier, FriendlyByteBuf::readUtf)));
+        // Same wire format as FriendlyByteBuf#readMap, without presizing the map from a forged count.
+        this(ByteBufMaps.readMap(buf, buf1 -> buf1.readEnum(DataType.class),
+                buf2 -> ByteBufMaps.readMap(buf2, FriendlyByteBuf::readIdentifier, FriendlyByteBuf::readUtf)));
     }
 
     public ServerMessageSyncGunPack(Map<DataType, Map<Identifier, String>> cache) {

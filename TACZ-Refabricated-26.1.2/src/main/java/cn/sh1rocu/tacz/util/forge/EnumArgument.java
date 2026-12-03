@@ -8,6 +8,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.netty.handler.codec.DecoderException;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.synchronization.ArgumentTypeInfo;
@@ -88,12 +89,19 @@ public class EnumArgument<T extends Enum<T>> implements ArgumentType<T> {
         @SuppressWarnings("unchecked")
         @Override
         public Template deserializeFromNetwork(FriendlyByteBuf buffer) {
+            String name = buffer.readUtf();
+            Class<?> enumClass;
             try {
-                String name = buffer.readUtf();
-                return new Template((Class<? extends Enum<?>>) Class.forName(name));
-            } catch (ClassNotFoundException e) {
-                return null;
+                // The server picks this name: load without running static initialisers, and only
+                // accept enums, whose constants listSuggestions/parse rely on.
+                enumClass = Class.forName(name, false, EnumArgument.class.getClassLoader());
+            } catch (ClassNotFoundException | LinkageError e) {
+                throw new DecoderException("Unknown enum argument class: " + name, e);
             }
+            if (!enumClass.isEnum()) {
+                throw new DecoderException("Enum argument class is not an enum: " + name);
+            }
+            return new Template((Class<? extends Enum<?>>) enumClass);
         }
 
         @Override

@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class BridgeThrowableClient {
+    private static final int MAX_ACTIVE = 256;
     private static final Map<Integer, ThrowableCompatEntity> ACTIVE = new HashMap<>();
 
     private BridgeThrowableClient() {}
@@ -24,12 +25,23 @@ public final class BridgeThrowableClient {
             LocalPlayer player = minecraft.player;
             if (player == null || minecraft.level == null) return;
             ThrowableCompatEntity current = ACTIVE.get(entityId);
+            // Entries from an earlier world or connection: entity ids are reused by the next server.
+            if (current != null && (current.isRemoved() || current.level() != minecraft.level)) {
+                ACTIVE.remove(entityId);
+                current = null;
+            }
             if (!alive) {
                 if (current != null) current.discard();
                 ACTIVE.remove(entityId);
                 return;
             }
-            if (current == null || current.isRemoved()) {
+            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                    || !Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)) return;
+            if (current == null) {
+                if (ACTIVE.size() >= MAX_ACTIVE) {
+                    ACTIVE.values().removeIf(entity -> entity.isRemoved() || entity.level() != minecraft.level);
+                    if (ACTIVE.size() >= MAX_ACTIVE) return;
+                }
                 ThrowableCompatData data = CommonAssetsManager.get().getThrowableIndex(id);
                 if (data == null) return;
                 current = new ThrowableCompatEntity(minecraft.level, player, id, data,
