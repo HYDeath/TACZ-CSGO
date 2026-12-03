@@ -61,7 +61,7 @@ public final class TaczProtectPlugin extends JavaPlugin {
 
         autoRenew = new AutoRenewService(storage, payments, scheduler, clock, config.renewalWindow(), config.renewalInterval(), getLogger());
         autoRenew.start();
-        getLogger().info("TACZProtect enabled for Paper/Folia 1.21.x; payment=" + gateway.name() + ", records=" + eligibility.size());
+        getLogger().info("TACZProtect enabled; payment=" + gateway.name() + ", records=" + eligibility.size());
     }
 
     private PaymentGateway createVaultGateway() {

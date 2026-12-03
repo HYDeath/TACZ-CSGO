@@ -12,7 +12,7 @@ Payment adapters are optional. Vault also covers CMI Economy through Vault. Play
 
 ## Deployment handoff
 
-- Run the plugin on a supported Paper/Folia server with Java 21 or the version required by the published build. The exact server build must be recorded with each deployment; `folia-supported: true` does not make arbitrary Paper builds equivalent.
+- Run the plugin on a supported Paper/Folia server with Java 25 (Paper/Folia 26.3). The exact server build must be recorded with each deployment; `folia-supported: true` does not make arbitrary Paper builds equivalent.
 - Install the plugin jar and keep its configuration and SQLite database under the server's normal plugin data directory. Back up both before upgrades or rollback; never copy a live SQLite file while a transaction is in progress.
 - Vault and PlayerPoints are optional integrations. If either dependency is absent, the corresponding payment path must remain disabled and the server must continue to load without the adapter.
 - The server-side canonical resource source is `CSGO专属/Server/tacz`; the Fabric mod's bundled resources are a separate client/build input. Do not delete or replace either source based only on matching filenames.
