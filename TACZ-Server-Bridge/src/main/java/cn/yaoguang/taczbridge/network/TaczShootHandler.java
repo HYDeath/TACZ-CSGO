@@ -2016,7 +2016,7 @@ public final class TaczShootHandler implements PluginMessageListener {
                     sendPlantState(player, false);
                     doPlant(player, cur, prepared);
                 }
-            }, () -> { plantProgressTasks.remove(key); bar.removeAll(); sendPlantState(player, false); }, 1L, 1L);
+            }, () -> cancelPlantProgress(key, bar), 1L, 1L);
             plantProgressTasks.put(key, progressTask);
             sendPlantState(player, true);
         }, null);
@@ -3136,6 +3136,7 @@ public final class TaczShootHandler implements PluginMessageListener {
         recentHorizontalSpeed.remove(playerId);
         ballisticSessions.clearPlayer(playerId);
         plugin.getSmokeVolumes().clearPlayer(playerId);
+        if (plugin.getGsitHook() != null) plugin.getGsitHook().forget(playerId);
     }
 
     private record ReloadSession(String instanceId, String gunId, int preferredSlot,

@@ -72,6 +72,15 @@ public final class GSitHook {
         if (player != null) setCrawling(player, false);
     }
 
+    /**
+     * Drops the cached crawl handle without touching GSit. Used once the player has
+     * left or died, when {@link #setCrawling} refuses to run and the handle would
+     * otherwise keep the departed player reachable.
+     */
+    public void forget(UUID playerId) {
+        if (playerId != null) crawls.remove(playerId);
+    }
+
     public void clearAll() {
         crawls.clear();
     }
