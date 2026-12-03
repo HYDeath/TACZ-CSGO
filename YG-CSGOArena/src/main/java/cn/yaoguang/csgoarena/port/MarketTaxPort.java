@@ -4,7 +4,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 
 /**
- * Arena-owned money port. Implementations may talk to YG-MarketTax, but this
+ * Arena-owned money port. Implementations talk to YG-MarketTax or Vault, but this
  * type must never mention {@code cn.yaoguang.markettax} so a server without
  * that plugin can still start official (stake-0) matches.
  */
@@ -27,6 +27,11 @@ public interface MarketTaxPort {
     record PaymentResult(PaymentOutcome outcome, String message) {}
 
     record StakeResult(StakeOutcome outcome, String message) {}
+
+    /** False when this economy cannot hold player stakes (stake rooms then refuse to start). */
+    default boolean supportsStakes() {
+        return true;
+    }
 
     Eligibility competitiveEligibility(UUID playerId);
 

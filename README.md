@@ -44,7 +44,7 @@
 | `-PoutputDir=<目录>` | 插件构建完成后，把 jar 复制到该目录 |
 | `-PasciiBuildDir=<目录>` | Windows 且仓库路径含中文时，把构建输出放到纯 ASCII 路径下 |
 
-没有 YG-MarketTax 的 API jar 时，竞技场插件会编译 `YG-CSGOArena/compat-stubs/` 中的替身，这样构建出的 jar 只适合开发和测试，正式发布请提供真实的 API jar。
+YG-MarketTax 是我们服务器专用的可选插件，一般用不到：没有它的 API jar 时，竞技场插件编译 `YG-CSGOArena/compat-stubs/` 中的替身，构建出的 jar 照常可用，经济走 Vault。
 
 ## 部署
 
@@ -54,7 +54,9 @@
 2. 把 `dist/` 中的 `YG-CSGOArena-*.jar` 和 `YG-TACZServerBridge-*.jar` 放进 `plugins/`；需要伤害保护时再加 `YG-TACZProtect-*.jar`（付款需要 Vault 或 PlayerPoints）。
 3. 启动一次生成配置文件，按需修改后重启。
 
-可选联动：Residence、GSit、PlaceholderAPI、YG-MarketTax（竞技场的押注功能）等，插件检测到才会启用对应功能。
+可选联动：Residence、GSit、PlaceholderAPI 等，插件检测到才会启用对应功能。
+
+竞技场的官方奖励和押注需要一个经济插件：装 Vault 加任意经济插件（EssentialsX、CMI 等）即可，也支持我们自用的 YG-MarketTax。由 `config.yml` 的 `economy-provider` 选择（默认 `auto`）。没有经济插件时比赛照常进行，只是不发奖励、不能开押注房间。
 
 **客户端**（Fabric）：把对应版本的 `TACZ-Refabricated-*.jar` 放进 `mods/`，同时需要 Fabric API 和 [Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)。
 

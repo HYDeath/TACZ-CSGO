@@ -154,10 +154,10 @@ public final class MatchCoordinator {
             Match match = new Match(matchId, roomId, s.def().rules());
             s.setState(RoomState.STARTING);
             if (s.def().stakeAmount() > 0) {
-                if (marketTax == null || stakeEscrows == null) {
+                if (marketTax == null || !marketTax.supportsStakes() || stakeEscrows == null) {
                     mapLeases.release(roomId);
                     s.setState(RoomState.LOBBY);
-                    return "押注比赛需要 YG-MarketTax，当前不可用";
+                    return "押注比赛需要经济插件（YG-MarketTax 或 Vault），当前不可用";
                 }
                 stakeEscrows.lockAll(s, matchId).whenComplete((locked, lockError) ->
                         plugin.getServer().getGlobalRegionScheduler().run(plugin, lockTask -> {

@@ -4,7 +4,7 @@ main: cn.yaoguang.csgoarena.CsgoArenaPlugin
 api-version: '1.21'
 folia-supported: true
 load: POSTWORLD
-softdepend: [Residence, YG-MarketTax, CustomNameplates, PlaceholderAPI, Duels, YG-BridgePractice, GSit, CMI, TAB, TAB-Bridge, PlayerGuild]
+softdepend: [Residence, YG-MarketTax, Vault, CustomNameplates, PlaceholderAPI, Duels, YG-BridgePractice, GSit, CMI, TAB, TAB-Bridge, PlayerGuild]
 
 commands:
   csgo:

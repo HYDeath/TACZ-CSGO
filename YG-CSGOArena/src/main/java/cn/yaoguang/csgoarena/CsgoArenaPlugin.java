@@ -143,16 +143,7 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         coordinator  = new MatchCoordinator(this, roomRegistry, combatActions);
         mapEdit = new ArenaMapEditService(coordinator.mapLeases());
         coordinator.setCombatContexts(combatContexts);
-        marketTax = null;
-        if (getServer().getPluginManager().isPluginEnabled("YG-MarketTax")) {
-            try {
-                marketTax = new ServicesMarketTaxBridge(sm);
-            } catch (LinkageError | RuntimeException error) {
-                getLogger().warning("YG-MarketTax present but API mismatch; official matches cannot reserve rewards: " + error);
-            }
-        } else {
-            getLogger().info("YG-MarketTax not present; official (no-stake) matches cannot start until treasury is available.");
-        }
+        marketTax = createMoneyPort(sm);
         coordinator.setMarketTax(marketTax);
         stakeLedger = new cn.yaoguang.csgoarena.storage.FileStakeLedger(
                 new File(getDataFolder(), "stakes"), getLogger());
@@ -571,4 +562,39 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         }
         return ReflectiveResidenceProtection.create(getLogger());
     }
+
+    /**
+     * Picks the money backend from {@code economy-provider}: auto (YG-MarketTax, then Vault,
+     * then none), markettax, vault or none. With none, official matches pay no rewards and
+     * stake rooms are disabled.
+     */
+    private cn.yaoguang.csgoarena.port.MarketTaxPort createMoneyPort(org.bukkit.plugin.ServicesManager sm) {
+        String provider = getConfig().getString("economy-provider", "auto").trim().toLowerCase(java.util.Locale.ROOT);
+        var pm = getServer().getPluginManager();
+        if ((provider.equals("auto") || provider.equals("markettax")) && pm.isPluginEnabled("YG-MarketTax")) {
+            try {
+                getLogger().info("Money backend: YG-MarketTax");
+                return new ServicesMarketTaxBridge(sm);
+            } catch (LinkageError | RuntimeException error) {
+                getLogger().warning("YG-MarketTax present but API mismatch: " + error);
+            }
+        }
+        if ((provider.equals("auto") || provider.equals("vault")) && pm.isPluginEnabled("Vault")) {
+            try {
+                var gateway = cn.yaoguang.csgoarena.service.VaultEconomyGateway.create(sm);
+                if (gateway != null) {
+                    getLogger().info("Money backend: Vault (" + gateway.providerName() + ")");
+                    return new cn.yaoguang.csgoarena.service.VaultMarketTaxPort(gateway,
+                            new File(getDataFolder(), "vault-economy-ledger.tsv").toPath(), getLogger());
+                }
+                getLogger().warning("Vault is enabled but no economy plugin is registered with it.");
+            } catch (LinkageError | RuntimeException error) {
+                getLogger().warning("Vault economy unavailable: " + error);
+            }
+        }
+        getLogger().warning("No money backend (economy-provider=" + provider
+                + "): official matches pay no rewards and stake rooms are disabled.");
+        return new cn.yaoguang.csgoarena.service.NoRewardMarketTaxPort();
+    }
+
 }

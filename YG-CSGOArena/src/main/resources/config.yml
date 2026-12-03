@@ -1,3 +1,8 @@
+# 金钱后端：auto（先 YG-MarketTax，再 Vault，都没有则不发奖励）| markettax | vault | none
+# Vault 模式下官方奖励由服务器发放，押注从玩家余额扣除，账本存在 vault-economy-ledger.tsv。
+# none 模式：官方比赛照常进行但不发奖励，押注房间不可开赛。
+economy-provider: auto
+
 storage:
   type: sqlite
   sqlite-file: csgoarena.db
