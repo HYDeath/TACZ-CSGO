@@ -36,6 +36,10 @@ public final class AutoRenewService implements AutoCloseable {
             var deadline = clock.instant().plus(window);
             for (var record : storage.findAutoRenewDue(deadline)) {
                 try {
+                    // The due list may be stale by now (manual renew, pause, auto-renew off).
+                    var current = storage.find(record.playerId()).orElse(null);
+                    if (current == null || current.paused() || !current.activeUntil().equals(record.activeUntil())
+                            || !storage.isAutoRenew(record.playerId())) continue;
                     String key = PaymentService.renewalOperationKey(record.playerId(), record.activeUntil());
                     var result = payments.purchase(record.playerId(), key, "AUTO_RENEW");
                     if (!result.success()) logger.warning("Auto-renew failed for " + record.playerId() + ": " + result.message());

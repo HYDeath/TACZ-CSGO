@@ -21,7 +21,10 @@ public final class PaperTaczGunDamageClassifier implements GunDamageClassifier {
             Verdict damageTypeVerdict = key == null ? Verdict.UNKNOWN : rules.classify(key.toString());
             if (damageTypeVerdict != Verdict.GUN) return damageTypeVerdict;
             var causing = damageSource.getCausingEntity();
-            if (!(causing instanceof Player shooter) || !shooter.isValid() || shooter.getUniqueId().equals(victim.getUniqueId())) {
+            // Only identity is read from the shooter: on Folia it may live in another region, and
+            // touching its state (e.g. isValid() -> chunk checks) from here is not allowed and would
+            // throw, turning every cross-region gun hit into UNKNOWN (unprotected).
+            if (!(causing instanceof Player shooter) || shooter.getUniqueId().equals(victim.getUniqueId())) {
                 return Verdict.UNKNOWN;
             }
             return Verdict.GUN;

@@ -12,5 +12,5 @@ public record PaymentTransaction(
         String detail,
         Instant updatedAt
 ) {
-    public enum State { PREPARED, PROCESSING, CHARGED, APPLIED, REFUNDED, RECONCILE }
+    public enum State { PREPARED, PROCESSING, CHARGED, APPLIED, FAILED, REFUNDED, RECONCILE }
 }

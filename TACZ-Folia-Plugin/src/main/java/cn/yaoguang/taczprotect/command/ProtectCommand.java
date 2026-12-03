@@ -48,8 +48,8 @@ public final class ProtectCommand implements CommandExecutor {
             scheduler.async(() -> {
                 try {
                     boolean next = !storage.isAutoRenew(id);
-                    storage.setAutoRenew(id, next);
-                    send(player, "Auto renew: " + next);
+                    send(player, storage.setAutoRenew(id, next) ? "Auto renew: " + next
+                            : "Buy protection first; auto renew needs an existing protection record");
                 } catch (RuntimeException error) {
                     send(player, "Auto renew failed: " + error.getMessage());
                 }
@@ -62,7 +62,8 @@ public final class ProtectCommand implements CommandExecutor {
                     case "buy", "renew" -> payments.purchase(id, PaymentService.manualOperationKey(id, UUID.randomUUID().toString()), action.toUpperCase(Locale.ROOT)).message();
                     case "pause", "resume" -> {
                         String key = "protect:" + action + ":" + id + ":" + UUID.randomUUID();
-                        eligibility.put(storage.setPaused(id, action.equals("pause"), key, clock.instant()));
+                        if (eligibility.find(id) == null) yield "No protection";
+                        eligibility.write(() -> storage.setPaused(id, action.equals("pause"), key, clock.instant()));
                         yield action.equals("pause") ? "Protection paused (expiry remains fixed)" : "Protection resumed";
                     }
                     default -> "Unknown subcommand";

@@ -9,15 +9,25 @@ version = '1.0.0'
 base {
     archivesName = 'YG-TACZProtect'
 }
-// The repo lives under a non-ASCII path (E:\开发项目\瑶光). On this zh-CN Windows the
-// JDK launcher expands the test-worker @argfile using the GBK system code page while
-// Gradle writes it as UTF-8, which mangles the classpath and makes every test class
-// unloadable (ClassNotFoundException). Emitting all build output under an ASCII path
-// keeps the worker classpath pure ASCII and sidesteps the launcher's argfile decoding.
-layout.buildDirectory = file('C:/gbuild/tacz-protect-folia')
 
-def arborApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orElse(
-        'E:/Minecraft - 服务端/测试服务器-folia/libraries/io/nanachiyo0721/shiroha-api/26.3.local-SNAPSHOT/shiroha-api-26.3.local-SNAPSHOT.jar')
+// Non-ASCII path workaround (Windows only): pass -PasciiBuildDir=C:/gbuild to build outside a
+// Chinese-named workspace. On a zh-CN Windows the JDK launcher decodes the test-worker @argfile
+// with the GBK code page while Gradle writes it as UTF-8, so a non-ASCII build path makes every
+// test class unloadable. Elsewhere the default ./build is fine.
+def asciiBuildDir = providers.gradleProperty('asciiBuildDir').orNull
+if (asciiBuildDir) {
+    layout.buildDirectory = file("${asciiBuildDir}/tacz-protect-folia")
+}
+
+// Server API: -PserverApiJar=<local jar> (e.g. a self-built Folia fork) wins when the file exists;
+// otherwise compile against the public Paper API of the same version, so any machine can build.
+def paperApiVersion = providers.gradleProperty('paperApiVersion').orElse('26.3.build.249-stable').get()
+def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orNull
+def serverApiFile = serverApiJar ? file(serverApiJar) : null
+def useLocalServerApi = serverApiFile != null && serverApiFile.exists()
+if (serverApiJar && !useLocalServerApi) {
+    logger.lifecycle("[build] serverApiJar not found (${serverApiFile}); using io.papermc.paper:paper-api:${paperApiVersion}")
+}
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
@@ -35,13 +45,17 @@ repositories {
 configurations { testImplementation.extendsFrom compileOnly }
 
 dependencies {
-    compileOnly files(arborApiJar)
-    // The Arbor API jar ships without a POM, so its API-surface transitive deps
-    // (adventure, examination, guava) must be provided explicitly for javac.
-    compileOnly('net.kyori:adventure-api:5.2.0')
-    compileOnly('com.google.guava:guava:33.5.0-jre')
-    compileOnly('net.md-5:bungeecord-chat:1.21-R0.2-deprecated+build.21')
-    compileOnly('com.github.MilkBowl:VaultAPI:1.7')
+    if (useLocalServerApi) {
+        compileOnly files(serverApiFile)
+        // A bare server jar ships without a POM, so its API-surface transitive deps must be explicit.
+        compileOnly('net.kyori:adventure-api:5.2.0')
+        compileOnly('com.google.guava:guava:33.5.0-jre')
+        compileOnly('net.md-5:bungeecord-chat:1.21-R0.2-deprecated+build.21')
+    } else {
+        compileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
+    }
+    // VaultAPI's POM drags in an ancient, unpublished Bukkit snapshot; the server API above covers it.
+    compileOnly('com.github.MilkBowl:VaultAPI:1.7') { transitive = false }
     implementation 'org.xerial:sqlite-jdbc:3.47.2.0'
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -58,7 +72,10 @@ processResources {
     filesMatching('plugin.yml') { expand(version: project.version) }
 }
 
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
 
 shadowJar {
     archiveClassifier = ''
@@ -69,14 +86,14 @@ shadowJar {
 jar { enabled = false }
 assemble.dependsOn shadowJar
 
-// ── 构建产物复制到统一输出目录 ────────────────────────────────────────────────
-def unifiedOutputDir = 'E:/开发项目/瑶光/CSGO专属/构建'
-
-tasks.register('copyToOutput', Copy) {
-    description = '将 shadowJar 产物复制到统一构建输出目录'
-    dependsOn tasks.named('shadowJar')
-    from(tasks.named('shadowJar').map { it.archiveFile })
-    into(unifiedOutputDir)
+// Optional copy of the plugin jar to a shared output folder: -PoutputDir=<dir>.
+def outputDir = providers.gradleProperty('outputDir').orNull
+if (outputDir) {
+    tasks.register('copyToOutput', Copy) {
+        description = 'Copies the shadowJar artifact to -PoutputDir'
+        dependsOn tasks.named('shadowJar')
+        from(tasks.named('shadowJar').map { it.archiveFile })
+        into(outputDir)
+    }
+    tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
 }
-
-tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
