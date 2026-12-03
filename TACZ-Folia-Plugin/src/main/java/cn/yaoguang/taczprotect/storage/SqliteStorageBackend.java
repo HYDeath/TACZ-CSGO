@@ -3,9 +3,10 @@ package cn.yaoguang.taczprotect.storage;
 import cn.yaoguang.taczprotect.domain.GunEligibilityRecord;
 import cn.yaoguang.taczprotect.domain.ModStatus;
 import cn.yaoguang.taczprotect.payment.PaymentTransaction;
+import org.sqlite.SQLiteConfig;
+
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -16,19 +17,33 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class SqliteStorageBackend implements StorageBackend {
+    /** Must stay identical to schema.sql (checked by SchemaTest). */
+    public static final java.util.List<String> SCHEMA = java.util.List.of(
+            "CREATE TABLE IF NOT EXISTS eligibility(player_uuid TEXT PRIMARY KEY,mod_status TEXT NOT NULL,active_until INTEGER NOT NULL,paused INTEGER NOT NULL DEFAULT 0,auto_renew INTEGER NOT NULL DEFAULT 0,last_key TEXT NOT NULL,updated_at INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS operations(operation_key TEXT PRIMARY KEY,player_uuid TEXT NOT NULL,created_at INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS payment_ledger(operation_key TEXT PRIMARY KEY,player_uuid TEXT NOT NULL,kind TEXT NOT NULL,amount REAL NOT NULL,state TEXT NOT NULL CHECK(state IN ('PREPARED','PROCESSING','CHARGED','APPLIED','FAILED','REFUNDED','RECONCILE')),detail TEXT NOT NULL,updated_at INTEGER NOT NULL)");
     private final String jdbcUrl;
 
-    public SqliteStorageBackend(Path file) { this.jdbcUrl = "jdbc:sqlite:" + file.toAbsolutePath(); }
+    private final SQLiteConfig config;
+
+    public SqliteStorageBackend(Path file) {
+        this.jdbcUrl = "jdbc:sqlite:" + file.toAbsolutePath();
+        config = new SQLiteConfig();
+        config.setBusyTimeout(5000);
+        config.setJournalMode(SQLiteConfig.JournalMode.WAL);
+        // Write transactions run on several Folia async threads at once. IMMEDIATE takes the write
+        // lock at BEGIN, so a read-then-write transaction waits for the other writer (busy_timeout)
+        // instead of failing with SQLITE_BUSY_SNAPSHOT after a payment has already been charged.
+        config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+    }
+
+    /** Opens through the bundled (relocated) driver directly; it is never registered with DriverManager. */
     private Connection open() throws SQLException {
-        Connection c = DriverManager.getConnection(jdbcUrl);
-        try (var s = c.createStatement()) { s.execute("PRAGMA busy_timeout=5000"); s.execute("PRAGMA journal_mode=WAL"); }
-        return c;
+        return config.createConnection(jdbcUrl);
     }
     @Override public void initialize() {
         try (var c = open(); var s = c.createStatement()) {
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS eligibility(player_uuid TEXT PRIMARY KEY,mod_status TEXT NOT NULL,active_until INTEGER NOT NULL,paused INTEGER NOT NULL DEFAULT 0,auto_renew INTEGER NOT NULL DEFAULT 0,last_key TEXT NOT NULL,updated_at INTEGER NOT NULL)");
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS operations(operation_key TEXT PRIMARY KEY,player_uuid TEXT NOT NULL,created_at INTEGER NOT NULL)");
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS payment_ledger(operation_key TEXT PRIMARY KEY,player_uuid TEXT NOT NULL,kind TEXT NOT NULL,amount REAL NOT NULL,state TEXT NOT NULL,detail TEXT NOT NULL,updated_at INTEGER NOT NULL)");
+            for (String ddl : SCHEMA) s.executeUpdate(ddl);
         } catch (SQLException e) { throw new StorageException(e); }
     }
     @Override public Optional<GunEligibilityRecord> find(UUID id) {
@@ -64,8 +79,8 @@ public final class SqliteStorageBackend implements StorageBackend {
             } catch (Exception e) { c.rollback(); throw e; }
         } catch (SQLException e) { throw new StorageException(e); }
     }
-    @Override public void setAutoRenew(UUID id, boolean enabled) {
-        try (var c = open(); var p = c.prepareStatement("UPDATE eligibility SET auto_renew=? WHERE player_uuid=?")) { p.setInt(1, enabled ? 1 : 0); p.setString(2, id.toString()); p.executeUpdate(); } catch (SQLException e) { throw new StorageException(e); }
+    @Override public boolean setAutoRenew(UUID id, boolean enabled) {
+        try (var c = open(); var p = c.prepareStatement("UPDATE eligibility SET auto_renew=? WHERE player_uuid=?")) { p.setInt(1, enabled ? 1 : 0); p.setString(2, id.toString()); return p.executeUpdate() == 1; } catch (SQLException e) { throw new StorageException(e); }
     }
     @Override public boolean isAutoRenew(UUID id) {
         try (var c = open(); var p = c.prepareStatement("SELECT auto_renew FROM eligibility WHERE player_uuid=?")) { p.setString(1, id.toString()); try (var r = p.executeQuery()) { return r.next() && r.getInt(1) != 0; } } catch (SQLException e) { throw new StorageException(e); }
@@ -94,7 +109,7 @@ public final class SqliteStorageBackend implements StorageBackend {
         } catch (SQLException e) { throw new StorageException(e); }
     }
     @Override public boolean claimPayment(String key, Instant now) {
-        try (var c = open(); var p = c.prepareStatement("UPDATE payment_ledger SET state='PROCESSING',updated_at=? WHERE operation_key=? AND state='PREPARED'")) {
+        try (var c = open(); var p = c.prepareStatement("UPDATE payment_ledger SET state='PROCESSING',updated_at=? WHERE operation_key=? AND state IN ('PREPARED','FAILED')")) {
             p.setLong(1, now.toEpochMilli()); p.setString(2, key); return p.executeUpdate() == 1;
         } catch (SQLException e) { throw new StorageException(e); }
     }
