@@ -1,12 +1,14 @@
 package com.tacz.guns.network.message;
 
 import com.tacz.guns.GunMod;
+import com.tacz.guns.client.compat.RecipeViewerReloadBridge;
 import com.tacz.guns.client.resource.ClientIndexManager;
 import com.tacz.guns.client.resource.LrTacticalCreativeRefresh;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.network.CommonNetworkCache;
 import com.tacz.guns.resource.network.DataType;
 import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import cn.sh1rocu.tacz.api.network.FabricPacket;
@@ -34,12 +36,16 @@ public class ServerMessageSyncGunPackChunk implements FabricPacket {
             ServerMessageSyncGunPackChunk::new);
 
     private static final long REASSEMBLY_TIMEOUT_MS = 30_000L;
+    /** Upper bounds for a reassembled payload; the Bridge sends 30000-byte chunks. */
+    static final int MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+    static final int MAX_CHUNKS = 65_536;
     private static final Object LOCK = new Object();
     private static int sessionId = -1;
     private static int expectedCount;
     private static int expectedTotal;
     private static byte[][] parts;
     private static int received;
+    private static long receivedBytes;
     private static long startedAtMs;
 
     private final int chunkSession;
@@ -54,6 +60,9 @@ public class ServerMessageSyncGunPackChunk implements FabricPacket {
         this.count = buf.readVarInt();
         this.totalLength = buf.readVarInt();
         int dataLen = buf.readVarInt();
+        if (dataLen < 0 || dataLen > buf.readableBytes()) {
+            throw new DecoderException("Invalid gunpack chunk length: " + dataLen);
+        }
         this.data = new byte[dataLen];
         buf.readBytes(this.data);
     }
@@ -91,6 +100,7 @@ public class ServerMessageSyncGunPackChunk implements FabricPacket {
             CommonNetworkCache.INSTANCE.fromNetwork(cache);
             ClientIndexManager.reload();
             LrTacticalCreativeRefresh.request();
+            RecipeViewerReloadBridge.requestReload();
             GunMod.LOGGER.info("Applied chunked gunpack sync ({} bytes)", payload.length);
         } catch (RuntimeException error) {
             GunMod.LOGGER.error("Chunked gunpack sync payload failed to parse", error);
@@ -100,28 +110,38 @@ public class ServerMessageSyncGunPackChunk implements FabricPacket {
     }
 
     /** Returns the full payload once every chunk of the session arrived, else null. */
-    private byte[] accept() {
+    byte[] accept() {
         long now = System.currentTimeMillis();
         synchronized (LOCK) {
             boolean stale = sessionId != -1 && now - startedAtMs > REASSEMBLY_TIMEOUT_MS;
             if (sessionId != chunkSession || stale
                     || parts == null || expectedCount != count || expectedTotal != totalLength) {
-                if (count <= 0 || index < 0 || index >= count || totalLength < 0) return null;
+                if (count <= 0 || count > MAX_CHUNKS || index < 0 || index >= count
+                        || totalLength < 0 || totalLength > MAX_TOTAL_BYTES) return null;
                 sessionId = chunkSession;
                 expectedCount = count;
                 expectedTotal = totalLength;
                 parts = new byte[count][];
                 received = 0;
+                receivedBytes = 0;
                 startedAtMs = now;
             }
-            if (index >= expectedCount) { reset(); return null; }
-            if (parts[index] == null) received++;
+            if (index < 0 || index >= expectedCount) { reset(); return null; }
+            if (parts[index] == null) {
+                received++;
+            } else {
+                receivedBytes -= parts[index].length;
+            }
             parts[index] = data;
+            receivedBytes += data.length;
+            if (receivedBytes > expectedTotal) {
+                GunMod.LOGGER.warn("Chunked gunpack sync exceeded its declared length {}", expectedTotal);
+                reset();
+                return null;
+            }
             if (received < expectedCount) return null;
-            int actual = 0;
-            for (byte[] part : parts) actual += part.length;
-            if (actual != expectedTotal) {
-                GunMod.LOGGER.warn("Chunked gunpack sync length mismatch: expected {}, got {}", expectedTotal, actual);
+            if (receivedBytes != expectedTotal) {
+                GunMod.LOGGER.warn("Chunked gunpack sync length mismatch: expected {}, got {}", expectedTotal, receivedBytes);
                 reset();
                 return null;
             }
@@ -140,5 +160,6 @@ public class ServerMessageSyncGunPackChunk implements FabricPacket {
         sessionId = -1;
         parts = null;
         received = 0;
+        receivedBytes = 0;
     }
 }

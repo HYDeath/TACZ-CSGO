@@ -408,9 +408,17 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 }
                 String url = packInfo.getUrl();
                 if (StringUtils.isNotBlank(url) && minecraft != null) {
+                    // The URL comes from pack info (gun packs, or a resource pack the server pushed):
+                    // only open schemes vanilla allows for untrusted links, as the 26.3 line does.
+                    final java.net.URI uri;
+                    try {
+                        uri = Util.parseAndValidateUntrustedUri(url);
+                    } catch (java.net.URISyntaxException e) {
+                        return;
+                    }
                     minecraft.setScreenAndShow(new ConfirmLinkScreen(yes -> {
                         if (yes) {
-                            Util.getPlatform().openUri(url);
+                            Util.getPlatform().openUri(uri);
                         }
                         minecraft.setScreenAndShow(this);
                     }, url, false));

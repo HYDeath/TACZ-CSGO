@@ -14,11 +14,19 @@ public final class ByteBufMaps {
     public static <K, V> Map<K, V> readMap(FriendlyByteBuf buf, Function<FriendlyByteBuf, K> keyReader,
                                            Function<FriendlyByteBuf, V> valueReader) {
         int size = buf.readVarInt();
-        Map<K, V> map = new HashMap<>(Math.max(4, size));
+        Map<K, V> map = new HashMap<>(initialCapacity(buf, size));
         for (int i = 0; i < size; i++) {
             map.put(keyReader.apply(buf), valueReader.apply(buf));
         }
         return map;
+    }
+
+    /**
+     * A HashMap capacity for {@code count} entries still to be read, never more than the bytes left
+     * in the buffer (each entry takes at least one), so a forged count cannot allocate gigabytes.
+     */
+    public static int initialCapacity(FriendlyByteBuf buf, int count) {
+        return Math.max(4, Math.min(count, buf.readableBytes()));
     }
 
     public static <K, V> void writeMap(FriendlyByteBuf buf, Map<K, V> map,

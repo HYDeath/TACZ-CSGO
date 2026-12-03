@@ -30,6 +30,7 @@ public final class BridgeCorpseClient {
     private static final int ADD = 1;
     private static final int CLEAR = 2;
     private static final int LIGHT = 15728880;
+    private static final int MAX_MARKERS = 64;
     private static final List<Marker> ACTIVE = new ArrayList<>();
     private static final Map<UUID, Identifier> SKINS = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> SLIM = new ConcurrentHashMap<>();
@@ -49,7 +50,9 @@ public final class BridgeCorpseClient {
                 return;
             }
             if (operation != ADD || victimId == null) return;
+            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || !Float.isFinite(yaw)) return;
             ACTIVE.removeIf(marker -> marker.victimId.equals(victimId) && marker.roomId.equals(roomId));
+            while (ACTIVE.size() >= MAX_MARKERS) ACTIVE.remove(0);
             ResourceKey<Level> dimension = client.level == null ? null : client.level.dimension();
             resolveSkin(victimId);
             ACTIVE.add(new Marker(roomId, roundId == null ? "" : roundId, victimId,
