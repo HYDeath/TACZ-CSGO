@@ -58,7 +58,7 @@ YG-MarketTax 是我们服务器专用的可选插件，一般用不到：没有�
 
 竞技场的官方奖励和押注需要一个经济插件：装 Vault 加任意经济插件（EssentialsX、CMI 等）即可，也支持我们自用的 YG-MarketTax。由 `config.yml` 的 `economy-provider` 选择（默认 `auto`）。没有经济插件时比赛照常进行，只是不发奖励、不能开押注房间。
 
-**客户端**（Fabric）：把对应版本的 `TACZ-Refabricated-*.jar` 放进 `mods/`，同时需要 Fabric API 和 [Forge Config API Port](https://modrinth.com/mod/forge-config-api-port)。
+**客户端**（Fabric）：把对应版本的 `TACZ-Refabricated-*.jar` 放进 `mods/`，同时需要 Fabric API。Forge Config API Port 已内置在 jar 里，不用另装。
 
 ## 开发
 

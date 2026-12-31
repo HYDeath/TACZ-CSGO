@@ -103,9 +103,9 @@ dependencies {
         exclude group: 'org.apache.commons', module: 'commons-lang3'
     }
 
-    // ---- Required mod dependencies (users must install) ----
+    // ---- Required mod dependencies (bundled in the jar, nothing to install) ----
     // Forge Config API Port: ForgeConfigSpec + config registry
-    implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forgeconfigapiport_version}"
+    implementation(include("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forgeconfigapiport_version}"))
     // Cloth Config (config screen)
     implementation "me.shedaniel.cloth:cloth-config-fabric:${cloth_config_fabric}"
     // ModMenu
