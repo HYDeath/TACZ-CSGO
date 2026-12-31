@@ -43,7 +43,13 @@ class CsgoSniperScopePolicyTest {
     }
 
     @Test
-    void riflesNeverGetAScope() {
+    void theAugAndTheSg553BringTheirSight() {
+        assertEquals("tacz:scope_aug_default", CsgoSniperScopePolicy.scopeId("lradd:aug", SHOP));
+        assertEquals("tacz:scope_acog_ta31", CsgoSniperScopePolicy.scopeId("LRADD:sg553", (CsgoSniperScopePolicy.Catalog) null));
+    }
+
+    @Test
+    void otherRiflesNeverGetAScope() {
         assertNull(CsgoSniperScopePolicy.scopeId("cs2guns:ak47_bamboo", SHOP));
         assertNull(CsgoSniperScopePolicy.scopeId("cs2_wt:m4a1", SHOP));
         assertNull(CsgoSniperScopePolicy.scopeId("tacz:ai_awp", SHOP));

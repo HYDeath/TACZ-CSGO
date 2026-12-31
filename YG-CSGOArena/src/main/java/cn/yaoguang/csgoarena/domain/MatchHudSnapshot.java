@@ -23,6 +23,8 @@ public record MatchHudSnapshot(
         List<Face> counterTerrorists
 ) {
     public static final int MAX_FACES = 10;
+    /** The phase before the first round; the others are the names of {@link RoundPhase}. */
+    public static final String WARMUP = "WARMUP";
 
     public record Face(UUID id, String name, boolean alive, boolean hasBomb) {
         public Face(UUID id, String name, boolean alive) {

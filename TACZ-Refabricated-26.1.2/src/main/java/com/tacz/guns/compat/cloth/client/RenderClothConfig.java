@@ -41,6 +41,52 @@ public class RenderClothConfig {
                 .setDefaultValue(CrosshairType.DOT_1).setTooltip(Component.translatable("config.tacz.client.render.crosshair_type.desc"))
                 .setSaveConsumer(RenderConfig.CROSSHAIR_TYPE::set).build());
 
+        render.addEntry(entryBuilder.startDoubleField(Component.translatable("config.tacz.client.render.cs2_recoil_view_share"), RenderConfig.CS2_RECOIL_VIEW_SHARE.get())
+                .setMin(0).setMax(1).setDefaultValue(0.45).setTooltip(Component.translatable("config.tacz.client.render.cs2_recoil_view_share.desc"))
+                .setSaveConsumer(RenderConfig.CS2_RECOIL_VIEW_SHARE::set).build());
+
+        render.addEntry(entryBuilder.startBooleanToggle(Component.translatable("config.tacz.client.render.cs2_crosshair_follows_recoil"), RenderConfig.CS2_CROSSHAIR_FOLLOWS_RECOIL.get())
+                .setDefaultValue(true).setTooltip(Component.translatable("config.tacz.client.render.cs2_crosshair_follows_recoil.desc"))
+                .setSaveConsumer(RenderConfig.CS2_CROSSHAIR_FOLLOWS_RECOIL::set).build());
+
+        render.addEntry(entryBuilder.startDoubleField(Component.translatable("config.tacz.client.render.cs2_hud_size"), RenderConfig.CS2_HUD_SIZE.get())
+                .setMin(0.5).setMax(1.5).setDefaultValue(1).setTooltip(Component.translatable("config.tacz.client.render.cs2_hud_size.desc"))
+                .setSaveConsumer(RenderConfig.CS2_HUD_SIZE::set).build());
+
+        render.addEntry(entryBuilder.startBooleanToggle(Component.translatable("config.tacz.client.render.cs2_hud_hides_others"), RenderConfig.CS2_HUD_HIDES_OTHERS.get())
+                .setDefaultValue(true).setTooltip(Component.translatable("config.tacz.client.render.cs2_hud_hides_others.desc"))
+                .setSaveConsumer(RenderConfig.CS2_HUD_HIDES_OTHERS::set).build());
+
+        render.addEntry(entryBuilder.startEnumSelector(Component.translatable("config.tacz.client.render.cs2_radar"), RenderConfig.Cs2Radar.class, RenderConfig.CS2_RADAR.get())
+                .setEnumNameProvider(value -> Component.translatable("config.tacz.client.render.cs2_radar." + value.name().toLowerCase(java.util.Locale.ROOT)))
+                .setDefaultValue(RenderConfig.Cs2Radar.CS2).setTooltip(Component.translatable("config.tacz.client.render.cs2_radar.desc"))
+                .setSaveConsumer(RenderConfig.CS2_RADAR::set).build());
+
+        render.addEntry(entryBuilder.startBooleanToggle(Component.translatable("config.tacz.client.render.cs2_radar_right"), RenderConfig.CS2_RADAR_RIGHT.get())
+                .setDefaultValue(false).setTooltip(Component.translatable("config.tacz.client.render.cs2_radar_right.desc"))
+                .setSaveConsumer(RenderConfig.CS2_RADAR_RIGHT::set).build());
+
+        render.addEntry(entryBuilder.startDoubleField(Component.translatable("config.tacz.client.render.cs2_radar_size"), RenderConfig.CS2_RADAR_SIZE.get())
+                .setMin(0.7).setMax(1.3).setDefaultValue(1).setTooltip(Component.translatable("config.tacz.client.render.cs2_radar_size.desc"))
+                .setSaveConsumer(RenderConfig.CS2_RADAR_SIZE::set).build());
+
+        render.addEntry(entryBuilder.startDoubleField(Component.translatable("config.tacz.client.render.cs2_radar_zoom"), RenderConfig.CS2_RADAR_ZOOM.get())
+                .setMin(0.25).setMax(1).setDefaultValue(0.7).setTooltip(Component.translatable("config.tacz.client.render.cs2_radar_zoom.desc"))
+                .setSaveConsumer(RenderConfig.CS2_RADAR_ZOOM::set).build());
+
+        render.addEntry(entryBuilder.startBooleanToggle(Component.translatable("config.tacz.client.render.cs2_effects"), RenderConfig.CS2_EFFECTS_HIGH.get())
+                .setDefaultValue(true).setTooltip(Component.translatable("config.tacz.client.render.cs2_effects.desc"))
+                .setYesNoTextSupplier(high -> Component.translatable("config.tacz.client.render.cs2_effects." + (high ? "high" : "low")))
+                .setSaveConsumer(RenderConfig.CS2_EFFECTS_HIGH::set).build());
+
+        render.addEntry(entryBuilder.startBooleanToggle(Component.translatable("config.tacz.client.render.cs2_ping"), RenderConfig.CS2_PING.get())
+                .setDefaultValue(true).setTooltip(Component.translatable("config.tacz.client.render.cs2_ping.desc"))
+                .setSaveConsumer(RenderConfig.CS2_PING::set).build());
+
+        render.addEntry(entryBuilder.startBooleanToggle(Component.translatable("config.tacz.client.render.cs2_radio"), RenderConfig.CS2_RADIO.get())
+                .setDefaultValue(true).setTooltip(Component.translatable("config.tacz.client.render.cs2_radio.desc"))
+                .setSaveConsumer(RenderConfig.CS2_RADIO::set).build());
+
         render.addEntry(entryBuilder.startDoubleField(Component.translatable("config.tacz.client.render.hit_market_start_position"), RenderConfig.HIT_MARKET_START_POSITION.get())
                 .setMin(-1024).setMax(1024).setDefaultValue(4).setTooltip(Component.translatable("config.tacz.client.render.hit_market_start_position.desc"))
                 .setSaveConsumer(RenderConfig.HIT_MARKET_START_POSITION::set).build());

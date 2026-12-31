@@ -1,5 +1,7 @@
 package com.tacz.guns.client.tooltip;
 
+import com.tacz.guns.csgo.client.CsgoNametagHider;
+import com.tacz.guns.client.bridge.GunNumbersClient;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
@@ -18,6 +20,7 @@ import com.tacz.guns.resource.pojo.data.gun.Bolt;
 import com.tacz.guns.resource.pojo.data.gun.BulletData;
 import com.tacz.guns.resource.pojo.data.gun.ExtraDamage;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
+import com.tacz.guns.resource.pojo.data.gun.GunFireModeAdjustData;
 import com.tacz.guns.util.AllowAttachmentTagMatcher;
 import com.tacz.guns.util.AttachmentDataUtils;
 import net.minecraft.client.Minecraft;
@@ -54,6 +57,8 @@ public class ClientGunTooltip implements ClientTooltipComponent {
     private MutableComponent ammoCountText;
     private @Nullable MutableComponent gunType;
     private MutableComponent damage;
+    /** What the server says a hit takes from a player outside of matches, null when it says nothing. */
+    private @Nullable MutableComponent againstPlayers;
     private MutableComponent armorIgnore;
     private MutableComponent headShotMultiplier;
     private MutableComponent weight;
@@ -86,6 +91,7 @@ public class ClientGunTooltip implements ClientTooltipComponent {
         if (shouldShow(GunTooltipPart.BASE_INFO)) {
             // TACZ 1.1.8 reserves the level API but disables it with maxLevel == 0.
             height += this.levelInfo == null ? 24 : 34;
+            if (this.againstPlayers != null) height += 10;
         }
         if (shouldShow(GunTooltipPart.EXTRA_DAMAGE_INFO)) {
             height += 34;
@@ -192,6 +198,9 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             }
             this.damage = Component.translatable("tooltip.tacz.gun.damage").append(value);
             this.maxWidth = Math.max(font.width(this.damage), this.maxWidth);
+
+            this.againstPlayers = againstPlayers(gunData);
+            if (this.againstPlayers != null) this.maxWidth = Math.max(font.width(this.againstPlayers), this.maxWidth);
         }
 
 
@@ -235,6 +244,33 @@ public class ClientGunTooltip implements ClientTooltipComponent {
                 this.maxWidth = Math.max(font.width(this.packInfo), this.maxWidth);
             }
         }
+    }
+
+    /** In a match the guns have other numbers, so nothing is said there. */
+    private @Nullable MutableComponent againstPlayers(GunData gunData) {
+        GunNumbersClient.Numbers numbers = CsgoNametagHider.matchActive() ? null
+                : GunNumbersClient.of(iGun.getGunId(gun).toString());
+        if (numbers == null) return null;
+        GunFireModeAdjustData mode = gunData.getFireModeAdjustData(iGun.getFireMode(gun));
+        if (mode != null) numbers = numbers.inMode(mode.getDamageAmount(), mode.getHeadShotMultiplier());
+        double attached = AttachmentDataUtils.damageWithAttachment(gun, gunData, numbers.base());
+        boolean explosive = AttachmentDataUtils.isExplodeEnabled(gun, gunData);
+        double headAttached = AttachmentDataUtils.headshotWithAttachment(gun, gunData, numbers.headBase());
+        int power = power(gun);
+        return Component.translatable(power > 0 ? "tooltip.tacz.gun.against_players_power" : "tooltip.tacz.gun.against_players",
+                blue(numbers.body(attached, explosive)), blue(numbers.head(attached, headAttached, explosive)), blue(50.0 * Math.min(255, power) / 255.0));
+    }
+
+    private static MutableComponent blue(double number) {
+        return Component.literal(DAMAGE_FORMAT.format(number)).withStyle(style -> style.withColor(0x55FFFF));
+    }
+
+    /** Power undoes the armour of a player; to a hit on a creature the server adds up to 50 for it. */
+    private static int power(ItemStack gun) {
+        for (var enchantment : gun.getEnchantments().entrySet()) {
+            if (enchantment.getKey().is(net.minecraft.world.item.enchantment.Enchantments.POWER)) return enchantment.getIntValue();
+        }
+        return 0;
     }
 
     @Override
@@ -281,6 +317,11 @@ public class ClientGunTooltip implements ClientTooltipComponent {
             // 伤害
             graphics.text(font, this.damage, pX, yOffset, 0xFF777777);
             yOffset += 10;
+
+            if (this.againstPlayers != null) {
+                graphics.text(font, this.againstPlayers, pX, yOffset, 0xFF777777);
+                yOffset += 10;
+            }
         }
 
 

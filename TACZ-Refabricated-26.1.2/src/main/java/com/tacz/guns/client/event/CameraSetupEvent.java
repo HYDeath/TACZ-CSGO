@@ -44,6 +44,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.math3.analysis.polynomials.PolynomialSplineFunction;
 
+import java.lang.ref.WeakReference;
 import java.util.Optional;
 
 @Environment(EnvType.CLIENT)
@@ -53,11 +54,11 @@ public class CameraSetupEvent {
      */
     public static final SecondOrderDynamics WORLD_FOV_DYNAMICS = new SecondOrderDynamics(0.5f, 1.2f, 0.5f, 0);
     public static final SecondOrderDynamics ITEM_MODEL_FOV_DYNAMICS = new SecondOrderDynamics(0.5f, 1.2f, 0.5f, 0);
-    private static PolynomialSplineFunction pitchSplineFunction;
-    private static PolynomialSplineFunction yawSplineFunction;
+    private static RecoilCurve pitchRecoil;
+    private static RecoilCurve yawRecoil;
     private static long shootTimeStamp = -1L;
-    private static double xRotO = 0;
-    private static double yRotO = 0;
+    /** 这条后坐力是给谁的。重生、换世界都会换一个玩家对象，剩下的后坐力不能转到新的头上。 */
+    private static WeakReference<LocalPlayer> recoilOwner = new WeakReference<>(null);
 
     public static void applyLevelCameraAnimation(ViewportEvent.ComputeCameraAngles event) {
         if (!Minecraft.getInstance().options.bobView().get()) {
@@ -212,6 +213,10 @@ public class CameraSetupEvent {
                 return;
             }
             Identifier gunId = iGun.getGunId(mainHandItem);
+            // 比赛里的 CS2 枪走固定弹道（Cs2ViewRecoil），不用枪包的后坐力曲线。
+            if (Cs2ViewRecoil.applies(gunId)) {
+                return;
+            }
             Optional<ClientGunIndex> gunIndexOptional = TimelessAPI.getClientGunIndex(gunId);
             if (gunIndexOptional.isEmpty()) {
                 return;
@@ -237,15 +242,21 @@ public class CameraSetupEvent {
             }
             float pitchMod = (float) attachmentRecoilModifier.left().eval(aimingRecoilModifier);
             float yawMod = (float) attachmentRecoilModifier.right().eval(aimingRecoilModifier);
-            pitchSplineFunction = gunData.getRecoil().genPitchSplineFunction(pitchMod);
-            yawSplineFunction = gunData.getRecoil().genYawSplineFunction(yawMod);
-            shootTimeStamp = System.currentTimeMillis();
-            xRotO = 0;
-            yRotO = 0;
+            PolynomialSplineFunction pitch = gunData.getRecoil().genPitchSplineFunction(pitchMod);
+            PolynomialSplineFunction yaw = gunData.getRecoil().genYawSplineFunction(yawMod);
+            // 用该击发的时刻，不用现在：帧数低时两发会在同一帧里处理，按现在算，前一发的后坐力一点都没走就被换掉
+            long fireTime = event.getFireTime();
+            // 上一枪先走到这一刻。少了这一步，上一帧到现在的那段会丢掉，帧数越低丢得越多：
+            // M4A1 连射十发，60 帧比 600 帧少抬 0.7 度
+            advanceRecoil(player, fireTime);
+            pitchRecoil = RecoilCurve.of(pitch);
+            yawRecoil = RecoilCurve.of(yaw);
+            recoilOwner = new WeakReference<>(player);
+            shootTimeStamp = fireTime;
         } catch (Throwable t) {
             // 后坐力曲线异常绝不能冒泡到 S2C 包处理，否则会被当成「网络协议错误」断线
-            pitchSplineFunction = null;
-            yawSplineFunction = null;
+            pitchRecoil = null;
+            yawRecoil = null;
             GunMod.LOGGER.warn("Failed to init camera recoil, ignored to keep connection", t);
         }
     }
@@ -255,16 +266,25 @@ public class CameraSetupEvent {
         if (player == null) {
             return;
         }
-        long timeTotal = System.currentTimeMillis() - shootTimeStamp;
-        if (pitchSplineFunction != null && pitchSplineFunction.isValidPoint(timeTotal)) {
-            double value = pitchSplineFunction.value(timeTotal);
-            player.setXRot(player.getXRot() - (float) (value - xRotO));
-            xRotO = value;
+        Cs2ViewRecoil.turnCamera(event, IClientPlayerGunOperator.fromLocalPlayer(player)
+                .getClientAimingProgress(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true)));
+        advanceRecoil(player, System.currentTimeMillis());
+    }
+
+    private static void advanceRecoil(LocalPlayer player, long now) {
+        if (recoilOwner.get() != player) {
+            pitchRecoil = null;
+            yawRecoil = null;
+            return;
         }
-        if (yawSplineFunction != null && yawSplineFunction.isValidPoint(timeTotal)) {
-            double value = yawSplineFunction.value(timeTotal);
-            player.setYRot(player.getYRot() - (float) (value - yRotO));
-            yRotO = value;
+        long elapsed = now - shootTimeStamp;
+        float pitch = pitchRecoil == null ? 0 : (float) pitchRecoil.advance(elapsed);
+        float yaw = yawRecoil == null ? 0 : (float) yawRecoil.advance(elapsed);
+        if (pitch != 0) {
+            player.setXRot(player.getXRot() - pitch);
+        }
+        if (yaw != 0) {
+            player.setYRot(player.getYRot() - yaw);
         }
     }
 

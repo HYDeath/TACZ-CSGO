@@ -5,16 +5,16 @@
   "texture": "cs2_wt:gun/uv/ssg08",
   // 低模
   "lod": {
-    "model": "tacz:gun/lod/ak47",
-    "texture": "tacz:gun/lod/ak47"
+    "model": "tacz:gun/lod/ai_awp",
+    "texture": "tacz:gun/lod/ai_awp"
   },
   // GUI/HUD 界面的 2D 材质，在包目录下的 textures 文件夹中寻找，可为空，若为空，则对应位置不会渲染
-  "hud": "tacz:gun/hud/ak47",
+  "hud": "cs2_wt:gun/hud/ssg08",
   // GUI/HUD 界面的 2D 材质，在包目录下的 textures 文件夹中寻找，可为空
   // 若为空，则对应位置渲染改为：上述 hud + 代码着成红色
   // "hud_empty": "tacz:gun/hud/ak47_empty",
   // 背包/快捷栏等容器中槽位显示的 2D 材质，在包目录下的 textures 文件夹中寻找，不建议为空
-  "slot": "tacz:gun/slot/ak47",
+  "slot": "cs2_wt:gun/slot/ssg08",
   // 弹药计量样式，可选值：”normal“(显示实际值)、”percent“(显示百分比)，默认为”normal“
   "ammo_count_style": "normal",
   // tooltip的伤害显示样式，可选值：”total“(总伤害)、”per_projectile“(单发弹丸伤害x弹丸数量)，默认为”per_projectile“
@@ -22,7 +22,6 @@
   // 调用的动画名，会在包目录下的 animations 文件夹中寻找，不建议为空
   "animation": "cs2_wt:ssg08",
   // 状态机脚本，位于 assets/{命名空间}/scripts
-  "state_machine": "tacz:ak47_state_machine",
   // 指定使用缺省动画，可为空。如果上文指定的动画文件里缺少某个动画，如 draw 动画，则会从缺省动画拷贝。
   // 值可为 rifle、pistol
 "default_animation": "cs2_wt:default",

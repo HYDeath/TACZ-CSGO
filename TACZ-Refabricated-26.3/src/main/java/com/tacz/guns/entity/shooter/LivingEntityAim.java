@@ -69,7 +69,7 @@ public class LivingEntityAim {
         if (this.data.cacheProperty != null) {
             aimTime = this.data.cacheProperty.<Float>getCache(AdsModifier.ID);
         }
-        aimTime = Math.max(0, aimTime);
+        aimTime = Math.max(0, com.tacz.guns.cs2data.Cs2Match.aimSeconds(gunId, data.isAiming, aimTime));
         float alphaProgress = (System.currentTimeMillis() - data.aimingTimestamp + 1) / (aimTime * 1000);
         if (data.isAiming) {
             // 处于执行瞄准状态，增加 aimingProgress

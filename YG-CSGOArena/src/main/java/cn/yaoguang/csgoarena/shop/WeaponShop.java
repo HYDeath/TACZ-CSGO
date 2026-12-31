@@ -2,6 +2,7 @@ package cn.yaoguang.csgoarena.shop;
 
 import cn.yaoguang.csgoarena.domain.Team;
 import cn.yaoguang.csgoarena.port.WeaponGiverPort;
+import cn.yaoguang.csgoarena.storage.ConfigUpgrade;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -47,14 +48,90 @@ public final class WeaponShop {
         reload();
     }
 
+    /** The names up to version 8, and what the same things are called now. */
+    private static final Map<String, String> RENAMED = Map.of(
+            "Desert Eagle", "沙漠之鹰", "Desert Eagle 火焰", "沙漠之鹰 火焰", "Desert Eagle 纵横", "沙漠之鹰 纵横",
+            "Desert Eagle 巨蟒", "沙漠之鹰 巨蟒", "Galil AR", "加利尔 AR", "闪光弹", "闪光震撼弹",
+            "凯夫拉护甲", "防弹背心", "凯夫拉+头盔", "防弹衣和头盔", "电击枪 Zeus x27", "宙斯 x27");
+
+    private static final Map<String, String> RENAMED_IN_VERSION_12 = Map.of("T 默认小刀", "潜伏者默认小刀", "CT 默认小刀", "保卫者默认小刀");
+
+    /** Skins that had the name of another one; now they are called as in their packs. */
+    private static final Map<String, String> RENAMED_IN_VERSION_13 = Map.of(
+            "M4A4 飞翠流玉", "M4A4 反冲精英", "M4A4 福寿万疆", "M4A4 辐射危机", "M4A1-S 太希", "M4A1-S 苔藓石英",
+            "MP5-SD 碳元", "MP5-SD 探员", "蝴蝶刀 石墨烯", "蝴蝶刀 渐变", "蝴蝶刀 表面淬火", "蝴蝶刀 纯红",
+            "蝴蝶刀 深红之网", "蝴蝶刀 狩猎网格", "M9 大马多普勒", "M9 伽玛多普勒", "M9 潮湿", "M9 深红之网");
+
+    private static final Set<String> SINCE_VERSION_10 = Set.of("cs2_wt:cz75", "cs2_wt:ssg08", "cs2_wt:g3sg1", "cs2_wt:scar_20",
+            "lradd:pp19", "tacz:m249");
+    private static final Set<String> SINCE_VERSION_11 = Set.of("lrtactical:molotov", "lrtactical:incendiary_grenade", "lrtactical:decoy_grenade");
+
+    /**
+     * Version 8: a Zeus can be bought five times a round. Version 9: the names of CS2. Version 10: the guns that were
+     * missing. Version 11: the grenades that were missing. Version 12: the names of the sides. Version 13: the right names of nine skins. Nothing else in the file changes, and neither does a name the owner has chosen.
+     *
+     * @param bundled the shop of this build
+     */
+    static void upgradeFromVersion7(FileConfiguration cfg, ConfigurationSection bundled) {
+        int version = cfg.getInt("catalog-version");
+        boolean oldZeus = version < 8;
+        cfg.set("catalog-version", ShopCatalogPolicy.CATALOG_VERSION);
+        ConfigurationSection weapons = cfg.getConfigurationSection("weapons");
+        if (weapons == null) return;
+        for (String category : weapons.getKeys(false)) {
+            List<Map<?, ?>> entries = new ArrayList<>();
+            for (Map<?, ?> entry : weapons.getMapList(category)) {
+                Map<Object, Object> copy = new java.util.LinkedHashMap<>(entry);
+                if (oldZeus && ShopCatalogPolicy.isZeus(String.valueOf(copy.get("gunId")))
+                        && Integer.valueOf(1).equals(copy.get("limit-per-round"))) {
+                    copy.put("limit-per-round", 5);
+                }
+                if (version < 9) copy.computeIfPresent("displayName", (field, name) -> RENAMED.getOrDefault(String.valueOf(name), String.valueOf(name)));
+                if (version < 12) copy.computeIfPresent("displayName", (field, name) -> RENAMED_IN_VERSION_12.getOrDefault(String.valueOf(name), String.valueOf(name)));
+                if (version < 13) copy.computeIfPresent("displayName", (field, name) -> RENAMED_IN_VERSION_13.getOrDefault(String.valueOf(name), String.valueOf(name)));
+                entries.add(copy);
+            }
+            if (!entries.isEmpty()) weapons.set(category, entries);
+        }
+        for (String category : bundled.getConfigurationSection("weapons").getKeys(false)) {
+            List<Map<?, ?>> entries = new ArrayList<>(weapons.getMapList(category));
+            boolean more = false;
+            for (Map<?, ?> entry : bundled.getMapList("weapons." + category)) {
+                // What came with an earlier version and is not there now, the owner has taken out.
+                String id = String.valueOf(entry.get("gunId"));
+                if (!(version < 11 && SINCE_VERSION_11.contains(id)) && !(version < 10 && SINCE_VERSION_10.contains(id))
+                        || entries.stream().anyMatch(own -> entry.get("gunId").equals(own.get("gunId")))) continue;
+                more |= entries.add(entry);
+            }
+            if (more) weapons.set(category, entries);
+        }
+    }
+
     public void reload() {
         File file = new File(plugin.getDataFolder(), "shop.yml");
         if (!file.exists()) plugin.saveResource("shop.yml", false);
         else {
             YamlConfiguration existing = YamlConfiguration.loadConfiguration(file);
-            if (existing.getInt("catalog-version", 0) < ShopCatalogPolicy.CATALOG_VERSION) {
-                plugin.saveResource("shop.yml", true);
-                LOG.info("[Shop] Updated shop.yml to catalog-version " + ShopCatalogPolicy.CATALOG_VERSION);
+            int version = existing.getInt("catalog-version", 0);
+            if (version >= 7 && version < ShopCatalogPolicy.CATALOG_VERSION) {
+                try (InputStream in = plugin.getResource("shop.yml")) {
+                    upgradeFromVersion7(existing, YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+                    existing.save(file);
+                    LOG.info("[Shop] shop.yml updated to catalog-version " + ShopCatalogPolicy.CATALOG_VERSION
+                            + "; your own changes were kept.");
+                } catch (java.io.IOException e) {
+                    LOG.warning("[Shop] Could not update shop.yml: " + e.getMessage());
+                }
+            } else if (version < ShopCatalogPolicy.CATALOG_VERSION) {
+                try {
+                    List<String> kept = ConfigUpgrade.replace(plugin, "shop.yml",
+                            version == 6 ? "upgrade/shop-6.yml" : null, "catalog-version");
+                    LOG.info("[Shop] shop.yml updated to catalog-version " + ShopCatalogPolicy.CATALOG_VERSION
+                            + "; the previous file is shop.yml.bak" + (kept.isEmpty() ? "" : "; kept what you had changed: "
+                            + String.join(", ", kept)));
+                } catch (java.io.IOException e) {
+                    LOG.warning("[Shop] Could not update shop.yml (" + e.getMessage() + ") - keeping the old file.");
+                }
             }
         }
 
@@ -143,6 +220,11 @@ public final class WeaponShop {
         return byCategory.getOrDefault(cat, List.of()).stream()
                 .filter(e -> e.availableFor(team))
                 .toList();
+    }
+
+    /** What this side can buy in a room with these rules. */
+    public List<ShopEntry> forTeam(WeaponCategory cat, Team team, cn.yaoguang.csgoarena.domain.MatchRules rules) {
+        return forTeam(cat, team).stream().filter(entry -> WeaponGroupPolicy.allows(rules, entry)).toList();
     }
 
     public List<ShopEntry> forCategory(WeaponCategory cat) {

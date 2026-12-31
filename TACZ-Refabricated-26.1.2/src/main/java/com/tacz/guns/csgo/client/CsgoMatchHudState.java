@@ -63,6 +63,8 @@ public final class CsgoMatchHudState {
         return visible() && "FREEZE".equalsIgnoreCase(phase);
     }
 
+    static long receivedAt() { return receivedAt; }
+
     public static boolean tdm() { return tdm; }
     public static String phase() { return phase; }
     public static int roundNumber() { return roundNumber; }
@@ -73,6 +75,22 @@ public final class CsgoMatchHudState {
     public static boolean bombPlanted() { return bombPlanted; }
     public static List<Face> terrorists() { return terrorists; }
     public static List<Face> counterTerrorists() { return counterTerrorists; }
+
+    /** Whether this player is known to carry the bomb; the server only tells the terrorists. */
+    static boolean carriesBomb(UUID playerId) {
+        for (int i = 0; i < terrorists.size(); i++) {
+            Face face = terrorists.get(i);
+            if (face.hasBomb() && face.id().equals(playerId)) return true;
+        }
+        return false;
+    }
+
+    /** 0 terrorists, 1 counter-terrorists, 2 neither. */
+    static int sideOf(UUID playerId) {
+        for (int i = 0; i < terrorists.size(); i++) if (terrorists.get(i).id().equals(playerId)) return 0;
+        for (int i = 0; i < counterTerrorists.size(); i++) if (counterTerrorists.get(i).id().equals(playerId)) return 1;
+        return 2;
+    }
 
     public static boolean isCounterTerrorist(UUID playerId) {
         if (playerId == null) return false;

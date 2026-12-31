@@ -78,18 +78,13 @@ public class CraftingHelper {
         String itemName = GsonHelper.getAsString(json, "item");
         Item item = getItem(itemName, disallowsAirInRecipe);
         if (readNBT && json.has("nbt")) {
+            // The codec of a stack only knows components: given the old {id, Count, tag} it dropped the tag without a
+            // word, and the tab icons of the ammo, attachment and pack tables were guns and ammo without a name (purple squares).
             CompoundTag nbt = getNBT(json.get("nbt"));
-            CompoundTag tmp = new CompoundTag();
-            if (nbt.contains("ForgeCaps")) {
-                tmp.put("ForgeCaps", nbt.get("ForgeCaps"));
-                nbt.remove("ForgeCaps");
-            }
-
-            tmp.put("tag", nbt);
-            tmp.putString("id", itemName);
-            tmp.putInt("Count", GsonHelper.getAsInt(json, "count", 1));
-
-            return ItemNbt.load(tmp);
+            nbt.remove("ForgeCaps");
+            ItemStack stack = new ItemStack(item, GsonHelper.getAsInt(json, "count", 1));
+            ItemNbt.setTag(stack, nbt);
+            return stack;
         }
 
         return new ItemStack(item, GsonHelper.getAsInt(json, "count", 1));

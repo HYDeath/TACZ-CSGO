@@ -59,6 +59,11 @@ public class ServerMessageGunFire implements FabricPacket {
             if (!(level.getEntity(message.shooterId) instanceof LivingEntity shooter)) {
                 return;
             }
+            if (shooter == Minecraft.getInstance().player) {
+                // 自己开的枪，LocalPlayerShoot 当场已经发过这个事件。服务器会把消息也发回给开枪的人，
+                // 再发一次的话，后坐力曲线每枪启动两次，抬枪会比枪数据大，而且随延迟变化。原版 TACZ 不发给开枪的人。
+                return;
+            }
             // 服务端发来的 gunItemStack 是空物品（代理纸无法携带完整 TACZ 数据）；
             // 改用射击者手中的真实枪械物品，确保 GunFireEvent 监听器（动画/枪口火光/YSM）
             // 能正确读取 GunId 并播放对应动画，而不是收到一个空 ItemStack 后静默跳过。

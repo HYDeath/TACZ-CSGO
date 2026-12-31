@@ -11,10 +11,11 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.sound.SoundPlayManager;
+import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessagePlayerMelee;
+import com.tacz.guns.network.message.ClientMessageShotAim;
 import com.tacz.guns.resource.pojo.data.attachment.MeleeData;
 import com.tacz.guns.resource.pojo.data.gun.GunDefaultMeleeData;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -25,6 +26,8 @@ public class LocalPlayerMelee {
     public static final String MELEE_STOCK_ANIMATION = "melee_stock";
     private final LocalPlayerDataHolder data;
     private final LocalPlayer player;
+    /** 数轮到哪一种挥砍的声音。 */
+    private int slashes;
     private final LocalPlayerReload reload;
 
     public LocalPlayerMelee(LocalPlayerDataHolder data, LocalPlayer player, LocalPlayerReload reload) {
@@ -101,7 +104,8 @@ public class LocalPlayerMelee {
         if (prepareMelee()) {
             SoundPlayManager.playMeleeBayonetSound(player, display);
             // 发送执行近战的数据包，通知服务器
-            ClientPlayNetworking.send(new ClientMessagePlayerMelee(KnifeGunClient.takeAction()));
+            ClientMessageShotAim.send(player);
+            NetworkHandler.sendToServer(new ClientMessagePlayerMelee(KnifeGunClient.takeAction()));
             YsmActionBridge.mark(player, "melee", 900L);
             // 动画状态机转移状态
             AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
@@ -115,7 +119,8 @@ public class LocalPlayerMelee {
         if (prepareMelee()) {
             SoundPlayManager.playMeleeStockSound(player, display);
             // 发送执行近战的数据包，通知服务器
-            ClientPlayNetworking.send(new ClientMessagePlayerMelee(KnifeGunClient.takeAction()));
+            ClientMessageShotAim.send(player);
+            NetworkHandler.sendToServer(new ClientMessagePlayerMelee(KnifeGunClient.takeAction()));
             YsmActionBridge.mark(player, "melee", 900L);
             // 动画状态机转移状态
             AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
@@ -127,24 +132,32 @@ public class LocalPlayerMelee {
 
     private void doPushMelee(GunDisplayInstance display) {
         if (prepareMelee()) {
-            // 播放音效
-            SoundPlayManager.playMeleePushSound(player, display);
             // 发送执行近战的数据包，通知服务器
             int action = KnifeGunClient.takeAction();
-            ClientPlayNetworking.send(new ClientMessagePlayerMelee(action));
+            ClientMessageShotAim.send(player);
+            NetworkHandler.sendToServer(new ClientMessagePlayerMelee(action));
+            AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
+            // 有刺击动作的刀：左键两种挥砍轮流，右键是刺；声音也不一样。
+            boolean stabs = animationStateMachine != null && animationStateMachine.getAnimationController().containPrototype("melee_3");
+            if (stabs) {
+                slashes = action == KnifeGunClient.HEAVY ? slashes : slashes + 1;
+                SoundPlayManager.playMeleeSound(player, display, action == KnifeGunClient.HEAVY ? "melee_heavy" : slashes % 2 == 1 ? "melee_light" : "melee_light_2");
+            } else {
+                SoundPlayManager.playMeleePushSound(player, display);
+            }
             if (com.tacz.guns.api.item.builder.GunDurability.isMeleeGun(player.getMainHandItem())) {
                 // 刀枪：轻击 / 重击分开标记，和服务端发给旁观者的 MELEE_LEFT / MELEE_RIGHT、时长一致，
                 // 这样自己（F5）和别人看到的 YSM 动作是同一个。
                 boolean heavy = action == KnifeGunClient.HEAVY;
                 YsmActionBridge.mark(player, heavy ? "melee_right" : "melee_left",
-                        heavy ? KnifeGunClient.HEAVY_INTERVAL_MS : KnifeGunClient.LIGHT_INTERVAL_MS);
+                        KnifeGunClient.interval(player, action));
             } else {
                 YsmActionBridge.mark(player, "melee", 900L);
             }
             // 动画状态机转移状态
-            AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
             if (animationStateMachine != null) {
-                animationStateMachine.trigger(GunAnimationConstant.INPUT_BAYONET_PUSH);
+                animationStateMachine.trigger(!stabs ? GunAnimationConstant.INPUT_BAYONET_PUSH
+                        : action == KnifeGunClient.HEAVY ? "attack_right" : "attack_left");
             }
         }
     }

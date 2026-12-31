@@ -7,10 +7,13 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
 import com.tacz.guns.api.item.gun.FireMode;
+import com.tacz.guns.api.item.nbt.AmmoItemDataAccessor;
 import com.tacz.guns.api.item.nbt.AttachmentItemDataAccessor;
 import com.tacz.guns.api.item.nbt.GunItemDataAccessor;
 import com.tacz.guns.compat.lrtactical.MeleeCompatItem;
 import com.tacz.guns.compat.lrtactical.ThrowableCompatItem;
+import com.tacz.guns.network.message.ClientMessageLaserColor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -35,8 +38,17 @@ public final class ProxyItemStackUtil {
     private ProxyItemStackUtil() {
     }
 
+    /**
+     * Whether the server runs this mod itself and so has our items: a Fabric server, or the world of one player.
+     * It would take a piece of paper for what it is, and refuse every shot. Only there somebody listens to the colour
+     * of a laser; the Bridge must never do that, or guns go to a server that cannot read them.
+     */
+    public static boolean serverHasOurItems() {
+        return ClientPlayNetworking.canSend(ClientMessageLaserColor.TYPE.payloadType());
+    }
+
     public static ItemStack toProxyIfNeeded(ItemStack stack) {
-        if (stack.isEmpty()) return stack;
+        if (stack.isEmpty() || serverHasOurItems()) return stack;
         stack = proxyNestedContainers(stack);
 
         CompoundTag existingTag = ItemNbt.getTag(stack);
@@ -45,7 +57,9 @@ public final class ProxyItemStackUtil {
         }
 
         if (stack.getItem() instanceof IAmmo ammoItem) {
-            return toTypedProxy(stack, TYPE_AMMO, "AmmoId", ammoItem.getAmmoId(stack));
+            ItemStack proxy = toTypedProxy(stack, TYPE_AMMO, "AmmoId", ammoItem.getAmmoId(stack));
+            copyTagIfPresent(existingTag, ItemNbt.getOrCreateTag(proxy), AmmoItemDataAccessor.AMMO_GUN_TAG);
+            return proxy;
         }
 
         if (stack.getItem() instanceof IAttachment attachmentItem) {

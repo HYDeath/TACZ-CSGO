@@ -14,11 +14,17 @@ public class KillAmountOverlay {
     private static long killTimestamp = -1L;
     private static int killAmount = 0;
 
+    /** The kills of the last seconds for the HUD of a match, or 0. */
+    public static int shown() {
+        return RenderConfig.KILL_AMOUNT_ENABLE.get()
+                && System.currentTimeMillis() - killTimestamp <= (int) (RenderConfig.KILL_AMOUNT_DURATION_SECOND.get() * 1000) ? killAmount : 0;
+    }
+
     public static void render(GuiGraphicsExtractor graphics, float partialTick) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
 
-        if (!RenderConfig.KILL_AMOUNT_ENABLE.get()) {
+        if (!RenderConfig.KILL_AMOUNT_ENABLE.get() || com.tacz.guns.csgo.client.MatchHud.active()) {
             return;
         }
         int timeout = (int) (RenderConfig.KILL_AMOUNT_DURATION_SECOND.get() * 1000);

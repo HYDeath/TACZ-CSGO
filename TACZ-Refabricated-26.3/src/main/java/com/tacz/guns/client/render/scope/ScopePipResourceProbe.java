@@ -11,7 +11,6 @@ import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
 import java.util.Collections;
@@ -54,14 +53,12 @@ public final class ScopePipResourceProbe {
 
     private static final int PULSE_FRAMES = 600;
     private static final int MAX_DEPTH = 3;
-    private static final int NODE_BUDGET = 4000;
+    private static final int NODE_BUDGET = 20000;
 
     private static int frameCounter = 0;
     private static long lastScopePasses = 0;
     private static long lastGcCount = -1;
     private static long lastGcTimeMs = -1;
-    private static Method getMemorySizeMethod;
-    private static boolean memorySizeResolved;
     private static long scopePassStartNs = 0;
     private static long lastScopeHeapLogFrame = -1000;
 
@@ -161,7 +158,7 @@ public final class ScopePipResourceProbe {
                 int length = Array.getLength(obj);
                 for (int i = 0; i < length && budget-- > 0; i++) {
                     Object item = Array.get(obj, i);
-                    enqueue(item, depth, visited, queue);
+                    enqueue(item, depth - 1, visited, queue); // 数组本身不算一层，不然够不到 Iris 的 RenderTarget[] 里的贴图
                 }
                 continue;
             }
@@ -196,23 +193,12 @@ public final class ScopePipResourceProbe {
                 || o instanceof Character || o instanceof Enum;
     }
 
-    /** 反射取 {@code GpuTexture#getMemorySize()}；版本里没有就恒返回 -1。 */
+    /** 按尺寸和格式算：26.3 的 {@code GpuTexture} 没有「占多少显存」这个方法，以前反射找不到，合计永远是 0。 */
     private static long textureBytes(GpuTexture texture) {
-        if (!memorySizeResolved) {
-            memorySizeResolved = true;
-            try {
-                getMemorySizeMethod = GpuTexture.class.getMethod("getMemorySize");
-            } catch (Throwable ignored) {
-                getMemorySizeMethod = null;
-            }
+        long pixels = 0;
+        for (int mip = 0; mip < texture.getMipLevels(); mip++) {
+            pixels += (long) texture.getWidth(mip) * texture.getHeight(mip);
         }
-        if (getMemorySizeMethod == null) {
-            return -1L;
-        }
-        try {
-            return ((Number) getMemorySizeMethod.invoke(texture)).longValue();
-        } catch (Throwable ignored) {
-            return -1L;
-        }
+        return pixels * texture.getDepthOrLayers() * texture.getFormat().blockSize();
     }
 }

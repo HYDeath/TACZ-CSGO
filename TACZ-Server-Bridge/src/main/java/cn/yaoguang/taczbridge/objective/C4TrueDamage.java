@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 /**
  * Applies C4 damage as true HP loss. CS2 C4 ignores Kevlar; we also skip
  * vanilla armor / toughness so a 100 HP arena target dies at full damage.
+ * Only for players in a match; outside of one it is {@link C4OutsideDamage}.
  */
 public final class C4TrueDamage {
     private C4TrueDamage() {

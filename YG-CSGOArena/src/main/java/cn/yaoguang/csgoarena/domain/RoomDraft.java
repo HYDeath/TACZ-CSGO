@@ -228,7 +228,9 @@ public final class RoomDraft {
         if (!id.matches("[a-z0-9][a-z0-9_-]{1,63}")) errors.add("竞技场 ID 必须是小写字母、数字、下划线或短横线");
         if (world.isBlank()) errors.add("未绑定世界");
         if (minPlayers < 2 || maxPlayers < minPlayers) errors.add("人数范围无效");
-        if (targetWins < 5 || targetWins > 16) errors.add("目标胜场必须为 5-16");
+        if (targetWins != RoomRule.ROUNDS_TO_WIN.clamp(targetWins)) {
+            errors.add("目标胜场必须为 " + RoomRule.ROUNDS_TO_WIN.min() + "-" + RoomRule.ROUNDS_TO_WIN.max());
+        }
         if (freezeSeconds < 1 || freezeSeconds > 300) errors.add("冻结时间必须为 1-300 秒");
         if (roundSeconds < 20 || roundSeconds > 1800) errors.add("回合时间必须为 20-1800 秒");
         if (bombSeconds < 5 || bombSeconds > 300) errors.add("C4 时间必须为 5-300 秒");

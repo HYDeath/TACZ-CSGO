@@ -3,17 +3,13 @@ package com.tacz.guns.network.message;
 import cn.sh1rocu.tacz.api.network.FabricPacket;
 import cn.sh1rocu.tacz.api.network.PacketType;
 import com.tacz.guns.GunMod;
-import com.tacz.guns.client.bridge.BridgeBallisticTrailClient;
 import com.tacz.guns.client.util.TaczClientDiagnostics;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 
 public final class ServerMessageBridgeBallisticTrail implements FabricPacket {
     public static final PacketType<ServerMessageBridgeBallisticTrail> TYPE = PacketType.create(
@@ -21,17 +17,17 @@ public final class ServerMessageBridgeBallisticTrail implements FabricPacket {
             ServerMessageBridgeBallisticTrail::new);
     public static final int VERSION = 6;
     private final int protocolVersion;
-    private final double startX, startY, startZ, endX, endY, endZ;
-    private final float speed;
-    private final int duration;
-    private final String gunId;
-    private final String gunDisplayId;
-    private final String ammoId;
-    private final double velocityX, velocityY, velocityZ;
-    private final int shooterEntityId;
-    private final boolean rocket;
-    private final float gravity;
-    private final float friction;
+    final double startX, startY, startZ, endX, endY, endZ;
+    final float speed;
+    final int duration;
+    final String gunId;
+    final String gunDisplayId;
+    final String ammoId;
+    final double velocityX, velocityY, velocityZ;
+    final int shooterEntityId;
+    final boolean rocket;
+    final float gravity;
+    final float friction;
 
     public ServerMessageBridgeBallisticTrail(FriendlyByteBuf buf) {
         protocolVersion = buf.readUnsignedByte();
@@ -92,12 +88,6 @@ public final class ServerMessageBridgeBallisticTrail implements FabricPacket {
                 protocolVersion, rocket, duration, gunId, ammoId,
                 formatVec(startX, startY, startZ), formatVec(endX, endY, endZ),
                 formatVec(velocityX, velocityY, velocityZ));
-        Minecraft.getInstance().execute(() -> {
-            if (Minecraft.getInstance().level == null || player.isRemoved()) return;
-            Entity owner = Minecraft.getInstance().level.getEntity(shooterEntityId);
-            BridgeBallisticTrailClient.enqueue(startX, startY, startZ, endX, endY, endZ,
-                    duration, gravity, friction, speed, gunId, gunDisplayId, ammoId,
-                    new Vec3(velocityX, velocityY, velocityZ), owner, rocket);
-        });
+        OnClient.run(this, player);
     }
 }

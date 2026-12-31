@@ -31,11 +31,6 @@ public record MapTemplate(
         public boolean contains(Region region) {
             return contains(region.min()) && contains(region.max());
         }
-        public boolean overlaps(Region region) {
-            return min.x() <= region.max().x() && max.x() >= region.min().x()
-                    && min.y() <= region.max().y() && max.y() >= region.min().y()
-                    && min.z() <= region.max().z() && max.z() >= region.min().z();
-        }
     }
 
     public List<String> validate() {
@@ -55,7 +50,8 @@ public record MapTemplate(
                 if (playableArea != null && (!playableArea.contains(a) || !playableArea.contains(b))) {
                     errors.add("bomb sites must be inside playableArea");
                 }
-                if (a.overlaps(b)) errors.add("A and B bomb sites must not overlap");
+                // A site is round. Whether two of them touch is asked of their distance, in RoomDraft and for setsite: the boxes
+                // around them touch earlier, and a map that setsite had changed could not be published any more.
             }
         }
         if (playableArea != null) {

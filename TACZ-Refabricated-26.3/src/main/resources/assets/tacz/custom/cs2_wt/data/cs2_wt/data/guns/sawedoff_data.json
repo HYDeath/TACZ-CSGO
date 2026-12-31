@@ -1,7 +1,7 @@
 {
   "script": "tacz:db_short_gun_logic",
   "ammo": "tacz:12g",
-  "rpm": 150,
+  "rpm": 71,
   "bullet": {
     "life": 0.3,
     "bullet_amount": 16,
@@ -55,7 +55,7 @@
     "continuous_shoot": false,
     "count": 1,
     "bpm": 600,
-    "min_interval": 0.5
+    "min_interval": 0.845
   },
   "allow_attachment_types": [
     "stock",

@@ -37,6 +37,11 @@ public final class StandaloneBombAudiencePolicy {
         return channels != null && (channels.contains(BOMB_STATE_CHANNEL) || channels.contains(TaczMux.CHANNEL));
     }
 
+    /** Every C4 is a round of its own: the client takes the second one of a player for old news otherwise. */
+    public static String round(java.util.UUID planter, long plantedAtMs) {
+        return "standalone-" + planter + "-" + plantedAtMs;
+    }
+
     public static int protocol(boolean arenaAuthoritative) {
         return arenaAuthoritative ? ARENA_PROTOCOL : STANDALONE_PROTOCOL;
     }

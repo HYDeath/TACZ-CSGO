@@ -37,6 +37,7 @@ public class ClientIndexManager {
     public static final Map<Identifier, ClientBlockIndex> BLOCK_INDEX = Maps.newHashMap();
 
     public static void clear() {
+        GUN_DISPLAY.values().forEach(GunDisplayInstance::retireModels);
         GUN_DISPLAY.clear();
         GUN_INDEX.clear();
         AMMO_INDEX.clear();
@@ -52,6 +53,7 @@ public class ClientIndexManager {
         loadAttachmentIndex();
         loadBlockIndex();
         warmUpInventoryModels();
+        com.tacz.guns.csgo.client.hud.Atlas.renew();
 
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && IGun.mainHandHoldGun(player)) {

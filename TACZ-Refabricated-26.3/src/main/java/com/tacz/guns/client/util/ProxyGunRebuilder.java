@@ -9,6 +9,7 @@ import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.BlockItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.api.item.gun.FireMode;
+import com.tacz.guns.api.item.nbt.AmmoItemDataAccessor;
 import com.tacz.guns.api.item.nbt.AttachmentItemDataAccessor;
 import com.tacz.guns.api.item.nbt.GunItemDataAccessor;
 import com.tacz.guns.api.item.nbt.IdentifierCache;
@@ -141,7 +142,10 @@ public final class ProxyGunRebuilder {
         String id = tag.getString("AmmoId").orElse("");
         Identifier ammoId = parseIdentifier(id);
         if (ammoId == null) return original;
-        return AmmoItemBuilder.create().setId(ammoId).setCount(original.getCount()).build();
+        ItemStack ammo = AmmoItemBuilder.create().setId(ammoId).setCount(original.getCount()).build();
+        String gun = tag.getStringOr(AmmoItemDataAccessor.AMMO_GUN_TAG, "");
+        if (!gun.isEmpty()) ItemNbt.getOrCreateTag(ammo).putString(AmmoItemDataAccessor.AMMO_GUN_TAG, gun);
+        return ammo;
     }
     private static ItemStack tryRebuildGun(CompoundTag tag, ItemStack original, boolean allowLegacyMelee) {
         String gunIdStr = tag.getString("GunId").orElse("");

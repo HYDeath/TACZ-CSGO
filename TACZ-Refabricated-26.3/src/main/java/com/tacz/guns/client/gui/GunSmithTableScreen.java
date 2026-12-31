@@ -16,13 +16,16 @@ import com.tacz.guns.client.gui.components.smith.ResultButton;
 import com.tacz.guns.client.gui.components.smith.TypeButton;
 import com.tacz.guns.client.gui.preview.GunPreviewRenderState;
 import com.tacz.guns.client.resource.ClientAssetsManager;
+import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
 import com.tacz.guns.client.resource.pojo.PackInfo;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.config.sync.SyncConfig;
+import com.tacz.guns.crafting.GunSmithMaterials;
 import com.tacz.guns.crafting.GunSmithTableIngredient;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
+import com.tacz.guns.crafting.SmithInventory;
 import com.tacz.guns.init.ModRecipe;
 import com.tacz.guns.inventory.GunSmithTableMenu;
 import com.tacz.guns.network.message.ClientMessageCraft;
@@ -30,13 +33,10 @@ import com.tacz.guns.resource.filter.RecipeFilter;
 import com.tacz.guns.resource.pojo.data.block.TabConfig;
 import com.tacz.guns.util.RenderDistance;
 import it.unimi.dsi.fastutil.Pair;
-import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -48,6 +48,11 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
@@ -82,11 +87,29 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
     private int indexPage;
     private @Nullable GunSmithTableRecipe selectedRecipe;
-    private @Nullable Int2IntArrayMap playerIngredientCount;
+    /** The materials of the selected recipe as they are shown: equal ones are one row. */
+    private List<GunSmithMaterials.Row> rows = List.of();
+    private List<ItemStack> shownParts = List.of();
+    private @Nullable GunSmithMaterials.Tally tally;
+    private @Nullable GunSmithTableRecipe countedRecipe;
+    private long inventoryStamp;
+
+    /** A message inside the screen, gone after a few seconds. */
+    private @Nullable Component notice;
+    private long noticeUntil;
+
+    /** Below 1 when the window is smaller than the panel. */
+    private float fit = 1f;
+    private final List<Pair<TypeButton, Component>> typeTooltips = new ArrayList<>();
+    /** The pack's description when not all of it has room, and where the mouse shows it. */
+    private @Nullable Component cutDescription;
+    private int cutBottom;
 
     private int scale = 70;
     private boolean filterEnabled = false;
     private GunPackList filterList;
+    /** Without a tooltip of its own, which would stand beside the mouse in a small window. */
+    private @Nullable FlatColorButton filterButton;
     private boolean autoByHandFilterApplied = false;
 
     public GunSmithTableScreen(GunSmithTableMenu menu, Inventory inventory, Component title) {
@@ -258,7 +281,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     private void updateSelectedRecipeAfterFiltering() {
         if (selectedRecipeList == null || selectedRecipeList.isEmpty()) {
             this.selectedRecipe = null;
-            this.playerIngredientCount = null;
+            getPlayerIngredientCount(null);
             return;
         }
         boolean selectedRecipeExists = this.selectedRecipe != null && selectedRecipeList.contains(this.selectedRecipe.getId());
@@ -289,26 +312,106 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
     private void getPlayerIngredientCount(GunSmithTableRecipe recipe) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || recipe == null) {
+            this.tally = null;
+            this.rows = List.of();
+            this.shownParts = List.of();
+            this.countedRecipe = null;
             return;
         }
-        List<GunSmithTableIngredient> ingredients = recipe.getInputs();
-        int size = ingredients.size();
-        this.playerIngredientCount = new Int2IntArrayMap(size);
-        for (int i = 0; i < size; i++) {
-            GunSmithTableIngredient ingredient = ingredients.get(i);
-            Inventory inventory = player.getInventory();
-            int count = 0;
-            // 第 14 轮：延迟解析后可能为 null，此时按「一个都没有」处理。
-            Ingredient resolved = ingredient.getIngredient();
-            if (resolved != null) {
-                for (ItemStack stack : inventory.getNonEquipmentItems()) {
-                    if (!stack.isEmpty() && resolved.test(stack)) {
-                        count = count + stack.getCount();
-                    }
-                }
-            }
-            playerIngredientCount.put(i, count);
+        if (this.countedRecipe == null || !this.countedRecipe.getId().equals(recipe.getId())) {
+            this.notice = null;
         }
+        this.countedRecipe = recipe;
+        List<GunSmithTableIngredient> ingredients = recipe.getInputs();
+        SmithInventory.Count count = SmithInventory.count(ingredients, player.getInventory().getNonEquipmentItems());
+        this.rows = count.rows();
+        this.tally = count.tally();
+        List<ItemStack> parts = new ArrayList<>(rows.size());
+        for (GunSmithMaterials.Row row : rows) parts.add(SmithInventory.shownPart(ingredients.get(row.first())));
+        this.shownParts = parts;
+        this.inventoryStamp = inventoryStamp(player);
+    }
+
+    /** Changes when a slot gets another stack or another amount. */
+    private static long inventoryStamp(LocalPlayer player) {
+        long stamp = 1;
+        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+            stamp = 31 * stamp + System.identityHashCode(stack);
+            stamp = 31 * stamp + stack.getCount();
+        }
+        return stamp;
+    }
+
+    /** Only the numbers: scroll, page and selection stay. */
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && this.selectedRecipe != null && inventoryStamp(player) != this.inventoryStamp) {
+            getPlayerIngredientCount(this.selectedRecipe);
+        }
+    }
+
+    private static boolean isCreative() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.isCreative();
+    }
+
+    private boolean cannotCraft() {
+        return this.selectedRecipe != null && this.tally != null && !this.tally.enough() && !isCreative();
+    }
+
+    private ItemStack shownStack(int row) {
+        ItemStack part = this.shownParts.get(row);
+        if (!part.isEmpty()) return part;
+        Ingredient ingredient = this.selectedRecipe.getInputs().get(this.rows.get(row).first()).getIngredient();
+        if (ingredient == null) return ItemStack.EMPTY;
+        List<ItemStack> items = ingredient.display()
+                .resolveForStacks(SlotDisplayContext.fromLevel(Minecraft.getInstance().level));
+        if (items.isEmpty()) return ItemStack.EMPTY;
+        return items.get((int) ((System.currentTimeMillis() / 1_000) % items.size()));
+    }
+
+    private Component materialName(int row) {
+        GunSmithTableIngredient ingredient = this.selectedRecipe.getInputs().get(this.rows.get(row).first());
+        Identifier tag = ingredient.getTag();
+        if (ingredient.isUnknown()) {
+            return Component.translatable("gui.tacz.gun_smith_table.unknown", String.valueOf(tag));
+        }
+        if (tag != null && tag.getNamespace().equals("minecraft")
+                && (tag.getPath().equals("logs") || tag.getPath().equals("planks") || tag.getPath().equals("wool"))) {
+            return Component.translatable("gui.tacz.gun_smith_table.tag." + tag.getPath());
+        }
+        return shownStack(row).getHoverName();
+    }
+
+    /** What is short, and why stacks that look right are not used. */
+    private Component shortText() {
+        if (this.tally == null) return Component.empty();
+        List<String> missing = new ArrayList<>();
+        boolean special = false;
+        boolean unclean = false;
+        for (int row = 0; row < this.rows.size(); row++) {
+            if (this.tally.missing()[row] <= 0) continue;
+            missing.add(materialName(row).getString() + " ×" + this.tally.missing()[row]);
+            special |= this.tally.special()[row];
+            unclean |= this.tally.unclean()[row];
+        }
+        String separator = Component.translatable("gui.tacz.gun_smith_table.short.separator").getString();
+        var text = Component.translatable("gui.tacz.gun_smith_table.short", String.join(separator, missing));
+        if (unclean) text.append("\n").append(Component.translatable("gui.tacz.gun_smith_table.unclean"));
+        if (special) text.append("\n").append(Component.translatable("gui.tacz.gun_smith_table.special"));
+        return text;
+    }
+
+    private void showNotice(Component text) {
+        this.notice = text;
+        this.noticeUntil = Util.getMillis() + 4_000;
+    }
+
+    public void showRefusal(String text) {
+        getPlayerIngredientCount(this.selectedRecipe);
+        showNotice(Component.literal(text));
     }
 
     public void updateIngredientCount() {
@@ -320,7 +423,15 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
     @Override
     public void init() {
+        Window window = this.minecraft.getWindow();
+        this.fit = SmithLayout.fitScale(window.getGuiScale(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
+        // In a small window the screen is laid out larger and drawn smaller.
+        this.width = (int) (window.getGuiScaledWidth() / this.fit + 0.001f);
+        this.height = (int) (window.getGuiScaledHeight() / this.fit + 0.001f);
         super.init();
+        // Room for the F button left of the panel.
+        this.leftPos = Math.max(this.leftPos, 10);
+        this.typeTooltips.clear();
         if (this.filterList == null) {
             this.filterList = new GunPackList(this.minecraft, 134, this.imageHeight, topPos, topPos + imageHeight + 1, 15, recipes, this);
         }
@@ -339,10 +450,10 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         this.addTypeButtons();
         this.addIndexPageButtons();
         this.addIndexButtons();
-        this.addRenderableWidget(new FlatColorButton(leftPos - 10, topPos, 9, 9, Component.literal("F"), b -> {
+        this.filterButton = this.addRenderableWidget(new FlatColorButton(leftPos - 10, topPos, 9, 9, Component.literal("F"), b -> {
             this.filterEnabled = !this.filterEnabled;
             this.init();
-        }).setTooltips("gui.tacz.gun_smith_table.filter"));
+        }));
         if (this.filterEnabled) {
             this.addRenderableWidget(this.filterList);
         } else {
@@ -369,22 +480,16 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
      */
     private void addCraftButton() {
         this.addRenderableWidget(new TaczImageButton(leftPos + 289, topPos + 162, 48, 18, 138, 164, 18, TEXTURE, b -> {
-            if (this.selectedRecipe != null && playerIngredientCount != null) {
-                List<GunSmithTableIngredient> inputs = selectedRecipe.getInputs();
-                int size = inputs.size();
-                for (int i = 0; i < size; i++) {
-                    if (i >= playerIngredientCount.size()) {
-                        return;
-                    }
-                    int hasCount = playerIngredientCount.get(i);
-                    int needCount = inputs.get(i).getCount();
-                    boolean isCreative = Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative();
-                    if (hasCount < needCount && !isCreative) {
-                        return;
-                    }
-                }
-                ClientPlayNetworking.send(new ClientMessageCraft(this.selectedRecipe.getId(), this.menu.containerId));
+            if (this.selectedRecipe == null) {
+                return;
             }
+            getPlayerIngredientCount(this.selectedRecipe);
+            if (cannotCraft()) {
+                showNotice(shortText());
+                return;
+            }
+            this.notice = null;
+            NetworkHandler.sendToServer(new ClientMessageCraft(this.selectedRecipe.getId(), this.menu.containerId));
         }));
     }
 
@@ -479,7 +584,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 this.getPlayerIngredientCount(this.selectedRecipe);
                 this.init();
             });
-            typeButton.setTooltip(Tooltip.create(tabConfig.getName(), tabConfig.getName()));
+            this.typeTooltips.add(Pair.of(typeButton, tabConfig.getName()));
             if (this.selectedType.equals(type)) {
                 typeButton.setSelected(true);
             }
@@ -538,9 +643,32 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
                 b -> this.scale = 70));
     }
 
+    private MouseButtonEvent fitted(MouseButtonEvent event) {
+        return this.fit == 1f ? event
+                : new MouseButtonEvent(event.x() / this.fit, event.y() / this.fit, event.buttonInfo());
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return super.mouseClicked(fitted(event), doubleClick);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return super.mouseReleased(fitted(event));
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return super.mouseDragged(fitted(event), dragX / this.fit, dragY / this.fit);
+    }
+
     @Override
     public boolean mouseScrolled(double pMouseX, double pMouseY, double pScrollDeltaX, double pScrollDeltaY) {
-        if (pMouseX > leftPos + 143 && pMouseX < leftPos + 143 + 94 && pMouseY > topPos + 66 && pMouseY < topPos + 66 + 85) {
+        pMouseX /= this.fit;
+        pMouseY /= this.fit;
+        if (selectedRecipeList != null && !selectedRecipeList.isEmpty()
+                && pMouseX > leftPos + 143 && pMouseX < leftPos + 143 + 94 && pMouseY > topPos + 66 && pMouseY < topPos + 66 + 85) {
             if (pScrollDeltaY > 0) {
                 this.indexPage = Math.max(0, this.indexPage - 1);
             } else {
@@ -553,9 +681,22 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         return super.mouseScrolled(pMouseX, pMouseY, pScrollDeltaX, pScrollDeltaY);
     }
 
+    /** Screen pixels of one unit of this screen. */
+    private float pixelsPerUnit() {
+        return this.minecraft.getWindow().getGuiScale() * this.fit;
+    }
+
     @Override
     public void extractRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        int x = (int) (mouseX / this.fit);
+        int y = (int) (mouseY / this.fit);
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(this.fit, this.fit);
+        super.extractRenderState(graphics, x, y, partialTick);
+        boolean cannotCraft = cannotCraft();
+        if (cannotCraft) {
+            graphics.fill(leftPos + 289, topPos + 162, leftPos + 289 + 48, topPos + 162 + 18, 0x90000000);
+        }
         drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.preview"), leftPos + 108, topPos + 5, 0xFF555555);
         if (selectedType != null) {
             var config = recipeKeys.get(selectedType);
@@ -564,26 +705,80 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
             }
         }
         graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.ingredient"), leftPos + 254, topPos + 50, 0xFF555555, false);
-        // 「制造」——【本轮还原】按上游补回这一行。
-        //
-        // 第 15 轮曾把它删掉，理由是与按钮自带标签叠印成乱码（"Cmilaft"）。
-        // 但那个叠印的真因是：移植时把上游的<b>贴图</b>按钮换成了带标签的原版 Button。
-        // 上游的贴图按钮标签是 CommonComponents.EMPTY，自身根本不画字，
-        // 面板上的「制造」二字一直都由这一行负责。
-        // 现在 addCraftButton() 已恢复为贴图按钮（TaczImageButton），
-        // 不再有第二处绘制，把这一行补回来才是上游的样子。
-        drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.craft"), leftPos + 312, topPos + 167, 0xFFFFFFFF);
+        // 「制造」：上游的贴图按钮自身不画字（CommonComponents.EMPTY），面板上的二字由这一行负责。
+        drawModCenteredString(graphics, font, Component.translatable("gui.tacz.gun_smith_table.craft"), leftPos + 312, topPos + 167, cannotCraft ? 0xFF909090 : 0xFFFFFFFF);
+        this.cutDescription = null;
         if (!this.filterEnabled && this.selectedRecipe != null) {
             this.renderLeftModel(graphics, this.selectedRecipe);
             this.renderPackInfo(graphics, this.selectedRecipe);
-            graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.count", this.selectedRecipe.getResult().getResult().getCount()), leftPos + 254, topPos + 140, 0xFF555555, false);
+            graphics.text(font, Component.translatable("gui.tacz.gun_smith_table.count", this.selectedRecipe.getResult().getResult().getCount()), leftPos + 254, topPos + (this.rows.size() > 8 ? 150 : 140), 0xFF555555, false);
         }
+        int hovered = -1;
         if (selectedRecipeList != null && !selectedRecipeList.isEmpty()) {
-            renderIngredient(graphics);
+            hovered = renderIngredient(graphics, x, y);
         }
+        renderNotice(graphics);
+        graphics.pose().popMatrix();
 
+        // Tooltips are drawn outside the scaled picture, at the real mouse.
+        if (hovered >= 0) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.empty().append(materialName(hovered)).append(" " + this.rows.get(hovered).need() + "/"
+                    + (isCreative() ? "∞" : this.tally.have()[hovered])));
+            if (!isCreative() && this.tally.special()[hovered]) {
+                lines.add(Component.translatable("gui.tacz.gun_smith_table.special"));
+            }
+            if (!isCreative() && this.tally.unclean()[hovered]) {
+                lines.add(Component.translatable("gui.tacz.gun_smith_table.unclean"));
+            }
+            graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+        }
+        if (cannotCraft && x >= leftPos + 289 && x < leftPos + 337 && y >= topPos + 162 && y < topPos + 180) {
+            graphics.setTooltipForNextFrame(font.split(shortText(), 180), mouseX, mouseY);
+        }
+        if (this.cutDescription != null && x >= leftPos + 6 && x < leftPos + 128 && y >= topPos + 130 && y < this.cutBottom) {
+            graphics.setTooltipForNextFrame(font.split(this.cutDescription, 200), mouseX, mouseY);
+        }
+        if (this.filterButton != null && this.filterButton.isHovered()) {
+            graphics.setTooltipForNextFrame(Component.translatable("gui.tacz.gun_smith_table.filter"), mouseX, mouseY);
+        }
+        for (Pair<TypeButton, Component> tab : this.typeTooltips) {
+            if (tab.left().isHovered()) {
+                graphics.setTooltipForNextFrame(tab.right(), mouseX, mouseY);
+            }
+        }
         ((ScreenAccessor) this).tacz$getRenderables().stream().filter(w -> w instanceof ResultButton)
                 .forEach(w -> ((ResultButton) w).renderTooltips(stack -> graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)));
+    }
+
+    /** Over the right half, just above the craft button. */
+    private void renderNotice(GuiGraphicsExtractor gui) {
+        if (this.notice == null || Util.getMillis() > this.noticeUntil) {
+            return;
+        }
+        List<FormattedCharSequence> lines = font.split(this.notice, 190);
+        int count = Math.min(lines.size(), 10);
+        int bottom = topPos + 160;
+        int top = bottom - count * font.lineHeight - 8;
+        gui.nextStratum();
+        gui.fill(leftPos + 140, top, leftPos + 340, bottom, 0xF0101010);
+        for (int i = 0; i < count; i++) {
+            gui.text(font, lines.get(i), leftPos + 145, top + 4 + i * font.lineHeight, 0xFFFF5555, false);
+        }
+    }
+
+    /** One line, with "..." when it is wider than {@code width}. */
+    private FormattedCharSequence clipped(Component text, int width) {
+        if (font.width(text) <= width) {
+            return text.getVisualOrderText();
+        }
+        FormattedText start = font.substrByWidth(text, Math.max(0, width - font.width("...")));
+        return FormattedCharSequence.composite(Language.getInstance().getVisualOrder(start),
+                FormattedCharSequence.forward("...", Style.EMPTY));
+    }
+
+    private boolean isFine(Component text) {
+        return this.minecraft.options.forceUnicodeFont().get() || SmithLayout.isFine(text.getString());
     }
 
     private void renderPackInfo(GuiGraphicsExtractor gui, GunSmithTableRecipe recipe) {
@@ -603,55 +798,94 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         PackInfo packInfo = ClientAssetsManager.INSTANCE.getPackInfo(id);
         Matrix3x2fStack poseStack = gui.pose();
         if (packInfo != null) {
-            poseStack.pushMatrix();
-            poseStack.scale(0.75f, 0.75f);
+            float pixels = pixelsPerUnit();
+            String descriptionKey = packInfo.getDescription();
+            float nameScale = isFine(Component.translatable(packInfo.getName()))
+                    ? SmithLayout.fineTextScale(0.75f, pixels) : SmithLayout.textScale(0.75f, pixels);
+            // One size for all the lines below the name; the labels are Chinese as well.
+            boolean fine = isFine(Component.translatable("gui.tacz.gun_smith_table.license"))
+                    || StringUtils.isNotBlank(descriptionKey) && isFine(Component.translatable(descriptionKey))
+                    || isFine(Component.literal(StringUtils.join(packInfo.getAuthors(), "")));
+            float smallScale = fine ? SmithLayout.fineTextScale(0.5f, pixels) : SmithLayout.textScale(0.5f, pixels);
+            int left = leftPos + 6;
+            int nameY = topPos + 122;
             Component nameText = Component.translatable(packInfo.getName());
-            gui.text(font, nameText, (int) ((leftPos + 6) / 0.75f), (int) ((topPos + 122) / 0.75f), 0xFF555555, false);
+            Component ver = Component.literal("v" + packInfo.getVersion()).withStyle(style -> style.withUnderlined(true));
+            // The name comes first; a long version number gets what is left.
+            FormattedCharSequence name = clipped(nameText, (int) (122 / nameScale));
+            int versionLeft = (int) Math.ceil(font.width(name) * nameScale) + 3;
+            int versionRoom = (int) ((122 - versionLeft) / smallScale);
+
+            poseStack.pushMatrix();
+            poseStack.translate(left, nameY);
+            poseStack.scale(nameScale, nameScale);
+            gui.text(font, name, 0, 0, 0xFF555555, false);
             poseStack.popMatrix();
 
+            if (versionRoom >= font.width("v0...")) {
+                poseStack.pushMatrix();
+                poseStack.translate(left + versionLeft, nameY + 1);
+                poseStack.scale(smallScale, smallScale);
+                gui.text(font, clipped(ver, versionRoom), 0, 0, 0xFF555555, false);
+                poseStack.popMatrix();
+            }
+
+            // Everything below is counted in units of the small text.
+            int start = nameY + (int) Math.ceil(8 * nameScale) + 2;
+            int narrowFrom = (int) ((topPos + 163 - start) / smallScale) - font.lineHeight;
+            int room = (int) ((topPos + 184 - start) / smallScale);
+            int fullWidth = (int) (122 / smallScale);
+            // The link button stands in the lower right corner of this half.
+            int narrowWidth = (int) (104 / smallScale);
+            List<String> authors = packInfo.getAuthors();
+            int footer = (authors.isEmpty() ? 1 : 2) * 12 + font.lineHeight;
+
             poseStack.pushMatrix();
-            poseStack.scale(0.5f, 0.5f);
-
-            int offsetX = (leftPos + 6) * 2;
-            int offsetY = (topPos + 123) * 2;
-            int nameWidth = font.width(nameText);
-            Component ver = Component.literal("v" + packInfo.getVersion()).withStyle(style -> style.withUnderlined(true));
-            gui.text(font, ver, (int) (offsetX + nameWidth * 0.75f / 0.5f + 5), offsetY, 0xFF555555, false);
-            offsetY += 14;
-
+            poseStack.translate(left, start);
+            poseStack.scale(smallScale, smallScale);
+            int offsetY = 0;
             String descKey = packInfo.getDescription();
             if (StringUtils.isNoneBlank(descKey)) {
                 Component desc = Component.translatable(descKey);
-                List<FormattedCharSequence> split = font.split(desc, 245);
-                for (FormattedCharSequence charSequence : split) {
-                    gui.text(font, charSequence, offsetX, offsetY, 0xFF555555, false);
+                List<FormattedCharSequence> split = font.split(desc, fullWidth - font.width("..."));
+                int lines = Math.max(0, Math.min((room - footer - 3) / font.lineHeight,
+                        narrowFrom / font.lineHeight + 1));
+                for (int i = 0; i < split.size() && i < lines; i++) {
+                    FormattedCharSequence line = split.get(i);
+                    if (i == lines - 1 && split.size() > lines) {
+                        line = FormattedCharSequence.composite(line, FormattedCharSequence.forward("...", Style.EMPTY));
+                    }
+                    gui.text(font, line, 0, offsetY, 0xFF555555, false);
                     offsetY += font.lineHeight;
+                }
+                if (split.size() > lines) {
+                    this.cutDescription = desc;
+                    this.cutBottom = start + (int) (offsetY * smallScale);
                 }
                 offsetY += 3;
             }
 
-            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.license")
+            gui.text(font, clipped(Component.translatable("gui.tacz.gun_smith_table.license")
                             .append(Component.literal(packInfo.getLicense()).withStyle(style -> style.withColor(0xFF555555))),
-                    offsetX, offsetY, 0xFF555555, false);
+                    offsetY > narrowFrom ? narrowWidth : fullWidth), 0, offsetY, 0xFF555555, false);
             offsetY += 12;
 
-            List<String> authors = packInfo.getAuthors();
             if (!authors.isEmpty()) {
-                gui.text(font, Component.translatable("gui.tacz.gun_smith_table.authors")
+                gui.text(font, clipped(Component.translatable("gui.tacz.gun_smith_table.authors")
                                 .append(Component.literal(StringUtils.join(authors, ", ")).withStyle(style -> style.withColor(0xFF555555))),
-                        offsetX, offsetY, 0xFF555555, false);
+                        offsetY > narrowFrom ? narrowWidth : fullWidth), 0, offsetY, 0xFF555555, false);
                 offsetY += 12;
             }
 
-            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.date")
+            gui.text(font, clipped(Component.translatable("gui.tacz.gun_smith_table.date")
                             .append(Component.literal(packInfo.getDate()).withStyle(style -> style.withColor(0xFF555555))),
-                    offsetX, offsetY, 0xFF555555, false);
+                    offsetY > narrowFrom ? narrowWidth : fullWidth), 0, offsetY, 0xFF555555, false);
 
             poseStack.popMatrix();
         } else {
             Identifier recipeId = recipe.getId();
             gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error").withStyle(style -> style.withColor(0xFFAA0000)), leftPos + 6, topPos + 122, 0xFFAF0000, false);
-            gui.text(font, Component.translatable("gui.tacz.gun_smith_table.error.id", recipeId.toString()).withStyle(style -> style.withColor(0xFFAA0000)), leftPos + 6, topPos + 134, 0xFFFFFFFF, false);
+            gui.text(font, clipped(Component.translatable("gui.tacz.gun_smith_table.error.id", recipeId.toString()).withStyle(style -> style.withColor(0xFFAA0000)), 122), leftPos + 6, topPos + 134, 0xFFFFFFFF, false);
             PackInfo errorPackInfo = ClientAssetsManager.INSTANCE.getPackInfo(id);
             if (errorPackInfo != null) {
                 gui.text(font, Component.translatable(errorPackInfo.getName()).withStyle(style -> style.withColor(0xFFAA0000)), leftPos + 6, topPos + 146, 0xFFAF0000, false);
@@ -659,57 +893,50 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         }
     }
 
-    private void renderIngredient(GuiGraphicsExtractor gui) {
-        if (this.selectedRecipe == null) {
-            return;
+    /** @return the row under the mouse, or -1 */
+    private int renderIngredient(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
+        if (this.selectedRecipe == null || this.tally == null) {
+            return -1;
         }
-        List<GunSmithTableIngredient> inputs = this.selectedRecipe.getInputs();
-        for (int i = 0; i < 6; i++) {
-            for (int j = 0; j < 2; j++) {
-                int index = i * 2 + j;
-                if (index >= inputs.size()) {
-                    return;
-                }
-                int offsetX = leftPos + 254 + 45 * j;
-                int offsetY = topPos + 62 + 17 * i;
+        int hovered = -1;
+        float pixels = pixelsPerUnit();
+        for (int index = 0; index < this.rows.size() && index < 12; index++) {
+            int offsetX = leftPos + 254 + 45 * (index % 2);
+            int offsetY = topPos + 62 + 17 * (index / 2);
 
-                GunSmithTableIngredient smithTableIngredient = inputs.get(index);
-                // 第 14 轮：材料改为延迟解析，可能尚未（或无法）解析出来，必须判空。
-                Ingredient ingredient = smithTableIngredient.getIngredient();
-
-                ItemStack[] items = ingredient == null
-                        ? new ItemStack[0]
-                        : ingredient.display().resolveForStacks(SlotDisplayContext.fromLevel(Minecraft.getInstance().level)).toArray(ItemStack[]::new);
-                int itemIndex = ((int) (System.currentTimeMillis() / 1_000)) % Math.max(1, items.length);
-                ItemStack item = items.length > 0 ? items[itemIndex] : ItemStack.EMPTY;
-
-                gui.fakeItem(item, offsetX, offsetY);
-
-                Matrix3x2fStack poseStack = gui.pose();
-                poseStack.pushMatrix();
-
-                poseStack.translate(0, 0);
-                poseStack.scale(0.5f, 0.5f);
-                int count = smithTableIngredient.getCount();
-                if (Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative()) {
-                    gui.text(font, String.format("%d/∞", count), (offsetX + 17) * 2, (offsetY + 10) * 2, 0xFFFFFFFF, false);
-                } else {
-                    int hasCount = 0;
-                    if (playerIngredientCount != null && index < playerIngredientCount.size()) {
-                        hasCount = playerIngredientCount.get(index);
-                    }
-                    // 第 14 轮修复：这两个色值原本是 6 位（0xFFFFFF / 0xFF0000），alpha 分量为 0。
-                    // 26.2 的 GuiGraphicsExtractor#text 开头就是 if (ARGB.alpha(color) != 0)，
-                    // alpha=0 的文字会被<b>静默丢弃</b>（1.21.x 的 drawString 会自动补不透明，26.2 不会）。
-                    // 结果：材料数量 "x/y" 在两种情况下都画不出来 —— 这正是用户看到的
-                    // 「仅在持有所需物品时才显示个数」（那时走的是上面创造模式 0xFFFFFFFF 分支）。
-                    int color = count <= hasCount ? 0xFFFFFFFF : 0xFFFF0000;
-                    gui.text(font, String.format("%d/%d", count, hasCount), (offsetX + 17) * 2, (offsetY + 10) * 2, color, false);
-                }
-
-                poseStack.popMatrix();
+            gui.fakeItem(shownStack(index), offsetX, offsetY);
+            if (mouseX >= offsetX && mouseX < offsetX + 44 && mouseY >= offsetY && mouseY < offsetY + 16) {
+                hovered = index;
             }
+
+            int need = this.rows.get(index).need();
+            String text;
+            int color = 0xFFFFFFFF;
+            if (isCreative()) {
+                text = need + "/∞";
+            } else {
+                int have = this.tally.have()[index];
+                text = need + "/" + (have > 999 ? "999+" : have);
+                // 颜色必须带不透明的 alpha，否则整行文字不画。
+                if (this.tally.missing()[index] > 0) color = 0xFFFF0000;
+            }
+            // A long number steps down one size at a time until it stays inside its cell.
+            float scale = this.minecraft.options.forceUnicodeFont().get()
+                    ? SmithLayout.fineTextScale(0.5f, pixels) : SmithLayout.textScale(0.5f, pixels);
+            while (font.width(text) * scale > 28 && scale * pixels > 1.5f) {
+                scale -= 1 / pixels;
+            }
+            // Smaller than one pixel is a mosaic: then only what is needed, the rest is in the tooltip.
+            if (font.width(text) * scale > 28) text = String.valueOf(need);
+
+            Matrix3x2fStack poseStack = gui.pose();
+            poseStack.pushMatrix();
+            poseStack.translate(offsetX + 17, offsetY + (scale > 0.75f ? 9 : 10));
+            poseStack.scale(scale, scale);
+            gui.text(font, text, 0, 0, color, false);
+            poseStack.popMatrix();
         }
+        return hovered;
     }
 
     /**
@@ -768,16 +995,21 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
 
         // 上游用 RenderSystem.enableScissor 把预览限制在面板可视框内；26.2 交给 PIP 的 scissorArea。
         // 若外层已有 scissor（例如被别的容器裁剪），取交集，语义与 vanilla 一致。
-        ScreenRectangle preview = new ScreenRectangle(startX, startY, width, height);
+        // This picture is not moved by the pose, so it is placed by hand.
+        int left = Math.round(startX * fit);
+        int top = Math.round(startY * fit);
+        int right = Math.round((startX + width) * fit);
+        int bottom = Math.round((startY + height) * fit);
+        ScreenRectangle preview = new ScreenRectangle(left, top, right - left, bottom - top);
         ScreenRectangle outer = graphics.scissorStack.peek();
         ScreenRectangle scissor = outer == null ? preview : preview.intersection(outer);
 
         graphics.guiRenderState.addPicturesInPictureState(new GunPreviewRenderState(
                 renderState,
-                startX, startY, startX + width, startY + height,
-                this.scale, rotPitch, yaw,
+                left, top, right, bottom,
+                this.scale * fit, rotPitch, yaw,
                 // 上游模型原点 (leftPos+60+8, topPos+50+8) 相对预览框中心 (leftPos+67, topPos+65.5) 的偏移
-                1.0f, -7.5f,
+                1.0f * fit, -7.5f * fit,
                 scissor
         ));
     }
@@ -804,7 +1036,9 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
      */
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(gui, mouseX, mouseY, partialTick);
+        gui.pose().pushMatrix();
+        gui.pose().scale(this.fit, this.fit);
+        super.extractBackground(gui, (int) (mouseX / this.fit), (int) (mouseY / this.fit), partialTick);
         // 【贴图尺寸必须是 256×256】
         //
         // 26.2 的 blit 多了末尾两个「贴图总尺寸」参数，而 1.21.1 的
@@ -820,6 +1054,7 @@ public class GunSmithTableScreen extends AbstractContainerScreen<GunSmithTableMe
         // 三个工作台共用本 Screen，所以这一处修好，三个界面一起恢复。
         gui.blit(RenderPipelines.GUI_TEXTURED, SIDE, leftPos, topPos, 0, 0, 134, 187, 256, 256);
         gui.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos + 136, topPos + 27, 0, 0, 208, 160, 256, 256);
+        gui.pose().popMatrix();
     }
 
     @Override

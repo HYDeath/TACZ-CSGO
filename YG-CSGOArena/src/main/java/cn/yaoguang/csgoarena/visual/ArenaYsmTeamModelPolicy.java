@@ -1,19 +1,21 @@
 package cn.yaoguang.csgoarena.visual;
 
 import cn.yaoguang.csgoarena.domain.Team;
+import cn.yaoguang.csgoarena.service.RoomSession;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
-/** Team → YSM appearance and companion-channel packets. No Bukkit types. */
+/** Team → YSM appearance and companion-channel packets. */
 public final class ArenaYsmTeamModelPolicy {
     public static final String CHANNEL = "openysm:bridge";
     public static final int M2P_FORCE_MODEL = 7;
     public static final int M2P_CLEAR_FORCE = 8;
 
     public static final String DEFAULT_T_MODEL = "misc/4_default_controllers";
-    public static final String DEFAULT_T_TEXTURE = "default";
+    public static final String DEFAULT_T_TEXTURE = "texture";
     public static final String DEFAULT_CT_MODEL = "misc/3_default_boy";
     public static final String DEFAULT_CT_TEXTURE = "blue";
 
@@ -31,13 +33,28 @@ public final class ArenaYsmTeamModelPolicy {
         }
     }
 
+    /** Older versions shipped a texture that {@link #DEFAULT_T_MODEL} does not have. */
+    private static final Pattern SHIPPED_T = Pattern.compile("(?m)^(\\s+t-model:\\s*[\"']?" + Pattern.quote(DEFAULT_T_MODEL)
+            + "[\"']?[ \\t]*(?:#.*)?\\R(?:[ \\t]*(?:#.*)?\\R)*\\s+t-texture:[ \\t]*)([\"']?)default\\2(?=[ \\t]*(?:#.*)?$)");
+
     private ArenaYsmTeamModelPolicy() {}
+
+    /** @return the text of the config with a texture that exists; a texture of another model stays as it is */
+    public static String withExistingTexture(String config) {
+        return SHIPPED_T.matcher(config).replaceFirst("$1$2" + DEFAULT_T_TEXTURE + "$2");
+    }
 
     public static Appearance appearanceOf(Team team, Settings settings) {
         if (settings == null || team == null) return null;
         if (team == Team.T) return settings.t();
         if (team == Team.CT) return settings.ct();
         return null;
+    }
+
+    /** The team model of somebody in {@code session}; null once the match is decided. */
+    public static Appearance appearanceIn(RoomSession session, Team team, Settings settings) {
+        if (session != null && session.decided()) return null;
+        return appearanceOf(team, settings);
     }
 
     public static byte[] forcePacket(UUID playerId, String modelId, String textureId) {

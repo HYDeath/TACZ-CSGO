@@ -1,6 +1,8 @@
 package cn.yaoguang.taczbridge.listener;
 
-/** Maps a Bukkit material name to a mono CSGO footstep sound key. */
+import java.util.Locale;
+
+/** Which of our footsteps belongs to a block. The game says itself what each block sounds like, also for new ones. */
 public final class CsgoFootstepSounds {
     public static final String STONE = "tacz:csgo.footstep_stone";
     public static final String WOOD = "tacz:csgo.footstep_wood";
@@ -11,32 +13,23 @@ public final class CsgoFootstepSounds {
 
     private CsgoFootstepSounds() {}
 
-    public static String soundKey(String materialName) {
-        if (materialName == null || materialName.isBlank()) return STONE;
-        String key = materialName.toUpperCase(java.util.Locale.ROOT);
-        if (contains(key, "WOOD", "LOG", "PLANKS", "BAMBOO", "STEM", "HYPHAE")) {
-            return WOOD;
-        }
-        if (contains(key, "IRON", "COPPER", "ANVIL", "CHAIN", "LANTERN", "BARS",
-                "HOPPER", "CAULDRON", "LIGHTNING", "HEAVY_CORE", "METAL")) {
-            return METAL;
-        }
-        if (contains(key, "SAND") && !key.contains("SANDSTONE")) {
-            return SAND;
-        }
-        if (contains(key, "GRAVEL", "DIRT", "PODZOL", "ROOTED", "COARSE", "MUD", "CLAY", "SOUL_SOIL")) {
-            return GRAVEL;
-        }
-        if (contains(key, "GRASS", "MOSS", "LEAVES", "NYLIUM", "AZALEA", "PINK_PETALS", "FERN")) {
-            return GRASS;
-        }
-        return STONE;
-    }
-
-    private static boolean contains(String key, String... tokens) {
-        for (String token : tokens) {
-            if (key.contains(token)) return true;
-        }
-        return false;
+    /**
+     * There are recordings for six grounds; snow, wool and the like get the nearest of them.
+     *
+     * @param stepSound the key of the step sound that the game has for the block, such as {@code block.wood.step}
+     */
+    public static String soundKey(String stepSound) {
+        if (stepSound == null) return STONE;
+        String name = stepSound.toLowerCase(Locale.ROOT).replaceFirst("^minecraft:", "").replaceFirst("^block\\.", "").replaceFirst("\\.step$", "");
+        return switch (name) {
+            case "wood", "bamboo", "stem", "scaffolding", "ladder", "shelf", "chiseled_bookshelf", "creaking_heart", "hanging_sign" -> WOOD;
+            case "metal", "iron", "anvil", "chain", "lantern", "heavy_core", "netherite_block", "lodestone", "spawner", "trial_spawner", "vault" -> METAL;
+            case "sand", "soul_sand", "suspicious_sand", "snow", "powder_snow" -> SAND;
+            case "gravel", "suspicious_gravel", "soul_soil", "rooted_dirt", "mud", "packed_mud", "mangrove_roots", "muddy_mangrove_roots" -> GRAVEL;
+            case "grass", "wet_grass", "wool", "straw_bed", "moss", "moss_carpet", "azalea", "flowering_azalea", "nylium", "pink_petals", "leaf_litter",
+                 "roots", "hanging_roots", "nether_sprouts", "sponge", "wet_sponge", "wart_block", "fungus", "big_dripleaf", "small_dripleaf" -> GRASS;
+            default -> name.endsWith("_wood") || name.endsWith("_wood_hanging_sign") ? WOOD : name.startsWith("copper") ? METAL
+                    : name.endsWith("_leaves") ? GRASS : STONE;
+        };
     }
 }

@@ -5,12 +5,19 @@ c4:
   defuse-seconds: 10
   defuse-kit-seconds: 5
   site-radius: 5.0
-# 烟雾弹（CS2）。半径单位是格：CS2 的烟大约 155 单位，不到 4 格。
+# 烟雾弹（CS2）。4 就是 CS2 的大小（边缘离中心 149 单位，约 3.8 格）；烟会顺着空的地方流，不穿墙，在走廊里伸得更远。
 smoke:
   radius: 4.0
   duration-seconds: 18
   # 高爆手雷在烟里或烟边上炸开，会把烟吹散这么多秒，之后烟再涌回来。
   he-disperse-seconds: 1.5
+  # C4 爆炸也会吹散范围内的烟，并且吹灭火。CS2 只说「几秒」，3 秒是我们自己定的。
+  c4-disperse-seconds: 3.0
+# 玩家自己装的小地图模组。对战时它们不许显示玩家（不然能看到墙后的人），用我们雷达的人角落里的小地图也关掉。
+# 这里写的是对战结束后、以及平时在本服应有的设置：默认全部放开。如果本服对这两个模组另有规定，把那份 JSON 写在这里。
+minimaps:
+  voxelmap: '{"radarPlayersAllowed":true,"minimapAllowed":true}'
+  journeymap: '{"worldPlayerRadar":"NONE","viewOnlyServerProperties":false}'
 # C4-破坏 (lrtactical:c4_destroy). Plant/fuse/defuse/damage follow the c4 section above.
 # The crater RADIUS is not configured here: it always equals the C4 blast radius
 # (C4ExplosionDamage.RADIUS), so changing the C4 range changes the pit automatically.

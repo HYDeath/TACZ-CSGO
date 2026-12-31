@@ -44,6 +44,13 @@ public final class BombVisualService implements BombVisualPort {
     }
 
     @Override
+    public void clearGrenades(java.util.function.Predicate<org.bukkit.Location> inside,
+                              java.util.Collection<UUID> players) {
+        var handler = plugin.getShootHandler();
+        if (handler != null) handler.clearGrenades(inside, players);
+    }
+
+    @Override
     public void clearCorpses(UUID roomId, String roundId, java.util.Collection<UUID> recipients) {
         var handler = plugin.getShootHandler();
         if (handler != null) {

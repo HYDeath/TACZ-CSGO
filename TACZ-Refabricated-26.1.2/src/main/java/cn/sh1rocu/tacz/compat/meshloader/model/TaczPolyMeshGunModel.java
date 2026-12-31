@@ -466,6 +466,12 @@ public class TaczPolyMeshGunModel extends BedrockGunModel {
         return bones;
     }
 
+    /** 模型不再用了，放掉全部顶点缓冲。只能由 {@link PolyMeshGpuRenderer#retire} 在帧首调用。 */
+    public void releaseGpu() {
+        releaseBaked();
+        releaseWorldBaked();
+    }
+
     private void releaseWorldBaked() {
         for (Map<String, PolyMeshGpuRenderer.BakedBone> level : worldBakedByLight.values()) {
             for (PolyMeshGpuRenderer.BakedBone baked : level.values()) {
@@ -606,7 +612,7 @@ public class TaczPolyMeshGunModel extends BedrockGunModel {
     }
 
     public void loadPolyMesh(Identifier geoPath) {
-        // 换模型必须先放掉旧 VBO —— 资源重载会走到这里，不放就泄漏 GPU 内存。
+        // 资源重载不走这里：重载会新建模型对象，旧的由 PolyMeshGpuRenderer.retire 放掉。
         // 世界表走延迟释放池：本帧可能已有条目引用这些 buffer。
         releaseBaked();
         releaseWorldBaked();

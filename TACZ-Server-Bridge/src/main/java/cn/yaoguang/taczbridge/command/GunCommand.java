@@ -79,7 +79,7 @@ public final class GunCommand implements CommandExecutor, TabCompleter {
 
         String fireMode = args.length >= 5
                 ? args[4].toUpperCase()
-                : ammoProfile.defaultFireMode();
+                : cn.yaoguang.taczbridge.item.FireModes.name(gunId, ammoProfile.defaultFireMode());
         if (!List.of("AUTO", "SEMI", "BURST").contains(fireMode)) {
             sender.sendMessage("§cUnknown fire mode: " + (args.length >= 5 ? args[4] : fireMode)
                     + ". Use AUTO, SEMI, or BURST.");
@@ -195,14 +195,14 @@ public final class GunCommand implements CommandExecutor, TabCompleter {
                 && plugin.getShootHandler().isSecondaryFireMode(player, plugin.getCs2Weapons().resolveGun(gunId));
         int units = cn.yaoguang.taczbridge.movement.WeaponMoveSpeed.unitsPerSecond(
                 gunId, secondary, plugin.getCs2Weapons());
-        double boost = cn.yaoguang.taczbridge.movement.WeaponMoveSpeed.runBoostFor(gunId, plugin.getCs2Weapons());
+        double share = plugin.getCombatGate().runSpeedShare(player);
         double expected = sneaking
-                ? cn.yaoguang.taczbridge.movement.WeaponMoveSpeed.crouchMultiplier(units)
+                ? cn.yaoguang.taczbridge.movement.WeaponMoveSpeed.crouchMultiplier(units, share)
                 : walking
-                ? cn.yaoguang.taczbridge.movement.WeaponMoveSpeed.walkMultiplier(units, boost)
-                : cn.yaoguang.taczbridge.movement.WeaponMoveSpeed.multiplier(units, boost);
+                ? cn.yaoguang.taczbridge.movement.WeaponMoveSpeed.walkMultiplier(units, share)
+                : cn.yaoguang.taczbridge.movement.WeaponMoveSpeed.multiplier(units, share);
         var speed = player.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
-        double peak = plugin.getMovementTracker() == null ? -1.0 : plugin.getMovementTracker().peakHorizontal(player);
+        double peak = plugin.getMovementTracker() == null ? -1.0 : plugin.getMovementTracker().horizontalSpeed(player);
         sender.sendMessage("§6[TaczBridge] §fmovespeed player=" + player.getName()
                 + " managed=" + managed
                 + " walkState=" + walking
@@ -210,7 +210,7 @@ public final class GunCommand implements CommandExecutor, TabCompleter {
                 + " held=" + (gunId == null || gunId.isBlank() ? "-" : gunId)
                 + " secondary=" + secondary
                 + " units=" + units
-                + " boost=" + String.format(java.util.Locale.ROOT, "%.2f", boost)
+                + " share=" + String.format(java.util.Locale.ROOT, "%.2f", share)
                 + " expected=" + String.format(java.util.Locale.ROOT, "%.4f", expected)
                 + " walkSpeed=" + player.getWalkSpeed()
                 + " peak=" + String.format(java.util.Locale.ROOT, "%.4f", peak));

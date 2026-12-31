@@ -69,6 +69,17 @@ public final class GunDamageResolver {
             this.frontHalfAngle = Math.max(0.0, Math.min(180.0, frontHalfAngle));
         }
 
+        /** This profile in one of the fire modes of the gun; the mod adds these before the attachments. */
+        public Profile inMode(cn.yaoguang.taczbridge.item.FireModes.Mode mode) {
+            if (mode.damage() == 0.0 && mode.head() == 0.0 && mode.armorIgnore() == 0.0) return this;
+            double[] nextDmg = new double[adjustDmg.length];
+            for (int i = 0; i < adjustDmg.length; i++) nextDmg[i] = Math.max(0.0, adjustDmg[i] + mode.damage());
+            return new Profile(baseDamage + mode.damage(), headMultiplier + mode.head(),
+                    chestMultiplier, stomachMultiplier, limbMultiplier, armorIgnore + mode.armorIgnore(), pellets, pierce,
+                    standInaccuracy, moveInaccuracy, sneakInaccuracy, lieInaccuracy, aimInaccuracy, adjustDist, nextDmg,
+                    shieldPolicy, shieldDurabilityDamage, frontHalfAngle);
+        }
+
         /**
          * This profile with the gun's installed attachments applied, the way the mod's
          * {@code AttachmentCacheProperty} does it: damage (every falloff step), head-shot
@@ -154,15 +165,10 @@ public final class GunDamageResolver {
         };
     }
 
-    public double firearmArmorReduction(int effectiveLevels) {
-        if (effectiveLevels <= 0) return 0.0;
-        if (effectiveLevels <= armorLowLevels) {
-            return armorLowReduction * effectiveLevels / (double) Math.max(1, armorLowLevels);
-        }
-        double span = Math.max(1, armorHighLevels - armorLowLevels);
-        double t = Math.min(1.0, (effectiveLevels - armorLowLevels) / span);
-        return Math.min(armorMaxReduction,
-                armorLowReduction + (armorMaxReduction - armorLowReduction) * t);
+    /** Share of a hit that enchantment levels take off outside of a match (default.armor in gun_damage.yml). */
+    public double firearmArmorReduction(double effectiveLevels) {
+        return FirearmProtection.curve(effectiveLevels, armorLowLevels, armorLowReduction,
+                armorHighLevels, armorMaxReduction);
     }
 
     /** Reloads atomically; invalid overrides cannot erase the previous working table. */

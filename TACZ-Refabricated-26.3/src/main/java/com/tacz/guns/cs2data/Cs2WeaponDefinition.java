@@ -28,6 +28,41 @@ public final class Cs2WeaponDefinition {
     public final double maxRangeCsUnits;
     /** CS2 magazine size; 0 when the weapon file does not give it. */
     public int magazine;
+    /** Rounds beside the magazine. */
+    public int reserve;
+    /** Seconds from the switch to this weapon until it can fire. */
+    public double deploySeconds;
+    /** Seconds until a reload lets you fire again; for a gun loaded shell by shell, one more shell. */
+    public double reloadSeconds;
+    public double firstShellSeconds;
+    public boolean singleShell;
+    /** Whether holding the trigger keeps firing. */
+    public boolean automatic;
+    /** CS2 hands it out with a silencer on. */
+    public boolean silenced;
+    /** Seconds until a tenth of the inaccuracy from firing is left; the pattern falls back as fast. */
+    public double recoverySeconds;
+    /** The kicks of {@link Cs2Recoil}, for each set of numbers; null when the weapon file has none. */
+    public double[] recoilPrimary;
+    public double[] recoilSecondary;
+    /** Null for a definition that does not come from a file. */
+    public Cs2Inaccuracy inaccuracy;
+    /** Rounds of one burst (Glock-18, FAMAS); 0 for guns without the mode. */
+    public int burstShots;
+    /** Seconds from round to round inside a burst, and from the start of one burst to the next. */
+    public double burstGapSeconds;
+    public double burstCycleSeconds;
+    /** How many times closer each step of the scope brings things; null when the weapon file does not say. */
+    public float[] zooms;
+    /** Also when the file has no {@link #zooms}, as for the AWP. */
+    public boolean scoped;
+    /** Seconds until the first step is there, and until it is gone. */
+    public double zoomInSeconds;
+    public double zoomOutSeconds;
+    /** The scope fills the picture; otherwise you look through the sight of the gun (AUG, SG 553). */
+    public boolean hidesGunWhenZoomed;
+    /** The shot takes you out of the scope until the bolt is through (AWP, SSG 08). */
+    public boolean unzoomAfterShot;
 
     public Cs2WeaponDefinition(
             String id, String category, String altFireKind,
@@ -94,6 +129,11 @@ public final class Cs2WeaponDefinition {
         return "scope".equals(altFireKind);
     }
 
+    /** The second set of numbers is the one with the silencer on; a match hands these guns out with it on. */
+    public boolean usesSecondaryWhenSilenced() {
+        return "silencer_toggle".equals(altFireKind);
+    }
+
     public boolean usesSecondaryWhenUnsilenced() {
         return "silencer_toggle".equals(altFireKind);
     }
@@ -120,6 +160,30 @@ public final class Cs2WeaponDefinition {
 
     public double jump(boolean secondary) {
         return move(secondary) * 1.2;
+    }
+
+    /** How long the server takes to fill a gun that has {@code loaded} rounds in it. */
+    public long reloadMillis(int loaded) {
+        if (!singleShell) return Math.round(reloadSeconds * 1000.0);
+        int shells = Math.max(1, magazine - loaded);
+        return Math.round((firstShellSeconds + (shells - 1) * reloadSeconds) * 1000.0);
+    }
+
+    /**
+     * How long an animation of a reload has to take so that it ends with the reload, or 0 for its own length.
+     *
+     * @param reloadSeconds how long this reload takes in all
+     */
+    public double reloadAnimationSeconds(String animation, double reloadSeconds) {
+        if (!animation.startsWith("reload") || animation.startsWith("reload_end")) return 0.0;
+        if (animation.startsWith("reload_intro")) return singleShell ? firstShellSeconds : 0.0;
+        if (animation.startsWith("reload_loop")) return singleShell ? this.reloadSeconds : 0.0;
+        return reloadSeconds;
+    }
+
+    /** From one pull of the trigger to the next. */
+    public long cycleTimeMillis(boolean burst) {
+        return burst && burstShots > 0 ? Math.round(burstCycleSeconds * 1000.0) : cycleTimeMillis();
     }
 
     public long cycleTimeMillis() {

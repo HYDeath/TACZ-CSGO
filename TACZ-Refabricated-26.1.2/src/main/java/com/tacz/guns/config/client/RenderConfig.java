@@ -1,5 +1,6 @@
 package com.tacz.guns.config.client;
 
+import com.tacz.guns.csgo.client.hud.Crosshair;
 import com.tacz.guns.client.renderer.crosshair.CrosshairType;
 import net.minecraftforge.common.ForgeConfigSpec;
 
@@ -11,6 +12,29 @@ public class RenderConfig {
     public static ForgeConfigSpec.IntValue BULLET_HOLE_PARTICLE_LIFE;
     public static ForgeConfigSpec.DoubleValue BULLET_HOLE_PARTICLE_FADE_THRESHOLD;
     public static ForgeConfigSpec.EnumValue<CrosshairType> CROSSHAIR_TYPE;
+    /** In a match: how much of a CS2 gun's recoil turns the picture, and whether the crosshair shows the rest. */
+    public static ForgeConfigSpec.DoubleValue CS2_RECOIL_VIEW_SHARE;
+    public static ForgeConfigSpec.BooleanValue CS2_CROSSHAIR_FOLLOWS_RECOIL;
+    public static ForgeConfigSpec.DoubleValue CS2_CROSSHAIR_LENGTH;
+    public static ForgeConfigSpec.DoubleValue CS2_CROSSHAIR_THICKNESS;
+    public static ForgeConfigSpec.DoubleValue CS2_CROSSHAIR_GAP;
+    public static ForgeConfigSpec.DoubleValue CS2_CROSSHAIR_OUTLINE;
+    public static ForgeConfigSpec.ConfigValue<String> CS2_CROSSHAIR_COLOR;
+    public static ForgeConfigSpec.IntValue CS2_CROSSHAIR_ALPHA;
+    public static ForgeConfigSpec.BooleanValue CS2_CROSSHAIR_DOT;
+    public static ForgeConfigSpec.BooleanValue CS2_CROSSHAIR_TOP;
+    public static ForgeConfigSpec.BooleanValue CS2_CROSSHAIR_OPENS;
+    public static ForgeConfigSpec.DoubleValue CS2_HUD_SIZE;
+    public static ForgeConfigSpec.BooleanValue CS2_HUD_HIDES_OTHERS;
+    /** The radar of the match, the player's own minimap in its place, or neither. */
+    public enum Cs2Radar { CS2, OWN_MINIMAP, NONE }
+    public static ForgeConfigSpec.EnumValue<Cs2Radar> CS2_RADAR;
+    public static ForgeConfigSpec.BooleanValue CS2_RADAR_RIGHT;
+    public static ForgeConfigSpec.DoubleValue CS2_RADAR_SIZE;
+    public static ForgeConfigSpec.DoubleValue CS2_RADAR_ZOOM;
+    public static ForgeConfigSpec.BooleanValue CS2_EFFECTS_HIGH;
+    public static ForgeConfigSpec.BooleanValue CS2_PING;
+    public static ForgeConfigSpec.BooleanValue CS2_RADIO;
     public static ForgeConfigSpec.DoubleValue HIT_MARKET_START_POSITION;
     public static ForgeConfigSpec.BooleanValue HEAD_SHOT_DEBUG_HITBOX;
     /** 瞄准镜镜内裁剪（目镜掩码）总开关。默认<b>开启</b>。 */
@@ -170,6 +194,59 @@ public class RenderConfig {
 
         builder.comment("The crosshair when holding a gun");
         CROSSHAIR_TYPE = builder.defineEnum("CrosshairType", CrosshairType.DOT_1);
+
+        // CS:GO's view_recoil_tracking (0.45, davidbdurst.com/blog/csknow_recoil.html). Nothing public gives CS2's
+        // own number; its convar list no longer has the entry.
+        builder.comment("In a CSGO match, how much of the recoil turns the picture. 1 = all of it, bullets then always",
+                "hit the middle. Bullets fly the same way with every value. 0.45 is the value of CS:GO.");
+        CS2_RECOIL_VIEW_SHARE = builder.defineInRange("Cs2RecoilViewShare", 0.45d, 0.0d, 1.0d);
+
+        builder.comment("In a CSGO match, whether the crosshair moves to where the next bullet goes");
+        CS2_CROSSHAIR_FOLLOWS_RECOIL = builder.define("Cs2CrosshairFollowsRecoil", true);
+
+        builder.comment("The crosshair in a CSGO match; the page for it is in the lobby. Lengths are in pixels of the GUI.");
+        CS2_CROSSHAIR_LENGTH = builder.defineInRange("Cs2CrosshairLength", Crosshair.DEFAULT.arm(), 0.0d, Crosshair.MOST_ARM);
+        CS2_CROSSHAIR_THICKNESS = builder.defineInRange("Cs2CrosshairThickness", Crosshair.DEFAULT.thick(), Crosshair.LEAST_THICK, Crosshair.MOST_THICK);
+        CS2_CROSSHAIR_GAP = builder.defineInRange("Cs2CrosshairGap", Crosshair.DEFAULT.gap(), 0.0d, Crosshair.MOST_GAP);
+        CS2_CROSSHAIR_OUTLINE = builder.defineInRange("Cs2CrosshairOutline", Crosshair.DEFAULT.outline(), 0.0d, Crosshair.MOST_OUTLINE);
+        builder.comment("Six hexadecimal digits: red, green, blue");
+        CS2_CROSSHAIR_COLOR = builder.define("Cs2CrosshairColor", "FFFFFF", value -> value instanceof String text && text.matches("[0-9a-fA-F]{6}"));
+        builder.comment("In percent");
+        CS2_CROSSHAIR_ALPHA = builder.defineInRange("Cs2CrosshairAlpha", Crosshair.DEFAULT.alpha(), Crosshair.LEAST_ALPHA, 100);
+        CS2_CROSSHAIR_DOT = builder.define("Cs2CrosshairDot", true);
+        CS2_CROSSHAIR_TOP = builder.define("Cs2CrosshairTop", true);
+        builder.comment("Whether it gets wider while the player moves or is in the air");
+        CS2_CROSSHAIR_OPENS = builder.define("Cs2CrosshairOpens", true);
+
+        builder.comment("In a CSGO match, how large the HUD and the menus are. 1 = as in CS2. The GUI scale of the game",
+                "has no influence on them.");
+        CS2_HUD_SIZE = builder.defineInRange("Cs2HudSize", 1.0d, 0.5d, 1.5d);
+
+        builder.comment("In a CSGO match, whether boss bars and the scoreboard at the right side that other plugins show are hidden.",
+                "Messages above the hotbar are always shown.");
+        CS2_HUD_HIDES_OTHERS = builder.define("Cs2HudHidesOthers", true);
+
+        builder.comment("In a CSGO match: CS2 = the radar of the match, and Xaero's minimap is not drawn until the match is over;",
+                "OWN_MINIMAP = the minimap mod stays and there is no radar; NONE = neither of them.");
+        CS2_RADAR = builder.defineEnum("Cs2Radar", Cs2Radar.CS2);
+
+        builder.comment("Whether the radar stands in the upper right corner. For minimap mods that stay in the left one.");
+        CS2_RADAR_RIGHT = builder.define("Cs2RadarRight", false);
+
+        builder.comment("How large the radar is, 1 = as in CS2");
+        CS2_RADAR_SIZE = builder.defineInRange("Cs2RadarSize", 1.0d, 0.7d, 1.3d);
+
+        builder.comment("How near the round radar shows the map, from 0.25 (about 57 blocks to the rim) to 1 (about 14 blocks). As cl_radar_scale in CS2.");
+        CS2_RADAR_ZOOM = builder.defineInRange("Cs2RadarZoom", 0.7d, 0.25d, 1.0d);
+
+        builder.comment("Smoke that drifts, embers and the dark smoke above a fire. Without them smokes are as dense and fires as large as with them.");
+        CS2_EFFECTS_HIGH = builder.define("Cs2EffectsHigh", true);
+
+        builder.comment("Whether the pings of teammates are shown in a CSGO match, and the key for them pings. Off, the key does there what it does in the game.");
+        CS2_PING = builder.define("Cs2Ping", true);
+
+        builder.comment("Whether the key of the radio opens the wheel with its lines in a CSGO match. What teammates say is always shown.");
+        CS2_RADIO = builder.define("Cs2Radio", true);
 
         builder.comment("The starting position of the hit marker");
         HIT_MARKET_START_POSITION = builder.defineInRange("HitMarketStartPosition", 4d, -1024d, 1024d);

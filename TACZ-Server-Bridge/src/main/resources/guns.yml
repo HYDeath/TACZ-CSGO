@@ -411,12 +411,18 @@ guns:
   cs2_wt:deagle-ca1d4ec251c4:
     customModelData: 2030
     displayName: '沙漠之鹰'
+  cs2_wt:cz75:
+    customModelData: 2107
+    displayName: 'CZ75 自动手枪'
   cs2_wt:deagle:
     customModelData: 2031
     displayName: '沙漠之鹰'
   cs2_wt:galilar-68d8461cc6af:
     customModelData: 2032
     displayName: '加利尔'
+  cs2_wt:g3sg1:
+    customModelData: 2108
+    displayName: 'G3SG1'
   cs2_wt:galilar:
     customModelData: 2033
     displayName: '加利尔'
@@ -462,6 +468,12 @@ guns:
   cs2_wt:usp-7085534e3136:
     customModelData: 2044
     displayName: 'USP 消音版'
+  cs2_wt:scar_20:
+    customModelData: 2109
+    displayName: 'SCAR-20'
+  cs2_wt:ssg08:
+    customModelData: 2110
+    displayName: 'SSG 08'
   cs2_wt:usp:
     customModelData: 2045
     displayName: 'USP 消音版'

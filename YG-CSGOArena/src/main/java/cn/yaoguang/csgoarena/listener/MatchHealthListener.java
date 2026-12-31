@@ -42,26 +42,24 @@ public final class MatchHealthListener implements Listener {
     }
 
     /**
-     * Restores every connected participant to full health at the next round
+     * Restores every connected team player to full health at the next round
      * boundary and returns team players (including dead-then-spectating and
      * reconnected ones) to Adventure mode so they rejoin the fight.
      */
     public void resetRoundHealth(RoomSession session) {
         session.participants().forEach((uuid, participant) -> {
-            if (participant.disconnected()) return;
-            boolean combatant = participant.team() != cn.yaoguang.csgoarena.domain.Team.SPECTATOR;
+            // Somebody who only watches keeps the health and size of the survival world.
+            if (participant.disconnected() || participant.team() == Team.SPECTATOR) return;
             Player player = plugin.getServer().getPlayer(uuid);
             if (player == null || !player.isOnline()) return;
             boolean collidable = session.def().rules().collision();
             player.getScheduler().runDelayed(plugin, task -> {
                 if (!player.isOnline()) return;
-                ArenaHealthScale.resetRound(player);
+                ArenaHealthScale.resetRound(player, session.def().rules());
                 ArenaBodyScale.resetRound(player);
-                if (combatant) {
-                    lockFood(player);
-                    ArenaRuntimeProtectionListener.lockPlayer(player);
-                    player.setCollidable(collidable);
-                }
+                lockFood(player);
+                ArenaRuntimeProtectionListener.lockPlayer(player);
+                player.setCollidable(collidable);
             }, null, 1L);
         });
     }

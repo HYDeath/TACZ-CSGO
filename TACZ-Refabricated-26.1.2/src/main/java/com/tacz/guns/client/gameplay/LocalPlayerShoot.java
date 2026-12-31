@@ -13,13 +13,19 @@ import com.tacz.guns.api.event.common.GunShootEvent;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
-import com.tacz.guns.cs2data.Cs2WeaponDefinition;
-import com.tacz.guns.cs2data.Cs2WeaponRegistry;
+import com.tacz.guns.client.bridge.GunNumbersClient;
+import com.tacz.guns.client.event.Cs2ViewRecoil;
 import com.tacz.guns.csgo.client.CsgoNametagHider;
+import com.tacz.guns.csgo.client.MatchShotGap;
+import com.tacz.guns.cs2data.Cs2Match;
+import com.tacz.guns.cs2data.Cs2WeaponDefinition;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
 import com.tacz.guns.client.sound.SoundPlayManager;
+import com.tacz.guns.csgo.client.CsgoSilencer;
+import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessagePlayerShoot;
+import com.tacz.guns.network.message.ClientMessageShotAim;
 import com.tacz.guns.resource.index.CommonGunIndex;
 import com.tacz.guns.resource.modifier.AttachmentCacheProperty;
 import com.tacz.guns.resource.modifier.custom.SilenceModifier;
@@ -29,7 +35,6 @@ import com.tacz.guns.resource.pojo.data.gun.ChargeType;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
 import com.tacz.guns.sound.SoundManager;
 import it.unimi.dsi.fastutil.Pair;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
@@ -47,10 +52,12 @@ public class LocalPlayerShoot {
     static final Predicate<IGunOperator> SHOOT_LOCKED_CONDITION = operator -> operator.getSynShootCoolDown() > 0;
     private final LocalPlayerDataHolder data;
     private final LocalPlayer player;
+    private final LocalPlayerAim aim;
 
-    public LocalPlayerShoot(LocalPlayerDataHolder data, LocalPlayer player) {
+    public LocalPlayerShoot(LocalPlayerDataHolder data, LocalPlayer player, LocalPlayerAim aim) {
         this.data = data;
         this.player = player;
+        this.aim = aim;
     }
 
     public boolean chargeShoot(boolean isCharging) {
@@ -192,7 +199,9 @@ public class LocalPlayerShoot {
     private @Nullable ShootResult preCheck(IGun iGun, IGunOperator gunOperator, ClientGunIndex gunIndex, ItemStack mainHandItem,
                                            GunDisplayInstance display, GunData gunData, boolean playDrySound) {
         if (com.tacz.guns.csgo.client.CsgoMatchHudState.freezeLocked()
-                || com.tacz.guns.client.input.BombPlantClient.isHolding()) {
+                || com.tacz.guns.client.input.BombPlantClient.isHolding()
+                || com.tacz.guns.csgo.client.CsgoSilencer.busy()
+                || com.tacz.guns.client.input.BombDefuseClient.handsBusy()) {
             return ShootResult.FORGE_EVENT_CANCEL;
         }
         // 按钮冷却时间未到，防止点击按钮后误触开火
@@ -212,7 +221,7 @@ public class LocalPlayerShoot {
         // 注意: 无 MOD 服务端不会把 DRAW_COOL_DOWN 同步驱动到 0, 该值保持默认 -1。
         // 用 > 0 判定 "仍在切枪中", 使未初始化的 -1 视为就绪(与 LocalPlayerDraw.resetData 的 > 0 语义一致),
         // 同时真实 MOD 服务端冷却到期回 0 时也照常放行。
-        if (gunOperator.getSynDrawCoolDown() > 0) {
+        if (gunOperator.getSynDrawCoolDown() > 0 || System.currentTimeMillis() < data.clientDeployEndTimestamp) {
             return ShootResult.IS_DRAWING;
         }
         // 检查是否正在拉栓（含客户端权威窗口：无 MOD 服务端不同步 getSynIsBolting，
@@ -242,7 +251,7 @@ public class LocalPlayerShoot {
         boolean hasAmmoInBarrel = iGun.hasBulletInBarrel(mainHandItem) && boltType != Bolt.OPEN_BOLT;
         // 是否还有子弹 (创造模式是否消耗背包备弹)
         boolean hasInventoryAmmo = iGun.hasInventoryAmmo(player, mainHandItem, gunOperator.needCheckAmmo()) || hasAmmoInBarrel;
-        int ammoCount = iGun.getCurrentAmmoCount(mainHandItem) + (hasAmmoInBarrel ? 1 : 0);
+        int ammoCount = roundsLeft(player, iGun, mainHandItem, iGun.getCurrentAmmoCount(mainHandItem) + (hasAmmoInBarrel ? 1 : 0));
         // 判断没有子弹的条件 (背包直读且包内没子弹 / 非背包直读且总子弹数 < 1)
         boolean noAmmo = useInventoryAmmo && !hasInventoryAmmo ||
                 !useInventoryAmmo && ammoCount < 1;
@@ -271,20 +280,38 @@ public class LocalPlayerShoot {
         return null;
     }
 
+    /** Two guns of the same kind. The server names a gun with its first shot, so one without a name may be the same. */
+    private static boolean otherItem(String instance, ItemStack held) {
+        String now = LocalPlayerDataHolder.readGunInstanceId(held);
+        return instance != null && now != null && !instance.equals(now);
+    }
+
     private void doShoot(GunDisplayInstance display, IGun iGun, ItemStack mainHandItem, GunData gunData, long delay, float chargeProgress) {
         FireMode fireMode = iGun.getFireMode(mainHandItem);
         Bolt boltType = gunData.getBolt();
         // 获取余弹数
         boolean consumeAmmo = IGunOperator.fromLivingEntity(player).consumesAmmoOrNot();
         boolean hasAmmoInBarrel = iGun.hasBulletInBarrel(mainHandItem) && boltType != Bolt.OPEN_BOLT;
-        int ammoCount = consumeAmmo ? iGun.getCurrentAmmoCount(mainHandItem) + (hasAmmoInBarrel ? 1 : 0) : Integer.MAX_VALUE;
+        int ammoCount = consumeAmmo ? roundsLeft(player, iGun, mainHandItem,
+                iGun.getCurrentAmmoCount(mainHandItem) + (hasAmmoInBarrel ? 1 : 0)) : Integer.MAX_VALUE;
+        // 比赛里的三连发按 CS2 的节奏，而且每一发都要告诉服务端：它收到几个包就打几发。
+        Identifier gunId = iGun.getGunId(mainHandItem);
+        Cs2WeaponDefinition cs2 = Cs2Match.weapon(gunId);
+        boolean cs2Burst = fireMode == FireMode.BURST && cs2 != null && cs2.burstShots > 0;
+        // Outside of matches the plugin counts the same way; a server with the mod makes the whole burst of the first packet.
+        boolean eachRound = cs2Burst || fireMode == FireMode.BURST && !CsgoNametagHider.matchActive() && GunNumbersClient.heard();
         // 连发射击间隔
-        long period = fireMode == FireMode.BURST ? gunData.getBurstShootInterval() : 1;
+        long period = cs2Burst ? Math.round(cs2.burstGapSeconds * 1000.0)
+                : fireMode == FireMode.BURST ? gunData.getBurstShootInterval() : 1;
         // 最大连发数
-        final int maxCount = Math.min(ammoCount, fireMode == FireMode.BURST ? gunData.getBurstData().getCount() : 1);
+        final int maxCount = Math.min(ammoCount, cs2Burst ? cs2.burstShots
+                : fireMode == FireMode.BURST ? gunData.getBurstData().getCount() : 1);
         // 连发计数器
         AtomicInteger count = new AtomicInteger(0);
         AtomicReference<ScheduledFuture<?>> futureRef = new AtomicReference<>();
+        long firstShotTime = System.currentTimeMillis() + delay;
+        long gap = shotInterval(iGun, mainHandItem, gunData);
+        String burstInstance = LocalPlayerDataHolder.readGunInstanceId(mainHandItem);
         Runnable shootTask = () -> {
 
             if (count.get() == 0) {
@@ -311,6 +338,20 @@ public class LocalPlayerShoot {
                 return;
             }
 
+            long sentAt = -1L;
+            if (eachRound && count.get() > 0) {
+                // 换了枪，剩下的几发就不打了。
+                ItemStack held = player.getMainHandItem();
+                if (!(held.getItem() instanceof IGun heldGun) || !gunId.equals(heldGun.getGunId(held))
+                        || !cs2Burst && (heldGun.getFireMode(held) != FireMode.BURST || otherItem(burstInstance, held))) {
+                    cancelScheduledShot(futureRef);
+                    return;
+                }
+                sentAt = System.currentTimeMillis();
+                ClientMessageShotAim.send(player);
+                NetworkHandler.sendToServer(new ClientMessagePlayerShoot(sentAt - data.clientBaseTimestamp, chargeProgress));
+                if (consumeAmmo) countRound(iGun, held, boltType);
+            }
             // 以下逻辑只需要执行一次
             if (count.get() == 0) {
                 // 如果状态锁正在准备锁定，且不是开火的状态锁，则不允许开火(主要用于防止切枪后开火动作覆盖切枪动作)
@@ -321,9 +362,13 @@ public class LocalPlayerShoot {
                 }
                 // 记录新的开火时间戳
                 data.clientLastShootTimestamp = data.clientShootTimestamp;
-                data.clientShootTimestamp = System.currentTimeMillis();
+                data.clientShootTimestamp = sentAt = System.currentTimeMillis();
+                data.clientBurstMillis = cs2Burst ? cs2.cycleTimeMillis(true) : 0L;
+                MatchShotGap.fired(mainHandItem, sentAt, sentAt + Math.max(gap, data.clientBurstMillis));
                 // 发送开火的数据包，通知服务器
-                ClientPlayNetworking.send(new ClientMessagePlayerShoot(data.clientShootTimestamp - data.clientBaseTimestamp, chargeProgress));
+                ClientMessageShotAim.send(player);
+                NetworkHandler.sendToServer(new ClientMessagePlayerShoot(data.clientShootTimestamp - data.clientBaseTimestamp, chargeProgress));
+                if (consumeAmmo) countRound(iGun, mainHandItem, boltType);
                 YsmActionBridge.mark(player, "fire", Math.max(150L, delay));
             }
 
@@ -334,9 +379,19 @@ public class LocalPlayerShoot {
             // 造成动画不协调（动作卡顿/合并）。
             // 修复：若已在主线程，直接执行（与参考版 1.20.1 语义一致）；若在调度线程，
             // 仍走 submitAsync 确保线程安全（避免状态机/声音 CME）。
+            // 帧数低或卡顿时，连发的几发会在同一帧里执行，所以把各自该击发的时刻带过去，后坐力才不会互相顶掉。
+            long fireTime = firstShotTime + count.get() * period;
+            boolean firstRound = count.get() == 0;
+            long shotAt = sentAt;
             Runnable animWork = () -> {
+                if (cs2 != null && shotAt >= 0L) {
+                    String instance = LocalPlayerDataHolder.readGunInstanceId(mainHandItem);
+                    Cs2ViewRecoil.shot(gunId, instance == null ? gunId.toString() : instance, shotAt - data.clientBaseTimestamp,
+                            data.clientBaseTimestamp, data.clientIsAiming, cs2Burst, CsgoSilencer.off(mainHandItem), player.isCrouching());
+                }
+                if (firstRound) aim.unscopeAfterShot(mainHandItem);
                 // 触发击发事件
-                var event = new GunFireEvent(player, mainHandItem, LogicalSide.CLIENT);
+                var event = new GunFireEvent(player, mainHandItem, LogicalSide.CLIENT, fireTime);
                 GunFireEvent.CALLBACK.invoker().post(event);
                 boolean fire = !event.isCanceled();
                 if (fire) {
@@ -349,7 +404,9 @@ public class LocalPlayerShoot {
                     final boolean useSilenceSound = this.useSilenceSound();
                     // 开火需要打断检视
                     SoundPlayManager.stopPlayGunSound(display, SoundManager.INSPECT_SOUND);
-                    if (useSilenceSound) {
+                    if (cs2 != null && cs2.silenced) {
+                        SoundPlayManager.playMatchShot(player, display, gunId, cs2.usesSecondaryWhenSilenced() && CsgoSilencer.off(mainHandItem));
+                    } else if (useSilenceSound) {
                         SoundPlayManager.playSilenceSound(player, display, gunData);
                     } else {
                         SoundPlayManager.playShootSound(player, display, gunData);
@@ -383,6 +440,25 @@ public class LocalPlayerShoot {
         }
     }
 
+    /**
+     * The rounds of a gun in a match without the shots the server has not answered yet. A gun that is loaded
+     * shell by shell is left out: a shell and a shot can arrive together, and its pace gives the answer time.
+     */
+    public static int roundsLeft(LocalPlayer player, IGun iGun, ItemStack stack, int rounds) {
+        Identifier gunId = iGun.getGunId(stack);
+        Cs2WeaponDefinition cs2 = Cs2Match.weapon(gunId);
+        return cs2 == null || cs2.singleShell ? rounds
+                : RoundsInFlight.HELD.left(gunId, player.getInventory().getSelectedSlot(), rounds, System.currentTimeMillis());
+    }
+
+    private void countRound(IGun iGun, ItemStack stack, Bolt boltType) {
+        Identifier gunId = iGun.getGunId(stack);
+        if (Cs2Match.weapon(gunId) == null) return;
+        RoundsInFlight.HELD.fired(gunId, player.getInventory().getSelectedSlot(),
+                iGun.getCurrentAmmoCount(stack) + (iGun.hasBulletInBarrel(stack) && boltType != Bolt.OPEN_BOLT ? 1 : 0),
+                System.currentTimeMillis());
+    }
+
     private static void cancelScheduledShot(AtomicReference<ScheduledFuture<?>> futureRef) {
         ScheduledFuture<?> future = futureRef.get();
         if (future != null) {
@@ -399,9 +475,21 @@ public class LocalPlayerShoot {
         return false;
     }
 
+    /** Until the gun can fire. */
     private long getCoolDown(IGun iGun, ItemStack mainHandItem, GunData gunData) {
+        return Math.max(sinceShot(iGun, mainHandItem, gunData), MatchShotGap.left(mainHandItem, System.currentTimeMillis()));
+    }
+
+    /** What is left of the last shot since the gun was drawn. The animations ask for this one. */
+    private long sinceShot(IGun iGun, ItemStack mainHandItem, GunData gunData) {
+        long interval = shotInterval(iGun, mainHandItem, gunData);
+        if (Cs2Match.weapon(iGun.getGunId(mainHandItem)) != null) interval = Math.max(interval, data.clientBurstMillis);
+        return Math.max(interval - (System.currentTimeMillis() - data.clientShootTimestamp), 0L);
+    }
+
+    /** Time from one shot to the next, a burst that is still running not counted. */
+    private long shotInterval(IGun iGun, ItemStack mainHandItem, GunData gunData) {
         FireMode fireMode = iGun.getFireMode(mainHandItem);
-        long elapsed = System.currentTimeMillis() - data.clientShootTimestamp;
         long interval;
         if (fireMode == FireMode.BURST) {
             interval = (long) (gunData.getBurstData().getMinInterval() * 1000f);
@@ -418,20 +506,15 @@ public class LocalPlayerShoot {
             long boltMillis = (long) (gunData.getBoltActionTime() * 1000f);
             if (boltMillis > interval) interval = boltMillis;
         }
-        if (CsgoNametagHider.matchActive()) {
-            Cs2WeaponDefinition cs2 = Cs2WeaponRegistry.get().resolveGun(iGun.getGunId(mainHandItem).toString());
-            if (cs2 != null && cs2.cycleTimeMillis() > 0L) {
-                interval = Math.max(interval, Math.max(1L, cs2.cycleTimeMillis() - 50L));
-            }
-        }
-        return Math.max(interval - elapsed, 0);
+        // 比赛里射速只看 CS2：服务端按 cycle time 收子弹，抢快的那一发会被丢掉（有枪声没子弹）。
+        Cs2WeaponDefinition cs2 = Cs2Match.weapon(iGun.getGunId(mainHandItem));
+        return cs2 != null ? cs2.cycleTimeMillis(fireMode == FireMode.BURST) : interval;
     }
 
     private boolean canInterruptArenaShellReload(IGun iGun, ItemStack stack) {
-        if (!CsgoNametagHider.matchActive()) return false;
         if (iGun.getCurrentAmmoCount(stack) <= 0 && !iGun.hasBulletInBarrel(stack)) return false;
-        Cs2WeaponDefinition cs2 = Cs2WeaponRegistry.get().resolveGun(iGun.getGunId(stack).toString());
-        return cs2 != null && ("nova".equals(cs2.id) || "xm1014".equals(cs2.id));
+        Cs2WeaponDefinition cs2 = Cs2Match.weapon(iGun.getGunId(stack));
+        return cs2 != null && cs2.singleShell;
     }
 
     public long getClientShootCoolDown() {
@@ -442,6 +525,6 @@ public class LocalPlayerShoot {
         }
         Identifier gunId = iGun.getGunId(mainHandItem);
         Optional<CommonGunIndex> gunIndexOptional = TimelessAPI.getCommonGunIndex(gunId);
-        return gunIndexOptional.map(commonGunIndex -> getCoolDown(iGun, mainHandItem, commonGunIndex.getGunData())).orElse(-1L);
+        return gunIndexOptional.map(commonGunIndex -> sinceShot(iGun, mainHandItem, commonGunIndex.getGunData())).orElse(-1L);
     }
 }

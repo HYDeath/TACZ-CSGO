@@ -7,7 +7,7 @@
     20
   ],
   "bolt": "manual_action",
-  "rpm": 400,
+  "rpm": 120,
   "bullet": {
     "life": 1.1,
     "bullet_amount": 1,

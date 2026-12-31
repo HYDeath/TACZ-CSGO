@@ -189,10 +189,19 @@ public final class ProxyGunFactory {
         }
     }
 
+    /** In a match every gun has its own reserve, also when two guns fire the same ammo. */
+    public static final String AMMO_GUN_TAG = "ForGun";
+
     public static ItemStack createAmmo(String ammoId, int count) {
+        return createAmmo(ammoId, count, null);
+    }
+
+    /** @param gunId the only gun these rounds are for, or null for every gun with this ammo */
+    public static ItemStack createAmmo(String ammoId, int count, String gunId) {
         try {
             String snbt = "{TaczBridgeProxy:1b," + PROXY_TYPE_TAG + ":\"" + TYPE_AMMO
-                    + "\",AmmoId:\"" + escapeSnbt(ammoId) + "\"}";
+                    + "\",AmmoId:\"" + escapeSnbt(ammoId) + "\""
+                    + (gunId == null ? "" : "," + AMMO_GUN_TAG + ":\"" + escapeSnbt(gunId) + "\"") + "}";
             ItemStack item = deserializeFromJson(buildBaseItemJson(snbt, count, null));
             applyDisplayName(item, readableProxyName(TYPE_AMMO, ammoId));
             return item;
@@ -217,6 +226,19 @@ public final class ProxyGunFactory {
         customData.append("}");
         return "{count:1,id:\"tacz:attachment\",components:{\"minecraft:custom_data\":"
                 + customData + "}}";
+    }
+
+    /** @return the same attachment with this colour of its laser */
+    public static String withLaserColor(String itemSnbt, int color) {
+        String bare = itemSnbt.replaceAll(",LaserColor:-?\\d+", "").replaceAll("LaserColor:-?\\d+,", "");
+        int id = bare.indexOf(ATTACHMENT_ID_TAG + ":");
+        return id < 0 ? itemSnbt : bare.substring(0, id) + "LaserColor:" + (color & 0xFFFFFF) + "," + bare.substring(id);
+    }
+
+    /** @return the colour somebody chose, or -1 */
+    public static int laserColor(String itemSnbt) {
+        var found = java.util.regex.Pattern.compile("LaserColor:(-?\\d+)").matcher(itemSnbt == null ? "" : itemSnbt);
+        return found.find() ? (int) Long.parseLong(found.group(1)) & 0xFFFFFF : -1;
     }
 
     public static String attachmentKey(AttachmentMetadataStore.Type type) {
@@ -525,7 +547,6 @@ public final class ProxyGunFactory {
         JsonObject item = new JsonObject();
         item.addProperty("id", "minecraft:paper");
         item.addProperty("count", clampCount(count));
-        item.addProperty("DataVersion", 4790);
         item.add("components", components);
         return item;
     }
@@ -534,8 +555,14 @@ public final class ProxyGunFactory {
         return Math.max(1, Math.min(64, count));
     }
 
-    /** Delegates to Paper's {@code UnsafeValues.deserializeItemFromJson}. */
+    /**
+     * Delegates to Paper's {@code UnsafeValues.deserializeItemFromJson}. The item is written the way this server
+     * writes its own: with the version of an older one every item went through the upgrade of old worlds, and
+     * the first of them after a start held its region up for seconds.
+     */
+    @SuppressWarnings("deprecation")
     private static ItemStack deserializeFromJson(JsonObject json) {
+        json.addProperty("DataVersion", Bukkit.getUnsafe().getDataVersion());
         return Bukkit.getUnsafe().deserializeItemFromJson(json);
     }
 

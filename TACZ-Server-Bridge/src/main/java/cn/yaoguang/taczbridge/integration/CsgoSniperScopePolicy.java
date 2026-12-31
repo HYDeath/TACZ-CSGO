@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 
 /**
- * CSGO Arena shop/loadout only: snipers need their pack scope written onto the
+ * CSGO Arena shop/loadout only: snipers, the AUG and the SG 553 need their scope written onto the
  * proxy gun. VanillaProxyGun and Bridge-rebuilt guns ignore pack
  * {@code builtin_attachments}, so a bare AWP cannot zoom.
  *
@@ -19,6 +19,10 @@ public final class CsgoSniperScopePolicy {
     /** Pack builtin when attachments.yml has no compatible SCOPE (cs2_wt AWP). */
     static final Map<String, String> FALLBACK = Map.of(
             "cs2_wt:awp", "cs2_wt:scope_awp");
+    /** In CS2 these two have a sight of their own; their models bring only iron sights. */
+    static final Map<String, String> SIGHT = Map.of(
+            "lradd:aug", "tacz:scope_aug_default",
+            "lradd:sg553", "tacz:scope_acog_ta31");
 
     public interface Catalog {
         @Nullable String firstCompatibleScope(String gunId);
@@ -33,8 +37,10 @@ public final class CsgoSniperScopePolicy {
     }
 
     public static @Nullable String scopeId(String gunId, @Nullable Catalog catalog) {
-        if (!isSniper(gunId)) return null;
         String normalized = GunIdResolver.normalize(gunId);
+        String sight = SIGHT.get(normalized);
+        if (sight != null) return sight;
+        if (!isSniper(gunId)) return null;
         if (normalized.isEmpty()) return null;
         if (catalog != null) {
             String compatible = catalog.firstCompatibleScope(normalized);

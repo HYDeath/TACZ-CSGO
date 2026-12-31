@@ -13,7 +13,6 @@ import net.fabricmc.api.Environment;
 import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import cn.sh1rocu.tacz.api.network.PacketType;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
@@ -76,14 +75,7 @@ public class ServerMessageSyncGunPack implements FabricPacket {
 
     @Environment(EnvType.CLIENT)
     public void handle(LocalPlayer player, PacketSender responseSender) {
-        // Network delivery need not be on the client event loop. Cache installation, index rebuilding,
-        // and optional recipe-viewer registration all touch client-owned state, so keep their order
-        // together on Minecraft's executor.
-        Minecraft.getInstance().execute(() -> {
-            boolean remoteConnection = player.connection.getConnection() != null
-                    && !player.connection.getConnection().isMemoryConnection();
-            doSync(this, remoteConnection);
-        });
+        OnClient.run(this, player);
     }
 
 
@@ -92,7 +84,7 @@ public class ServerMessageSyncGunPack implements FabricPacket {
     }
 
     @Environment(EnvType.CLIENT)
-    private static void doSync(ServerMessageSyncGunPack message, boolean remoteConnection) {
+    static void doSync(ServerMessageSyncGunPack message, boolean remoteConnection) {
         if (remoteConnection) {
             CommonAssetsManager.clearInstance();
         }

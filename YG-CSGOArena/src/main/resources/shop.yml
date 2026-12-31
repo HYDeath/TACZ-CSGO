@@ -1,18 +1,18 @@
 # CS:GO 战局商店 — 仅 CS2 枪包 / 刀包 / CS2 投掷物
-# catalog-version 低于插件内置版本时会覆盖本文件。自定义前请先备份。
-catalog-version: 7
+# 插件升级时会换成新版文件：你改过、加过、删过的都保留，旧文件留作 shop.yml.bak。不要改 catalog-version。
+catalog-version: 13
 
-# 战局内只发放这些 TACZ 命名空间。原版 tacz: 与其他枪包会被忽略。
+# 战局内只发放这些 TACZ 命名空间。原版 tacz:（M249 除外）与其他枪包会被忽略。
 allow-namespaces:
   - cs2guns
   - cs2knife
   - cs2_wt
   - lrtactical
   - x27
-  - lradd      # P250 / FAMAS / AUG / SG 553 / P90
+  - lradd      # P250 / FAMAS / AUG / SG 553 / P90 / PP-野牛
   - zyadd      # UMP-45 / MP5
 
-# 冻结阶段热键栏打开物（仅加入战局后发放，战斗开始后收回）
+# 冻结阶段热键栏打开物（只发给没有装对战客户端的玩家，战斗开始后收回；装了客户端的按 B 键）
 open-item:
   enabled: true
   material: EMERALD
@@ -61,17 +61,20 @@ weapons:
       displayName: "P250"
       price: 300
     - gunId: cs2guns:deagle_fire
-      displayName: "Desert Eagle 火焰"
+      displayName: "沙漠之鹰 火焰"
       price: 700
     - gunId: cs2guns:deagle_zongheng
-      displayName: "Desert Eagle 纵横"
+      displayName: "沙漠之鹰 纵横"
       price: 700
     - gunId: cs2guns:deagle_jumang
-      displayName: "Desert Eagle 巨蟒"
+      displayName: "沙漠之鹰 巨蟒"
       price: 700
     - gunId: cs2_wt:deagle
-      displayName: "Desert Eagle"
+      displayName: "沙漠之鹰"
       price: 700
+    - gunId: cs2_wt:cz75
+      displayName: "CZ75 自动手枪"
+      price: 500
 
   RIFLE:
     - gunId: cs2guns:ak47_red
@@ -91,7 +94,7 @@ weapons:
       price: 2700
       team: T
     - gunId: cs2_wt:galilar
-      displayName: "Galil AR"
+      displayName: "加利尔 AR"
       price: 1800
       team: T
     - gunId: lradd:sg553
@@ -103,11 +106,11 @@ weapons:
       price: 1950
       team: CT
     - gunId: cs2guns:m4a4_fcjy
-      displayName: "M4A4 飞翠流玉"
+      displayName: "M4A4 反冲精英"
       price: 2900
       team: CT
     - gunId: cs2guns:m4a4_fswj
-      displayName: "M4A4 福寿万疆"
+      displayName: "M4A4 辐射危机"
       price: 2900
       team: CT
     - gunId: cs2guns:m4a4_paoxiao
@@ -119,7 +122,7 @@ weapons:
       price: 2900
       team: CT
     - gunId: cs2guns:m4a1s_taix
-      displayName: "M4A1-S 太希"
+      displayName: "M4A1-S 苔藓石英"
       price: 2900
       team: CT
     - gunId: cs2_wt:m4a1
@@ -147,6 +150,17 @@ weapons:
     - gunId: cs2_wt:awp
       displayName: "AWP"
       price: 4750
+    - gunId: cs2_wt:ssg08
+      displayName: "SSG 08"
+      price: 1700
+    - gunId: cs2_wt:g3sg1
+      displayName: "G3SG1"
+      price: 5000
+      team: T
+    - gunId: cs2_wt:scar_20
+      displayName: "SCAR-20"
+      price: 5000
+      team: CT
 
   SMG:
     - gunId: cs2_wt:mac10
@@ -164,11 +178,18 @@ weapons:
       displayName: "UMP-45 渐变"
       price: 1200
     - gunId: zyadd:mp5_tanyuan
-      displayName: "MP5-SD 碳元"
+      displayName: "MP5-SD 探员"
       price: 1400
     - gunId: lradd:p90
       displayName: "P90"
       price: 2350
+    - gunId: lradd:pp19
+      displayName: "PP-野牛"
+      price: 1300
+    # CS2 把机枪和冲锋枪放在同一栏。原版 tacz: 里只有这一把能卖。
+    - gunId: tacz:m249
+      displayName: "M249"
+      price: 5200
 
   SHOTGUN:
     - gunId: cs2_wt:nova
@@ -192,21 +213,35 @@ weapons:
       price: 300
       limit-per-round: 1
     - gunId: lrtactical:flash_grenade
-      displayName: "闪光弹"
+      displayName: "闪光震撼弹"
       price: 200
       limit-per-round: 2
     - gunId: lrtactical:smoke_grenade
       displayName: "烟雾弹"
       price: 300
       limit-per-round: 1
+    - gunId: lrtactical:molotov
+      displayName: "燃烧瓶"
+      price: 400
+      limit-per-round: 1
+      team: T
+    - gunId: lrtactical:incendiary_grenade
+      displayName: "燃烧弹"
+      price: 500
+      limit-per-round: 1
+      team: CT
+    - gunId: lrtactical:decoy_grenade
+      displayName: "诱饵手雷"
+      price: 50
+      limit-per-round: 1
 
   GEAR:
     - gunId: KEVLAR
-      displayName: "凯夫拉护甲"
+      displayName: "防弹背心"
       price: 650
     # 已穿护甲时只补头盔的差价（1000 - 650 = 350）
     - gunId: KEVLAR_HELMET
-      displayName: "凯夫拉+头盔"
+      displayName: "防弹衣和头盔"
       price: 1000
     - gunId: DEFUSE_KIT
       displayName: "拆弹器"
@@ -214,18 +249,18 @@ weapons:
       team: CT
       limit-per-round: 1
     - gunId: x27:zeusx27
-      displayName: "电击枪 Zeus x27"
+      displayName: "宙斯 x27"
       price: 200
-      limit-per-round: 1
+      limit-per-round: 5
 
-  # 刀具免费。购买后替换默认小刀（T/CT 小刀消失）。
+  # 刀具免费。购买后替换默认小刀（默认小刀消失）。
   KNIFE:
     - gunId: cs2knife:t_knife
-      displayName: "T 默认小刀"
+      displayName: "潜伏者默认小刀"
       price: 0
       team: T
     - gunId: cs2knife:ct_knife
-      displayName: "CT 默认小刀"
+      displayName: "保卫者默认小刀"
       price: 0
       team: CT
     - gunId: cs2knife:butterfly_knife
@@ -247,7 +282,7 @@ weapons:
       displayName: "蝴蝶刀 伽玛多普勒"
       price: 0
     - gunId: cs2knife:butterfly_knife_graphene
-      displayName: "蝴蝶刀 石墨烯"
+      displayName: "蝴蝶刀 渐变"
       price: 0
     - gunId: cs2knife:butterfly_knife_lore
       displayName: "蝴蝶刀 传说"
@@ -259,13 +294,13 @@ weapons:
       displayName: "蝴蝶刀 屠杀"
       price: 0
     - gunId: cs2knife:butterfly_knife_sp
-      displayName: "蝴蝶刀 表面淬火"
+      displayName: "蝴蝶刀 纯红"
       price: 0
     - gunId: cs2knife:butterfly_knife_water
       displayName: "蝴蝶刀 水面"
       price: 0
     - gunId: cs2knife:butterfly_knife_web
-      displayName: "蝴蝶刀 深红之网"
+      displayName: "蝴蝶刀 狩猎网格"
       price: 0
     - gunId: cs2knife:karambit
       displayName: "爪刀"
@@ -283,7 +318,7 @@ weapons:
       displayName: "M9 刺刀"
       price: 0
     - gunId: cs2knife:m9_dammadoppler_special
-      displayName: "M9 大马多普勒"
+      displayName: "M9 伽玛多普勒"
       price: 0
     - gunId: cs2knife:m9_jianbian
       displayName: "M9 渐变"
@@ -292,7 +327,7 @@ weapons:
       displayName: "M9 锈蚀"
       price: 0
     - gunId: cs2knife:m9_wet
-      displayName: "M9 潮湿"
+      displayName: "M9 深红之网"
       price: 0
 
 default-loadout:

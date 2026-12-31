@@ -7,6 +7,8 @@ public final class Cs2Flashbang {
     public static final double MAX_RADIUS = 28.5;
     public static final double FACE_DOT = 0.707;
     public static final double BACK_MAX_BLOCKS = 6.0;
+    /** Looking away shortens a flash to about a fifth; it never makes it disappear. */
+    public static final double BACK_FACTOR = 0.2;
     public static final double K_MIN = 0.05;
     public static final double HOLD_K_MIN = 0.25;
     public static final double HOLD_MAX_SECONDS = 3.5;
@@ -55,8 +57,8 @@ public final class Cs2Flashbang {
         }
         if (dot >= FACE_DOT) return 1.0;
         if (dot >= 0.0) return 0.2 + 0.8 * (dot / FACE_DOT);
-        if (distance < BACK_MAX_BLOCKS) return 0.35 * (1.0 - distance / BACK_MAX_BLOCKS);
-        return 0.0;
+        double close = distance < BACK_MAX_BLOCKS ? 0.35 * (1.0 - distance / BACK_MAX_BLOCKS) : 0.0;
+        return Math.max(BACK_FACTOR, close);
     }
 
     /**

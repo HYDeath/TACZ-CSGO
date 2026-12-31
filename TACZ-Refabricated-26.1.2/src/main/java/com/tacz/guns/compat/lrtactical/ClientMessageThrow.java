@@ -3,10 +3,16 @@ package com.tacz.guns.compat.lrtactical;
 import cn.sh1rocu.tacz.api.network.FabricPacket;
 import cn.sh1rocu.tacz.api.network.PacketType;
 import com.tacz.guns.GunMod;
+import com.tacz.guns.resource.CommonAssetsManager;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.UseCooldown;
+
+import java.util.Optional;
 
 /**
  * C2S — 客户端在{@link ThrowableCompatItem#releaseUsing}（client-side 分支）时
@@ -89,9 +95,32 @@ public final class ClientMessageThrow implements FabricPacket {
     public PacketType<?> getType() { return TYPE; }
 
     /**
-     * 在有 MOD 的服务端上，{@link ThrowableCompatItem#releaseUsing} 服务端分支
-     * 已经调用了 {@link ThrowableCompatRuntime#throwItem}，实体已生成；
-     * 这里做 no-op，避免重复投掷。
+     * Singleplayer and Fabric servers: the grenade flies from here. The click is taken before the game would use
+     * the item, so nothing else on the server ever hears of the throw. Damage, radius and fuse are the server's own.
      */
-    public void handle(ServerPlayer player, PacketSender responseSender) {}
+    public void handle(ServerPlayer player, PacketSender responseSender) {
+        ItemStack stack = player.getMainHandItem();
+        ThrowableCompatData index = stack.getItem() instanceof ThrowableCompatItem item
+                && throwableId.equals(String.valueOf(item.getThrowableId(stack)))
+                ? CommonAssetsManager.get().getThrowableIndex(item.getThrowableId(stack)) : null;
+        if (index == null || player.isSpectator() || !player.isAlive() || coolingDown(player, stack, index)
+                || !Float.isFinite(speed) || !Float.isFinite(xRot) || !Float.isFinite(yRot)) {
+            // The client has already taken one out of its hand.
+            player.inventoryMenu.sendAllDataToRemote();
+            return;
+        }
+        ThrowableCompatRuntime.throwItem(player, stack, index, 0, Math.clamp(speed, ThrowForce.RIGHT * 0.5f, ThrowForce.LEFT),
+                Math.clamp(xRot, -90.0f, 90.0f), yRot);
+    }
+
+    /** The client counts in milliseconds and may be ahead of a slow server: a quarter of the time is let pass. */
+    private static boolean coolingDown(ServerPlayer player, ItemStack stack, ThrowableCompatData index) {
+        ItemStack asked = stack;
+        if (index.data().cooldownCategory() != null) {
+            // The cooldown is kept under the category, and the game looks it up by what the stack says about itself.
+            asked = stack.copyWithCount(1);
+            asked.set(DataComponents.USE_COOLDOWN, new UseCooldown(1.0f, Optional.of(index.data().cooldownCategory())));
+        }
+        return player.getCooldowns().getCooldownPercent(asked, 0.0f) > 0.25f;
+    }
 }

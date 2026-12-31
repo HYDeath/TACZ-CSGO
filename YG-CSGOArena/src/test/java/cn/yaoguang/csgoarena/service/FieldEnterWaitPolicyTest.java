@@ -14,4 +14,9 @@ class FieldEnterWaitPolicyTest {
         assertTrue(FieldEnterWaitPolicy.attemptAllowed(FieldEnterWaitPolicy.MAX_ATTEMPTS));
         assertFalse(FieldEnterWaitPolicy.attemptAllowed(FieldEnterWaitPolicy.MAX_ATTEMPTS + 1));
     }
+
+    @Test
+    void leavingOutlastsASaveThatTakesSeconds() {
+        assertTrue(FieldEnterWaitPolicy.LEAVE_ATTEMPTS * FieldEnterWaitPolicy.RETRY_TICKS >= 30 * 20L);
+    }
 }

@@ -23,13 +23,16 @@ import java.util.Set;
 public final class ArenaPlayerLifecycleService {
     public enum ExitReason {
         PLAYER_LEAVE, DISCONNECT_TIMEOUT, RECONNECT_REJECTED, MATCH_FINISHED,
-        ROOM_CLOSED, PLUGIN_DISABLE, START_ABORTED, RECOVERY_ON_JOIN, LEFT_SITE
+        ROOM_CLOSED, PLUGIN_DISABLE, START_ABORTED, RECOVERY_ON_JOIN, LEFT_SITE, ENTRY_FAILED
     }
 
     private final CsgoArenaPlugin plugin;
     private final RoomRegistry rooms;
     private final InventorySnapshotStore snapshots;
     private final Set<UUID> transitions = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> closingScreens = ConcurrentHashMap.newKeySet();
+    /** They want to go, but their inventory is still on its way. */
+    private final Set<UUID> leaving = ConcurrentHashMap.newKeySet();
     private volatile LoadoutManager loadout;
     private volatile OverlayHudSuppressor overlayHud;
     private volatile InventoryLeaseService inventoryLease;
@@ -138,6 +141,10 @@ public final class ArenaPlayerLifecycleService {
                         }, () -> result.complete(false)));
                 return;
             }
+            if (!closeScreen(player)) {
+                result.complete(false);
+                return;
+            }
             if (JournalReusePolicy.refuseKitCapture(false, inventoryLooksLikeArenaKit(player))) {
                 plugin.getLogger().warning("[Arena] Refusing to snapshot arena kit for "
                         + player.getName() + "; reactivating last survival history");
@@ -170,15 +177,19 @@ public final class ArenaPlayerLifecycleService {
     public CompletableFuture<Boolean> exit(Player player, RoomSession session, ExitReason reason) {
         UUID playerId = player.getUniqueId();
         if (!snapshots.hasActiveSnapshot(playerId) && !snapshots.needsRestore(playerId) && !snapshots.hasPending(playerId)) {
-            if (session != null) session.removeParticipant(playerId);
+            // Whoever has only waited or watched never handed anything in.
+            boolean played = session != null && session.hasEnteredField(playerId);
+            removeFrom(session, playerId);
             if (inventoryLease != null) inventoryLease.leaveZone(playerId, InventoryLeasePort.CSGO_OWNER);
             player.getScheduler().run(plugin, task -> {
                 if (loadout != null && player.isOnline()) loadout.clearLoadoutNow(player);
                 boolean restored = foreignProbe != null && foreignProbe.restoreParkedPacks(player);
-                plugin.getLogger().warning("[Arena] Exit without CSGO journal for " + player.getName()
+                if (played || restored) plugin.getLogger().warning("[Arena] Exit without CSGO journal for " + player.getName()
                         + " reason=" + reason + " foreignRestore=" + restored
                         + (foreignProbe == null ? "" : " parked=" + foreignProbe.describeParked(player)));
-                applyHomeAnchor(player).whenComplete((ok, err) -> finishVisualExit(player));
+                // The teleport answers on another thread; the last steps change the player.
+                applyHomeAnchor(player).whenComplete((ok, err) ->
+                        onPlayer(player, last -> finishVisualExit(player), () -> abandonLobby(playerId)));
             }, null);
             return CompletableFuture.completedFuture(true);
         }
@@ -187,8 +198,15 @@ public final class ArenaPlayerLifecycleService {
             plugin.getLogger().warning("[Arena] Exit waiting on in-flight transition for "
                     + player.getName() + " reason=" + reason);
             snapshots.markRestorePending(playerId);
-            return retryWhenTransitionIdle(player, 1, RestoreRetryPolicy.MAX_ATTEMPTS,
-                    () -> exit(player, session, reason));
+            leaving.add(playerId);
+            CompletableFuture<Boolean> later = retryWhenTransitionIdle(player, 1, FieldEnterWaitPolicy.LEAVE_ATTEMPTS, () -> {
+                // Asked for twice, and the first one has brought him out: by now he may be in another room.
+                RoomSession now = rooms.findByPlayer(playerId).orElse(null);
+                if (session != null && now != null && now != session) return CompletableFuture.completedFuture(true);
+                return exit(player, session, reason);
+            });
+            later.whenComplete((ok, error) -> leaving.remove(playerId));
+            return later;
         }
         CompletableFuture<Boolean> result = new CompletableFuture<>();
         snapshots.markRestorePending(playerId).whenComplete((ignored, pendingError) -> {
@@ -262,22 +280,28 @@ public final class ArenaPlayerLifecycleService {
         plugin.getLogger().info("[Arena] Restored parked foreign pack for " + player.getName()
                 + " owner=" + snapshots.foreignOwner(player.getUniqueId())
                 + "; archiving CSGO journal as safety copy.");
-        applyHomeAnchor(player).whenComplete((homeOk, homeError) -> {
-            snapshots.completeRestore(player.getUniqueId()).whenComplete((done, completeError) -> {
-                if (completeError != null) {
-                    retryOrGiveUp(player, session, reason, result, attempt, completeError);
-                    return;
-                }
-                if (session != null) session.removeParticipant(player.getUniqueId());
-                finishVisualExit(player);
-                if (inventoryLease != null) {
-                    inventoryLease.release(player.getUniqueId(), InventoryLeasePort.CSGO_OWNER);
-                    inventoryLease.clearPdc(player);
-                }
-                result.complete(true);
-            });
+        Runnable archive = () -> snapshots.completeRestore(player.getUniqueId()).whenComplete((done, completeError) -> {
+            if (completeError != null) {
+                retryOrGiveUp(player, session, reason, result, attempt, completeError);
+                return;
+            }
+            leaveRestored(player, session, result);
         });
+        // The teleport answers on another thread. Whoever has quit meanwhile was saved with the pack by that.
+        applyHomeAnchor(player).whenComplete((homeOk, homeError) -> onPlayer(player, task -> {
+            savePlayer(player);
+            archive.run();
+        }, archive));
         return true;
+    }
+
+    /** On the player's thread. A crash must not bring him back with the kit once the journal is gone. */
+    private void savePlayer(Player player) {
+        try {
+            player.saveData();
+        } catch (RuntimeException error) {
+            plugin.getLogger().warning("[Arena] Player data of " + player.getName() + " not saved after the restore: " + error);
+        }
     }
 
     private void retryOrGiveUp(Player player, RoomSession session, ExitReason reason,
@@ -344,6 +368,9 @@ public final class ArenaPlayerLifecycleService {
     }
 
     public boolean isTransitioning(UUID playerId) { return transitions.contains(playerId); }
+
+    /** Still a member, but on his way out as soon as his inventory is saved: he must not be put on a side any more. */
+    public boolean isLeaving(UUID playerId) { return leaving.contains(playerId); }
 
     /**
      * Shared transition lock for flows outside enter/exit (e.g. reconnect
@@ -499,24 +526,34 @@ public final class ArenaPlayerLifecycleService {
         });
     }
 
+    /** The snapshot holds the effects from outside; none of them may help in a match. */
+    public static void clearVanillaBuffs(Player player) {
+        for (var effect : java.util.List.copyOf(player.getActivePotionEffects())) {
+            player.removePotionEffect(effect.getType());
+        }
+        player.setAbsorptionAmount(0.0);
+        player.setFireTicks(0);
+        player.setFreezeTicks(0);
+        player.setArrowsInBody(0);
+    }
+
     private void applyMatchHands(Player player) {
         ArenaHealthScale.enter(player);
         ArenaBodyScale.enter(player);
+        ArenaLocatorBar.enter(player);
         if (player.getGameMode() != GameMode.ADVENTURE) {
             player.setGameMode(GameMode.ADVENTURE);
         }
         player.getInventory().clear();
         player.getInventory().setArmorContents(null);
         player.getInventory().setItemInOffHand(null);
+        clearVanillaBuffs(player);
         if (overlayHud != null) overlayHud.hide(player);
         if (nametags != null) nametags.hide(player);
         if (plugin.getSitListener() != null) plugin.getSitListener().apply(player, true);
         if (plugin.getYsmTeamModels() != null) {
-            Team team = rooms.findByPlayer(player.getUniqueId())
-                    .flatMap(session -> session.participant(player.getUniqueId()))
-                    .map(RoomSession.Participant::team)
-                    .orElse(null);
-            plugin.getYsmTeamModels().apply(player, team);
+            rooms.findByPlayer(player.getUniqueId()).ifPresent(session -> session.participant(player.getUniqueId())
+                    .ifPresent(participant -> plugin.getYsmTeamModels().apply(session, player, participant.team())));
         }
     }
 
@@ -637,6 +674,36 @@ public final class ArenaPlayerLifecycleService {
         finishRestoreArchive(player, session, reason, result, attempt);
     }
 
+    /**
+     * Only the inventory is saved. What is on the cursor, in the crafting grid or in a workbench goes back into it as when
+     * the player closes the screen; what a full inventory has no room for lies on the ground and stays his, see
+     * ArenaItemLifecycleListener#onScreenClosed.
+     *
+     * @return false when something is still outside of the inventory
+     */
+    private boolean closeScreen(Player player) {
+        var view = player.getOpenInventory();
+        // The client may be showing a screen of its own: that one stays open when there is nothing to put away.
+        boolean own = view.getType() == org.bukkit.event.inventory.InventoryType.CRAFTING
+                || view.getType() == org.bukkit.event.inventory.InventoryType.CREATIVE;
+        if (own && InventorySnapshotStore.occupied(new org.bukkit.inventory.ItemStack[] {player.getItemOnCursor()}) == 0
+                && InventorySnapshotStore.occupied(view.getTopInventory().getContents()) == 0) return true;
+        UUID playerId = player.getUniqueId();
+        closingScreens.add(playerId);
+        try {
+            player.closeInventory();
+            return true;
+        } catch (RuntimeException error) {
+            plugin.getLogger().warning("[Arena] The open screen of " + player.getName() + " could not be closed: " + error);
+            return false;
+        } finally {
+            closingScreens.remove(playerId);
+        }
+    }
+
+    /** What falls to the ground in this moment does so because the inventory is full, and is saved nowhere. */
+    public boolean isClosingScreen(UUID playerId) { return closingScreens.contains(playerId); }
+
     private void revealHomeInventory(Player player) {
         if (player == null || !player.isOnline()) return;
         HomeAnchor home = homes.get(player.getUniqueId());
@@ -680,6 +747,7 @@ public final class ArenaPlayerLifecycleService {
 
     private void finishRestoreArchive(Player player, RoomSession session, ExitReason reason,
                                       CompletableFuture<Boolean> result, int attempt) {
+        savePlayer(player);
         snapshots.completeRestore(player.getUniqueId()).whenComplete((done, completeError) -> {
             if (completeError != null) {
                 retryOrGiveUp(player, session, reason, result, attempt, completeError);
@@ -687,20 +755,54 @@ public final class ArenaPlayerLifecycleService {
             }
             plugin.getLogger().info("[Arena] Restored inventory for " + player.getName()
                     + " reason=" + reason);
-            if (session != null) session.removeParticipant(player.getUniqueId());
-            finishVisualExit(player);
+            leaveRestored(player, session, result);
+        });
+    }
+
+    private void removeFrom(RoomSession session, UUID playerId) {
+        if (session == null) return;
+        session.removeParticipant(playerId);
+        if (plugin.getBombRuntime() != null) plugin.getBombRuntime().forgetCorpses(session, playerId);
+    }
+
+    /** The journal answers on its own thread; the last steps change the player and need theirs. */
+    private void leaveRestored(Player player, RoomSession session, CompletableFuture<Boolean> result) {
+        removeFrom(session, player.getUniqueId());
+        onPlayer(player, task -> {
+            try {
+                finishVisualExit(player);
+                if (inventoryLease != null) {
+                    inventoryLease.release(player.getUniqueId(), InventoryLeasePort.CSGO_OWNER);
+                    inventoryLease.clearPdc(player);
+                }
+            } catch (RuntimeException error) {
+                plugin.getLogger().warning("[Arena] Leaving the match view failed for " + player.getName()
+                        + ": " + error);
+            } finally {
+                result.complete(true); // the pack is back; nobody may stay locked in the transition
+            }
+        }, () -> {
             if (inventoryLease != null) {
                 inventoryLease.release(player.getUniqueId(), InventoryLeasePort.CSGO_OWNER);
-                inventoryLease.clearPdc(player);
             }
             result.complete(true);
         });
+    }
+
+    /** Somebody left before anything was saved: forget the way home, the zone and the PvP switch. */
+    public void abandonLobby(UUID playerId) {
+        if (playerId == null) return;
+        homes.remove(playerId);
+        if (inventoryLease != null) inventoryLease.leaveZone(playerId, InventoryLeasePort.CSGO_OWNER);
+        restoreGuildPvp(playerId);
     }
 
     private void finishVisualExit(Player player) {
         if (player == null) return;
         ArenaHealthScale.exit(player);
         ArenaBodyScale.exit(player);
+        ArenaLocatorBar.exit(player);
+        WatcherHome.forget(player);
         if (plugin.getVisualIntegration() != null) plugin.getVisualIntegration().clear(player);
         if (overlayHud != null) overlayHud.restore(player);
         if (nametags != null) nametags.show(player);
@@ -710,8 +812,11 @@ public final class ArenaPlayerLifecycleService {
         if (plugin.getYsmTeamModels() != null) plugin.getYsmTeamModels().restore(player);
         restoreGuildPvp(player.getUniqueId());
         var client = plugin.getArenaClientPort();
+        // The client of a match draws the title itself; without a match the rest of it would come up in large letters.
+        if (player.isOnline()) player.clearTitle();
         if (client != null && player.isOnline()) {
             client.sendMatchHud(player, cn.yaoguang.csgoarena.domain.MatchHudSnapshot.hidden());
+            plugin.getRoomRulesGui().forgotten(player);
             client.sendSnapshot(player, "", "");
         }
     }

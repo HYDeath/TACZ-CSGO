@@ -48,6 +48,9 @@ public final class IrisCompat {
     private static boolean scopePipelinesAssigned = false;
     private static int scopePipelineAssignSuccesses = 0;
     private static boolean loggedScopePipelineAssign = false;
+    private static boolean loggedCopyFallback = false;
+    private static final boolean DROPS_UNKNOWN_PIPELINES =
+            IrisCompat.class.getResource("/net/irisshaders/iris/pipeline/WorldRenderPass.class") != null;
 
     public static void initCompat() {
         // Iris 检测：在役主路径（用户实测环境 iris 1.11.2+mc26.2）。
@@ -95,9 +98,7 @@ public final class IrisCompat {
     @Nullable
     private static Method mIsShaderPackInUse;
     @Nullable
-    private static Object handRendererInstance;
-    @Nullable
-    private static Method mHandRendererIsActive;
+    private static HandRendererHandle handRenderer;
 
     private static void resolveIrisHandles() {
         if (irisHandlesResolved) {
@@ -113,12 +114,51 @@ public final class IrisCompat {
             mIsShaderPackInUse = null;
         }
         try {
-            Class<?> handRendererClass = Class.forName("net.irisshaders.iris.pathways.HandRenderer");
-            handRendererInstance = handRendererClass.getField("INSTANCE").get(null);
-            mHandRendererIsActive = handRendererClass.getMethod("isActive");
-        } catch (Throwable ignored) {
-            handRendererInstance = null;
-            mHandRendererIsActive = null;
+            handRenderer = HandRendererHandle.of(Class.forName("net.irisshaders.iris.pathways.HandRenderer"));
+        } catch (Throwable t) {
+            handRenderer = null;
+            // 找不到时必须说出来。Iris 1.12.3 把 INSTANCE 改成了 getInstance()，以前这里一声不响：
+            // 枪被画进两遍手部渲染，瞄具一开镜游戏就崩溃。
+            GunMod.LOGGER.warn("[TACZ] Could not find Iris' hand renderer; guns will be drawn wrongly with a shader pack on.", t);
+        }
+    }
+
+    private static boolean warnedAboutFailedCall;
+
+    /** 每帧要问很多次，只说第一次。不说的话，Iris 改了里面的东西，枪画错了也看不出原因。 */
+    private static void callFailed(Throwable t) {
+        if (!warnedAboutFailedCall) {
+            warnedAboutFailedCall = true;
+            GunMod.LOGGER.warn("[TACZ] Iris' hand renderer did not answer; guns will be drawn wrongly with a shader pack on.", t);
+        }
+    }
+
+    /**
+     * Iris 的手部渲染器。老 Iris 是不变的字段 {@code INSTANCE}，新 Iris 是 {@code getInstance()}，
+     * 它可能中途换成新的一个，所以每次都要重新问。
+     */
+    record HandRendererHandle(@Nullable Method getInstance, @Nullable Object instance, Method isActive, Method isRenderingSolid) {
+        static HandRendererHandle of(Class<?> type) throws ReflectiveOperationException {
+            Method getInstance = null;
+            Object instance = null;
+            try {
+                getInstance = type.getMethod("getInstance");
+            } catch (NoSuchMethodException e) {
+                instance = type.getField("INSTANCE").get(null);
+            }
+            return new HandRendererHandle(getInstance, instance, type.getMethod("isActive"), type.getMethod("isRenderingSolid"));
+        }
+
+        private boolean ask(Method question) throws ReflectiveOperationException {
+            return (Boolean) question.invoke(getInstance == null ? instance : getInstance.invoke(null));
+        }
+
+        boolean active() throws ReflectiveOperationException {
+            return ask(isActive);
+        }
+
+        boolean renderingSolid() throws ReflectiveOperationException {
+            return ask(isRenderingSolid);
         }
     }
 
@@ -177,10 +217,21 @@ public final class IrisCompat {
      * {@link RenderPipeline}；若不调用 Iris API 的 {@code assignPipeline}，Iris 不知道它属于
      * hand/entity 哪个 gbuffer program，光影下就可能出现镜身不画、雾效/发光层不进入预期 pass。
      * 这里使用反射避免对 Iris 硬依赖。</p>
+     *
+     * <p>Iris 一帧画两遍手部，每遍只有自己的程序。{@code assignPipeline} 会把管线钉死在实心那一遍的程序上，
+     * 落进半透明那一遍时 Iris 1.12.3 直接抛 {@code no attachment group for hand_cutout}，游戏崩溃。
+     * 所以先试着照抄一条原版管线的分配，那是每次绘制时按当前是哪一遍来选的。</p>
+     *
+     * @param like 照抄哪一条。{@code ENTITY_SOLID} 在实心那一遍用的程序，和 {@code assignPipeline} 给我们的是同一个
      */
-    public static boolean assignScopePipelineToHand(RenderPipeline pipeline, String debugName) {
+    public static boolean assignScopePipelineToHand(RenderPipeline pipeline, RenderPipeline like, String debugName) {
         if (!FabricLoader.getInstance().isModLoaded(CompatRegistry.IRIS)) {
             return false;
+        }
+        if (copyHandAssignment(pipeline, like, debugName)) {
+            scopePipelineAssignSuccesses++;
+            scopePipelinesAssigned = scopePipelineAssignSuccesses >= 2;
+            return true;
         }
         try {
             Class<?> irisApiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
@@ -215,6 +266,35 @@ public final class IrisCompat {
             if (!loggedScopePipelineAssign) {
                 loggedScopePipelineAssign = true;
                 GunMod.LOGGER.warn("[TACZ Scope] Failed to assign custom scope pipelines to Iris; scope mask will fall back under shaders.", t);
+            }
+            return false;
+        }
+    }
+
+    /** Iris 1.12.3 起，开着光影时不认识的管线一律不画，也不报错；以前是原样画出来。 */
+    public static boolean dropsUnknownPipelines() {
+        return DROPS_UNKNOWN_PIPELINES;
+    }
+
+    private static boolean copyHandAssignment(RenderPipeline pipeline, RenderPipeline like, String debugName) {
+        try {
+            Class<?> pipelines = Class.forName("net.irisshaders.iris.pipeline.IrisPipelines");
+            Method version = pipelines.getMethod("getVersion");
+            Object before = version.invoke(null);
+            pipelines.getMethod("copyPipeline", RenderPipeline.class, RenderPipeline.class).invoke(null, like, pipeline);
+            if (before.equals(version.invoke(null))) {
+                throw new IllegalStateException("Iris has no program for " + like.getLocation()); // 它什么都没做，也不报错
+            }
+            if (!loggedScopePipelineAssign) {
+                loggedScopePipelineAssign = true;
+                GunMod.LOGGER.info("[TACZ Scope] Scope pipelines follow Iris' hand pass, like {} (latest: {}).", like.getLocation(), debugName);
+            }
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            if (!loggedCopyFallback) {
+                loggedCopyFallback = true;
+                GunMod.LOGGER.info("[TACZ Scope] This Iris version cannot choose the scope program per hand pass ({}); "
+                        + "using its fixed hand program instead.", e.toString());
             }
             return false;
         }
@@ -270,21 +350,18 @@ public final class IrisCompat {
             return false;
         }
         resolveIrisHandles();
-        if (handRendererInstance == null || mHandRendererIsActive == null) {
+        if (handRenderer == null) {
             return false;
         }
         try {
             // 刻意不做帧内缓存：这个值在一帧【内部】就会翻转
             // （Iris 的 HandRenderer 一帧进出两次），缓存了必错。
-            return (Boolean) mHandRendererIsActive.invoke(handRendererInstance);
-        } catch (Throwable ignored) {
+            return handRenderer.active();
+        } catch (Throwable t) {
+            callFailed(t);
             return false;
         }
     }
-    /** {@code HandRenderer.isRenderingSolid} 的句柄；实例复用上面缓存的 {@link #handRendererInstance}。 */
-    @Nullable
-    private static Method handIsRenderingSolidMethod;
-    private static boolean handRenderingSolidResolved;
 
     /**
      * @return 当前是否处于 Iris 手部渲染的<b>实心</b>那一遍（{@code false} = 半透明那一遍）。
@@ -293,36 +370,18 @@ public final class IrisCompat {
      * 而镜内画中画只能在<b>半透明</b>那遍成立 —— 只有它跑在
      * {@code beginTranslucents() → deferredRenderer.renderAll()} 之后，
      * {@code colortex0} 里才有已着色的场景。详见 {@code IrisHandTranslucentMixin}。</p>
-     *
-     * <p><b>句柄必须缓存。</b>本方法由 {@code IrisScopeMaskState.applyToGlRenderPass}
-     * 逐 draw call 调用，每次都 {@code Class.forName} + {@code getMethod} 会在热路径上
-     * 反复走反射查表并产生垃圾。这里解析一次（成功或失败都只试一次），之后只剩一次
-     * {@code invoke}。</p>
      */
     public static boolean isHandRenderingSolid() {
-        if (!handRenderingSolidResolved) {
-            handRenderingSolidResolved = true;
-            // 实例复用共享缓存，这里只解析自己那一个方法句柄。
-            //
-            // 早前这里自己又解析了一遍实例，并在失败分支里把 handRendererInstance 置空 ——
-            // 那是共享字段，一旦被置空，isHandRendererActive() 也跟着失效，
-            // 手部 pass 判定就此错到底。共享状态只能由它的属主写。
-            resolveIrisHandles();
-            try {
-                handIsRenderingSolidMethod = Class.forName("net.irisshaders.iris.pathways.HandRenderer")
-                        .getMethod("isRenderingSolid");
-            } catch (Throwable ignored) {
-                handIsRenderingSolidMethod = null;
-            }
-        }
-        if (handRendererInstance == null || handIsRenderingSolidMethod == null) {
+        resolveIrisHandles();
+        if (handRenderer == null) {
             // 解析不到就当作「在实心那遍」—— 保守值，让镜身退回纯 discard（透视 1×），
             // 而不是去采样一张可能还没着色的 colortex0（那就是黑镜片）。
             return true;
         }
         try {
-            return (Boolean) handIsRenderingSolidMethod.invoke(handRendererInstance);
-        } catch (Throwable ignored) {
+            return handRenderer.renderingSolid();
+        } catch (Throwable t) {
+            callFailed(t);
             return true;
         }
     }

@@ -6,6 +6,7 @@ import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.config.client.KeyConfig;
+import com.tacz.guns.cs2data.Cs2Match;
 import com.tacz.guns.resource.pojo.data.gun.Bolt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -71,16 +72,16 @@ public class ReloadKey {
         if (!event.getEntity().level().isClientSide())
             return;
 
-        if (!KeyConfig.AUTO_RELOAD.get()) {
-            return;
-        }
-
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || player.isSpectator() || player.tickCount % 5 != 0) {
             return;
         }
         ItemStack currentGunItem = player.getMainHandItem();
         if (player.getMainHandItem().getItem() instanceof IGun iGun) {
+            // 比赛里空枪自己换弹（和 CS2 一样），比赛外看设置。
+            if (!KeyConfig.AUTO_RELOAD.get() && Cs2Match.weapon(iGun.getGunId(currentGunItem)) == null) {
+                return;
+            }
             // 如果使用背包直读，且没有换弹冷却机制，则在输入时就屏蔽换弹
             if (iGun.useInventoryAmmo(player.getMainHandItem())) {
                 return;

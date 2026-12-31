@@ -2,10 +2,10 @@ package com.tacz.guns.client.input;
 
 import cn.sh1rocu.tacz.api.event.InputEvent;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
+import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessagePlayerZoom;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -20,13 +20,13 @@ public class ZoomKey {
     public static final KeyMapping ZOOM_KEY = TaczKeys.create("key.tacz.zoom.desc", "key.keyboard.z");
 
     public static void onZoomKeyPress(InputEvent.Key event) {
-        if (isInGame() && event.isPress() && ZOOM_KEY.matches(new KeyEvent(event.getKey(), event.getScanCode(), event.getModifiers()))) {
+        if (isInGame() && event.isPress() && !com.tacz.guns.csgo.client.CsgoRadio.takes(ZOOM_KEY) && ZOOM_KEY.matches(new KeyEvent(event.getKey(), event.getScanCode(), event.getModifiers()))) {
             doZoomLogic();
         }
     }
 
     public static void onZoomMousePress(InputEvent.MouseButton.Post event) {
-        if (isInGame() && event.isPress() && ZOOM_KEY.matchesMouse(new MouseButtonEvent(0, 0, new MouseButtonInfo(event.getButton(), event.getModifiers())))) {
+        if (isInGame() && event.isPress() && !com.tacz.guns.csgo.client.CsgoRadio.takes(ZOOM_KEY) && ZOOM_KEY.matchesMouse(new MouseButtonEvent(0, 0, new MouseButtonInfo(event.getButton(), event.getModifiers())))) {
             doZoomLogic();
         }
     }
@@ -39,7 +39,7 @@ public class ZoomKey {
             }
             IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
             if (operator.isAim()) {
-                ClientPlayNetworking.send(new ClientMessagePlayerZoom());
+                NetworkHandler.sendToServer(new ClientMessagePlayerZoom());
                 return true;
             }
         }
@@ -53,7 +53,7 @@ public class ZoomKey {
         }
         IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
         if (operator.isAim()) {
-            ClientPlayNetworking.send(new ClientMessagePlayerZoom());
+            NetworkHandler.sendToServer(new ClientMessagePlayerZoom());
         }
     }
 }

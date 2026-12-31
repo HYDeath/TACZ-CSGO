@@ -1,6 +1,7 @@
 package com.tacz.guns.api.client.animation;
 
 import com.google.common.collect.Maps;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 
 public class AnimationController {
     protected final ArrayList<ObjectAnimationRunner> currentRunners = new ArrayList<>();
@@ -16,6 +18,7 @@ public class AnimationController {
     private final ArrayList<Queue<AnimationPlan>> animationQueue = new ArrayList<>();
     protected Map<String, ObjectAnimation> prototypes = Maps.newHashMap();
     protected @Nullable Iterable<Integer> updatingTrackArray = null;
+    private @Nullable ToDoubleFunction<String> durations;
 
     public AnimationController(List<ObjectAnimation> animationPrototypes, AnimationListenerSupplier model) {
         for (ObjectAnimation prototype : animationPrototypes) {
@@ -27,10 +30,44 @@ public class AnimationController {
         this.listenerSupplier = model;
     }
 
+    /**
+     * Makes animations fit a given time.
+     *
+     * @param durations the seconds an animation has to take, by name; 0 keeps its own length. Null for all
+     */
+    public void setDurations(@Nullable ToDoubleFunction<String> durations) {
+        this.durations = durations;
+    }
+
+    /** An animation far off the wanted time only goes part of the way: it would look broken. */
+    static float speedFor(double ownSeconds, double wantedSeconds) {
+        return wantedSeconds <= 0.0 || ownSeconds <= 0.0 ? 1.0f : (float) Math.clamp(ownSeconds / wantedSeconds, 0.6, 3.0);
+    }
+
     public void providePrototypeIfAbsent(String name, Supplier<ObjectAnimation> supplier) {
         if (!prototypes.containsKey(name)) {
             prototypes.put(name, supplier.get());
         }
+    }
+
+    /** A sound of an animation, and how long after its start it comes. */
+    public record TimedSound(double seconds, Identifier sound) {}
+
+    /**
+     * What an animation sounds like, for somebody who does not see it run.
+     *
+     * @param wantedSeconds as in {@link #setDurations}
+     */
+    public List<TimedSound> sounds(String name, double wantedSeconds) {
+        ObjectAnimation animation = prototypes.get(name);
+        ObjectAnimationSoundChannel channel = animation == null ? null : animation.getSoundChannel();
+        if (channel == null || channel.content == null) return List.of();
+        float speed = speedFor(animation.getMaxEndTimeS(), wantedSeconds);
+        List<TimedSound> all = new ArrayList<>();
+        for (int i = 0; i < channel.content.keyframeTimeS.length; i++) {
+            all.add(new TimedSound(channel.content.keyframeTimeS[i] / speed, channel.content.keyframeSoundName[i]));
+        }
+        return all;
     }
 
     public boolean containPrototype(String name) {
@@ -104,6 +141,7 @@ public class AnimationController {
         animation.playType = playType;
         ObjectAnimationRunner runner = new ObjectAnimationRunner(animation);
         runner.setProgressNs(0);
+        if (durations != null) runner.setSpeed(speedFor(animation.getMaxEndTimeS(), durations.applyAsDouble(animationName)));
         runner.run();
 
         ObjectAnimationRunner oldRunner = currentRunners.get(track);

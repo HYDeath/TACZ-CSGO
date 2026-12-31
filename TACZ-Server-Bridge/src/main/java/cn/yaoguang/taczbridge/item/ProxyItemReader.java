@@ -111,6 +111,33 @@ public final class ProxyItemReader {
         return tag == null ? null : getString(tag, "AmmoId");
     }
 
+    /** Whether these are rounds this gun can take: of its ammo, and not the reserve of another gun. */
+    public static boolean isAmmoFor(@Nullable ItemStack item, String ammoId, String gunId) {
+        Object tag = readTypedTag(item, ProxyGunFactory.TYPE_AMMO);
+        return tag != null && fits(getString(tag, "AmmoId"), getString(tag, ProxyGunFactory.AMMO_GUN_TAG), ammoId, gunId);
+    }
+
+    /** How many rounds for this gun lie in the inventory. */
+    public static int countAmmo(org.bukkit.inventory.PlayerInventory inventory, @Nullable String ammoId, String gunId) {
+        if (ammoId == null) return 0;
+        int rounds = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack item = inventory.getItem(slot);
+            if (isAmmoFor(item, ammoId, gunId)) rounds += item.getAmount();
+        }
+        return rounds;
+    }
+
+    static boolean fits(@Nullable String ammoId, @Nullable String forGun, String wantedAmmo, String gunId) {
+        return wantedAmmo.equals(ammoId) && (forGun == null || forGun.isEmpty() || forGun.equals(gunId));
+    }
+
+    /** The gun these rounds are the reserve of, or null. */
+    public static @Nullable String readAmmoGun(@Nullable ItemStack item) {
+        Object tag = readTypedTag(item, ProxyGunFactory.TYPE_AMMO);
+        return tag == null ? null : getString(tag, ProxyGunFactory.AMMO_GUN_TAG);
+    }
+
     public static @Nullable String readMeleeId(@Nullable ItemStack item) {
         Object tag = readTypedTag(item, ProxyGunFactory.TYPE_MELEE);
         if (tag == null) return null;

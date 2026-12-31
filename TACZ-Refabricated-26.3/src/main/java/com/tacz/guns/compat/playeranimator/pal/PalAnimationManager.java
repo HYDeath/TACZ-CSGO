@@ -322,11 +322,12 @@ public final class PalAnimationManager {
                 || skipLocalFirstPerson(player)) {
             return;
         }
-        String name = switch (player.getRandom().nextInt(3)) {
-            case 0 -> AnimationName.MELEE_UPPER;
-            case 1 -> AnimationName.MELEE_2_UPPER;
-            default -> AnimationName.MELEE_3_UPPER;
-        };
+        // The server announces a light or heavy swing right before this event.
+        String action = player.isLocalPlayer()
+                ? com.tacz.guns.client.gameplay.KnifeGunClient.pendingAction() == com.tacz.guns.client.gameplay.KnifeGunClient.HEAVY ? "melee_right" : "melee_left"
+                : cn.sh1rocu.tacz.compat.YsmActionBridge.getAction(player);
+        String name = "melee_right".equals(action) ? AnimationName.MELEE_3_UPPER
+                : player.getRandom().nextBoolean() ? AnimationName.MELEE_UPPER : AnimationName.MELEE_2_UPPER;
         TimelessAPI.getGunDisplay(event.getGunItemStack()).ifPresent(display ->
                 playNamed(player, display, PlayerAnimatorCompat.ONCE_UPPER_ANIMATION, name, false));
     }

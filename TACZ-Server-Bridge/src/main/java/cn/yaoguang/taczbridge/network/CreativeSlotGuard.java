@@ -87,11 +87,41 @@ public final class CreativeSlotGuard extends ChannelInboundHandlerAdapter {
 
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-        if (shouldDropVanillaCombat(ctx, msg)) {
+        if (shouldDropVanillaCombat(ctx, msg) || movesTheCamera(ctx, msg)) {
             return;
         }
         recordInbound(ctx, msg);
+        watchAim(ctx, msg);
         super.channelRead(ctx, msg);
+    }
+
+    /** The looks of a player and the ends of their ticks, in the order in which the shots between them came. */
+    private void watchAim(ChannelHandlerContext ctx, Object msg) {
+        if (msg == null) return;
+        LookPackets.Kind kind = LookPackets.kindOf(msg);
+        if (kind == LookPackets.Kind.OTHER) return;
+        Player player = ctx.channel().attr(PlayerJoinListener.PLAYER_KEY).get();
+        if (player == null || plugin.getShootHandler() == null) return;
+        if (kind == LookPackets.Kind.TICK_END) {
+            plugin.getShootHandler().endedTick(player);
+        } else {
+            ShotAim look = LookPackets.look(msg);
+            if (look != null) plugin.getShootHandler().looked(player, look);
+        }
+    }
+
+    /**
+     * The spectator menu takes a dead player to anybody, also to an enemy, and so does a click on whoever
+     * is in the sight of the one they watch. Paper asks the match through events; Folia has none for this,
+     * so the request ends here. The match goes to the player of the menu itself when they may be watched.
+     */
+    private boolean movesTheCamera(ChannelHandlerContext ctx, Object msg) {
+        if (msg == null || !CameraPackets.isOne(msg)) return false;
+        Player player = ctx.channel().attr(PlayerJoinListener.PLAYER_KEY).get();
+        if (player == null || plugin.getCombatGate() == null || !plugin.getCombatGate().controlsCamera(player)) return false;
+        java.util.UUID wanted = CameraPackets.wanted(msg);
+        if (wanted != null) plugin.getCombatGate().watch(player, wanted);
+        return true;
     }
 
     /**
@@ -163,7 +193,7 @@ public final class CreativeSlotGuard extends ChannelInboundHandlerAdapter {
         if (hasTaczMod != null) return hasTaczMod;
         Player player = ctx.channel().attr(PlayerJoinListener.PLAYER_KEY).get();
         if (player == null) return true; // 尚未绑定 player，保守监控，不缓存
-        java.util.Set<String> channels = player.getListeningPluginChannels();
+        java.util.Set<String> channels = TaczMux.channelsOf(player); // this is the network thread
         if (channels == null || channels.isEmpty()) return true; // 频道列表尚未到达，不缓存
         // 频道列表已到达，可以做最终判断并缓存
         hasTaczMod = channels.stream().anyMatch(ch -> ch.startsWith("tacz:"));

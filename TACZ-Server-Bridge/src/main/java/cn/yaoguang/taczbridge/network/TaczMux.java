@@ -31,7 +31,27 @@ public final class TaczMux {
     private TaczMux() {}
 
     public static boolean listens(Player player) {
-        return player != null && player.getListeningPluginChannels().contains(CHANNEL);
+        return player != null && channelsOf(player).contains(CHANNEL);
+    }
+
+    /**
+     * The channels a client listens on, from any thread. The set grows on the player's own thread while he
+     * joins, and Paper's copy of it can fail in that moment; on a network thread that would throw him out.
+     */
+    public static java.util.Set<String> channelsOf(Player player) {
+        return whileGrowing(player::getListeningPluginChannels);
+    }
+
+    /** A copy of a set that grows in that moment fails in more than one way: out of bounds, null or modified. */
+    static java.util.Set<String> whileGrowing(java.util.function.Supplier<java.util.Set<String>> copy) {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            try {
+                return copy.get();
+            } catch (RuntimeException growing) {
+                Thread.onSpinWait();
+            }
+        }
+        return java.util.Set.of();
     }
 
     /** Bytes added in front of {@code payloadLength} when framing {@code channel}. */

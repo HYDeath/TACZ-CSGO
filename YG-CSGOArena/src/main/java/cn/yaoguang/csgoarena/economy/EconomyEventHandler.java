@@ -2,8 +2,11 @@ package cn.yaoguang.csgoarena.economy;
 
 import cn.yaoguang.csgoarena.domain.RoundPhase;
 import cn.yaoguang.csgoarena.domain.Team;
+import cn.yaoguang.csgoarena.port.ArenaClientPort;
 import cn.yaoguang.csgoarena.service.RoomRegistry;
 import cn.yaoguang.csgoarena.service.RoomSession;
+import cn.yaoguang.csgoarena.shop.ShopCatalogPolicy;
+import cn.yaoguang.csgoarena.shop.ShopEntry;
 import cn.yaoguang.csgoarena.shop.WeaponCategory;
 import cn.yaoguang.csgoarena.shop.WeaponShop;
 import org.bukkit.entity.Entity;
@@ -16,9 +19,12 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * Listens for kills and team-damage events and updates {@link MatchEconomy}.
@@ -41,13 +47,15 @@ public final class EconomyEventHandler implements Listener {
 
     private final RoomRegistry rooms;
     private final WeaponShop   shop;
+    private final java.util.function.Supplier<ArenaClientPort> client;
 
     /** victim UUID → last known attacker */
     private final Map<UUID, AttackerEntry> lastAttacker = new ConcurrentHashMap<>();
 
-    public EconomyEventHandler(RoomRegistry rooms, WeaponShop shop) {
+    public EconomyEventHandler(RoomRegistry rooms, WeaponShop shop, java.util.function.Supplier<ArenaClientPort> client) {
         this.rooms = rooms;
         this.shop  = shop;
+        this.client = client;
     }
 
     // ── Track last attacker (for projectile/gun kills) ────────────────────────
@@ -72,13 +80,15 @@ public final class EconomyEventHandler implements Listener {
         ItemStack held = attacker.getInventory().getItemInMainHand();
         WeaponCategory cat;
         String weaponId = null;
-        if (kind == DamageKindHint.Kind.GRENADE) {
+        if (kind == DamageKindHint.Kind.GRENADE || kind == DamageKindHint.Kind.FIRE) {
             cat = WeaponCategory.GRENADE;
         } else if (kind == DamageKindHint.Kind.KNIFE) {
             cat = WeaponCategory.KNIFE;
         } else {
-            cat = detectCategory(held);
-            weaponId = shop.extractGunId(held);
+            // The gun that fired; its owner may already hold something else.
+            var hit = cn.yaoguang.csgoarena.service.HitNote.peek(victim.getUniqueId(), attacker.getUniqueId());
+            weaponId = hit != null && hit.gunId() != null ? hit.gunId() : shop.extractGunId(held);
+            cat = weaponId != null ? shop.categoryFor(weaponId) : detectCategory(held);
         }
 
         lastAttacker.put(victim.getUniqueId(), new AttackerEntry(
@@ -127,7 +137,7 @@ public final class EconomyEventHandler implements Listener {
             int reward  = economy.config().killBonusFor(entry.category(), entry.weaponId());
             int newBal  = economy.awardKill(entry.attackerId(), entry.category(), entry.weaponId());
             Player attacker = event.getEntity().getServer().getPlayer(entry.attackerId());
-            if (attacker != null) {
+            if (attacker != null && !showMoney(attacker, newBal)) {
                 attacker.sendMessage("§a[经济] 击杀奖励 §e+" + reward + " §a→ 余额 §e$" + newBal);
             }
             // CS2: every CT is paid a small team bonus for each terrorist killed.
@@ -135,10 +145,32 @@ public final class EconomyEventHandler implements Listener {
             if (teamBonus > 0 && attackerTeam == Team.CT && victimTeam == Team.T) {
                 session.participants().forEach((uuid, participant) -> {
                     if (participant.disconnected() || participant.team() != Team.CT) return;
-                    economy.add(uuid, teamBonus);
+                    int balance = economy.add(uuid, teamBonus);
+                    Player paid = event.getEntity().getServer().getPlayer(uuid);
+                    if (paid != null) showMoney(paid, balance);
                 });
             }
         }
+    }
+
+    /**
+     * What a kill with each gun and knife of a shop list pays, looked up as {@link #onPlayerDeath} does.
+     * Grenades and armor are left out; the Zeus is sold as gear and is a gun.
+     */
+    public static Map<String, Integer> killRewards(List<ShopEntry> entries, EconomyConfig config,
+                                                   Function<String, WeaponCategory> categoryFor) {
+        Map<String, Integer> rewards = new LinkedHashMap<>();
+        for (ShopEntry entry : entries) {
+            if (entry.category() == WeaponCategory.GRENADE || ShopCatalogPolicy.isGearToken(entry.gunId())) continue;
+            rewards.put(entry.gunId(), config.killBonusFor(categoryFor.apply(entry.gunId()), entry.gunId()));
+        }
+        return rewards;
+    }
+
+    /** @return whether the client shows what the kill paid beside the money */
+    private boolean showMoney(Player player, int balance) {
+        ArenaClientPort port = client.get();
+        return port != null && port.sendMoney(player, balance);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

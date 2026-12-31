@@ -42,19 +42,23 @@ class KnifeDamageTest {
     void heavyIsSlowerThanLight() {
         assertEquals(500L, KnifeDamage.intervalMillis(true));
         assertEquals(1_000L, KnifeDamage.intervalMillis(false));
-        assertTrue(KnifeDamage.knifeGunIntervalMillis(true) < KnifeDamage.knifeGunIntervalMillis(false));
+        for (String knife : new String[]{"cs2knife:m9", "otherknife:sabre"}) {
+            assertTrue(KnifeDamage.knifeGunIntervalMillis(knife, true) < KnifeDamage.knifeGunIntervalMillis(knife, false), knife);
+        }
+        assertEquals(500L, KnifeDamage.knifeGunIntervalMillis("mcs2:t_knife", true));
+        assertEquals(1_000L, KnifeDamage.knifeGunIntervalMillis("cs2knife:karambit", false));
     }
 
     @Test
     void aGunPackKnifeSwingCannotRestartBeforeItsStrikeLands() {
-        for (String knife : new String[]{"cs2knife:ct_knife", "cs2knife:butterfly_knife_lore", "cs2knife:karambit_fade"}) {
+        for (String knife : new String[]{"cs2knife:ct_knife", "cs2knife:butterfly_knife_lore", "cs2knife:karambit_fade", "otherknife:sabre"}) {
             long strikeMs = KnifeDamage.strikeDelayTicks(knife) * 50L;
-            assertTrue(strikeMs < KnifeDamage.knifeGunIntervalMillis(true), knife);
-            assertTrue(strikeMs < KnifeDamage.knifeGunIntervalMillis(false), knife);
+            assertTrue(strikeMs < KnifeDamage.knifeGunIntervalMillis(knife, true), knife);
+            assertTrue(strikeMs < KnifeDamage.knifeGunIntervalMillis(knife, false), knife);
         }
         // the damage lands where the animation shows the hit, not at the click
-        assertEquals(11L, KnifeDamage.strikeDelayTicks("cs2knife:m9"));
-        assertEquals(4L, KnifeDamage.strikeDelayTicks("cs2knife:karambit_duopule"));
+        assertEquals(2L, KnifeDamage.strikeDelayTicks("cs2knife:m9"));
+        assertEquals(11L, KnifeDamage.strikeDelayTicks("otherknife:sabre"));
     }
 
     @Test

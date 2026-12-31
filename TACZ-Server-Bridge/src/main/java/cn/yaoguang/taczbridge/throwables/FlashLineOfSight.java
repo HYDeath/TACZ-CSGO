@@ -1,5 +1,6 @@
 package cn.yaoguang.taczbridge.throwables;
 
+import cn.yaoguang.taczbridge.ballistics.Barriers;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -11,13 +12,19 @@ public final class FlashLineOfSight {
     private FlashLineOfSight() { }
 
     @FunctionalInterface
-    interface VoxelBlocker {
+    public interface VoxelBlocker {
         boolean blocks(int x, int y, int z);
     }
 
-    public static boolean hasLineOfSight(World world, Location flash, Location eye) {
+    /** Whether one of the blocks between the two that these places are in stops the line. */
+    public static boolean crosses(double sx, double sy, double sz, double ex, double ey, double ez, VoxelBlocker blocker) {
+        return crossesBlockingVoxel(sx, sy, sz, ex, ey, ez, blocker);
+    }
+
+    public static boolean hasLineOfSight(World world, Location flash, Location eye, Barriers barriers) {
         if (world == null || flash.getWorld() != world || eye.getWorld() != world) return false;
-        VoxelBlocker blocker = (x, y, z) -> blocksFlash(world.getBlockAt(x, y, z).getBlockData());
+        // Never waits for a chunk to be loaded
+        VoxelBlocker blocker = (x, y, z) -> world.isChunkLoaded(x >> 4, z >> 4) && blocksFlash(world.getBlockAt(x, y, z).getBlockData(), barriers);
         double[] from = expose(flash.getX(), flash.getY(), flash.getZ(),
                 eye.getX(), eye.getY(), eye.getZ(), blocker);
         return !crossesBlockingVoxel(from[0], from[1], from[2],
@@ -28,7 +35,7 @@ public final class FlashLineOfSight {
      * Prefer a pop slightly above the grenade, but do not start the ray inside
      * a ceiling or wall the bounce just clipped into.
      */
-    public static Location explosionPoint(Location center) {
+    public static Location explosionPoint(Location center, Barriers barriers) {
         if (center == null) {
             return null;
         }
@@ -36,10 +43,10 @@ public final class FlashLineOfSight {
         if (center.getWorld() == null) {
             return raised;
         }
-        if (!blocksFlash(raised.getBlock().getBlockData())) {
+        if (!blocksFlash(raised.getBlock().getBlockData(), barriers)) {
             return raised;
         }
-        if (!blocksFlash(center.getBlock().getBlockData())) {
+        if (!blocksFlash(center.getBlock().getBlockData(), barriers)) {
             return center.clone();
         }
         return raised;
@@ -101,9 +108,10 @@ public final class FlashLineOfSight {
         return false;
     }
 
-    static boolean blocksFlash(BlockData data) {
+    static boolean blocksFlash(BlockData data, Barriers barriers) {
         if (data instanceof Slab slab && slab.getType() == Slab.Type.DOUBLE) return true;
         Material material = data.getMaterial();
+        if (barriers.skips(material)) return false;
         String name = material.name();
         return material.isOccluding() || material == Material.GLASS || material == Material.TINTED_GLASS
                 || (name.endsWith("_STAINED_GLASS") && !name.endsWith("_PANE"));

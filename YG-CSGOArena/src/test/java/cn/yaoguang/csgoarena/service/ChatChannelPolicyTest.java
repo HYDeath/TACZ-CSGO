@@ -29,7 +29,20 @@ class ChatChannelPolicyTest {
     void publicPrefixLobbyAndSpectatorsUseRoomPublic() {
         assertEquals(Scope.ROOM_PUBLIC, ChatChannelPolicy.outgoingScope(t(true), true));
         assertEquals(Scope.ROOM_PUBLIC, ChatChannelPolicy.outgoingScope(t(false), false));
-        assertEquals(Scope.ROOM_PUBLIC, ChatChannelPolicy.outgoingScope(spectator(), false));
+        assertEquals(Scope.ROOM_PUBLIC, ChatChannelPolicy.outgoingScope(
+                new Member(room, Team.SPECTATOR, false, false), false), "before the match everybody hears a watcher");
+    }
+
+    @Test
+    void theLivingNeverHearWhatWatchersAndDeadEnemiesSay() {
+        Member dead = new Member(room, Team.T, true, false, true);
+        assertEquals(Scope.OUT_OF_ROUND, ChatChannelPolicy.outgoingScope(spectator(), false));
+        assertEquals(Scope.OUT_OF_ROUND, ChatChannelPolicy.outgoingScope(dead, true));
+        assertEquals(Scope.TEAM, ChatChannelPolicy.outgoingScope(dead, false), "the dead still talk to their team");
+        assertFalse(ChatChannelPolicy.canReceive(Scope.OUT_OF_ROUND, spectator(), ct(true)));
+        assertTrue(ChatChannelPolicy.canReceive(Scope.OUT_OF_ROUND, spectator(), dead));
+        assertTrue(ChatChannelPolicy.canReceive(Scope.OUT_OF_ROUND, dead, spectator()));
+        assertFalse(ChatChannelPolicy.canReceive(Scope.OUT_OF_ROUND, dead, outsider()));
     }
 
     @Test

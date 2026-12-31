@@ -17,8 +17,11 @@
     "cs2_wt:usp": "usp_s",
     "cs2_wt:xm1014": "xm1014",
     "lradd:p250": "p250",
+    "lradd:pp19": "pp_bizon",
+    "tacz:m249": "m249",
     "mcs2:awp": "awp"
   },
+  "match_only": ["lradd:pp19", "tacz:m249"],
   "exact_paths": {
     "m4a4_yuanpi": "m4a4",
     "m4a4_fcjy": "m4a4",

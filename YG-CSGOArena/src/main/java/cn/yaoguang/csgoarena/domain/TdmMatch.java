@@ -102,6 +102,9 @@ public final class TdmMatch {
         return Map.copyOf(copy);
     }
 
+    /** The team of a player who takes part, or null. */
+    public Team teamOf(UUID player) { return player == null ? null : teams.get(player); }
+
     private void requirePlayer(UUID player) {
         if (!teams.containsKey(player)) throw new IllegalArgumentException("unknown TDM player: " + player);
     }

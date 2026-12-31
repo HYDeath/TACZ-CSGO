@@ -145,7 +145,7 @@ public class ModernKineticGunScriptAPI {
         final int soundDistance = modifyProperty(GunProperties.RuntimeOnly.SOUND_DISTANCE, Integer.class, silence.left());
         final boolean useSilenceSound = silence.right();
 
-        Cs2WeaponDefinition cs2 = Cs2WeaponRegistry.get().resolveGun(gunId.toString());
+        Cs2WeaponDefinition cs2 = Cs2WeaponRegistry.get().outsideMatch(gunId.toString());
         if (cs2 != null) {
             resolvedInaccuracy = applyCs2ContinuousInaccuracy(cs2, inaccuracyType, useSilenceSound);
         } else {
@@ -274,7 +274,7 @@ public class ModernKineticGunScriptAPI {
             return baseInaccuracy;
         }
         float growth = Math.min(shotIndex, 12) * 0.16f;
-        Cs2WeaponDefinition mapped = Cs2WeaponRegistry.get().resolveGun(gunId.toString());
+        Cs2WeaponDefinition mapped = Cs2WeaponRegistry.get().outsideMatch(gunId.toString());
         if (mapped != null) {
             if (inaccuracyType == InaccuracyType.AIM) {
                 growth *= 0.55f;
@@ -445,7 +445,7 @@ public class ModernKineticGunScriptAPI {
      * @see GunAnimationStateContext#adjustClientShootInterval
      */
     public void adjustShootInterval(long alpha) {
-        dataHolder.shootTimestamp += alpha;
+        dataHolder.delayNextShot(alpha);
     }
 
     /**

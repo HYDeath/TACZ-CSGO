@@ -66,6 +66,14 @@ public class NetworkHandler {
                 (payload, context) -> handler.handle(payload, context.player(), context.responseSender()));
     }
 
+    /**
+     * Only a server with the plugins of the matches has something to do with it. A Fabric server and a world of one
+     * player do not listen, so {@code canSend} tells whether there are matches.
+     */
+    private static <T extends FabricPacket> void registerForArena(PacketType<T> type) {
+        PayloadTypeRegistry.serverboundPlay().register(type.payloadType(), type.codec());
+    }
+
     private static <T extends FabricPacket> void registerS2CType(PacketType<T> type) {
         PayloadTypeRegistry.clientboundPlay().register(type.payloadType(), type.codec());
     }
@@ -78,6 +86,7 @@ public class NetworkHandler {
 
     public static void registerC2SPackets() {
         registerC2S(ClientMessagePlayerShoot.TYPE, ClientMessagePlayerShoot::handle);
+        registerC2S(ClientMessageShotAim.TYPE, ClientMessageShotAim::handle);
         registerC2S(ClientMessagePlayerReloadGun.TYPE, ClientMessagePlayerReloadGun::handle);
         registerC2S(ClientMessagePlayerCancelReload.TYPE, ClientMessagePlayerCancelReload::handle);
         registerC2S(ClientMessagePlayerFireSelect.TYPE, ClientMessagePlayerFireSelect::handle);
@@ -85,7 +94,7 @@ public class NetworkHandler {
         registerC2S(ClientMessagePlayerCrawl.TYPE, ClientMessagePlayerCrawl::handle);
         registerC2S(ClientMessagePlayerDrawGun.TYPE, ClientMessagePlayerDrawGun::handle);
         registerC2S(ClientMessageCraft.TYPE, ClientMessageCraft::handle);
-        registerC2S(ClientMessageCsgoAction.TYPE, ClientMessageCsgoAction::handle);
+        registerForArena(ClientMessageCsgoAction.TYPE);
         registerC2S(ClientMessagePlayerZoom.TYPE, ClientMessagePlayerZoom::handle);
         registerC2S(ClientMessageRefitGun.TYPE, ClientMessageRefitGun::handle);
         registerC2S(ClientMessageUnloadAttachment.TYPE, ClientMessageUnloadAttachment::handle);
@@ -97,21 +106,49 @@ public class NetworkHandler {
         registerC2S(ClientMessageBombCancelPlant.TYPE, ClientMessageBombCancelPlant::handle);
         registerC2S(ClientMessageBombDefuse.TYPE, ClientMessageBombDefuse::handle);
         registerC2S(ClientMessageBombCancelDefuse.TYPE, ClientMessageBombCancelDefuse::handle);
-        registerC2S(ClientMessageCsgoWalk.TYPE, ClientMessageCsgoWalk::handle);
+        registerForArena(ClientMessageCsgoWalk.TYPE);
+        registerForArena(ClientMessageCsgoUse.TYPE);
+        registerForArena(ClientMessageCsgoPin.TYPE);
+        registerForArena(ClientMessageCsgoPing.TYPE);
+        registerForArena(ClientMessageCsgoRadio.TYPE);
+        registerForArena(ClientMessageCsgoSilencer.TYPE);
+        registerForArena(ClientMessageProxyLaserColor.TYPE);
+        registerForArena(ClientMessageCsgoMinimap.TYPE);
         registerC2S(ClientMessageSyncBaseTimestamp.TYPE, ClientMessageSyncBaseTimestamp::handle);
         registerC2S(ClientMessageLaserColor.TYPE, ClientMessageLaserColor::handle);
 
         // S2C 的 payload 编解码器必须在服务端也注册（发送侧），接收器仅客户端注册
         registerS2CType(ServerMessageSound.TYPE);
         registerS2CType(ServerMessageCraft.TYPE);
+        registerS2CType(ServerMessageCraftRefused.TYPE);
+        registerS2CType(ServerMessageGunNumbers.TYPE);
         registerS2CType(ServerMessageRefreshRefitScreen.TYPE);
         registerS2CType(ServerMessageOpenWorkbench.TYPE);
         registerS2CType(ServerMessageCsgoSnapshot.TYPE);
         registerS2CType(ServerMessageCsgoMatchHud.TYPE);
+        registerS2CType(ServerMessageCsgoKill.TYPE);
+        registerS2CType(ServerMessageCsgoResult.TYPE);
+        registerS2CType(ServerMessageCsgoMoney.TYPE);
+        registerS2CType(ServerMessageC4Sounds.TYPE);
+        registerS2CType(ServerMessageCsgoMatchDetails.TYPE);
+        registerS2CType(ServerMessageCsgoCalls.TYPE);
+        registerS2CType(ServerMessageCsgoDamage.TYPE);
+        registerS2CType(ServerMessageCsgoMates.TYPE);
+        registerS2CType(ServerMessageCsgoFlashSeen.TYPE);
+        registerS2CType(ServerMessageCsgoHurtFrom.TYPE);
+        registerS2CType(ServerMessageCsgoPing.TYPE);
+        registerS2CType(ServerMessageCsgoRadar.TYPE);
+        registerS2CType(ServerMessageCsgoRadarMap.TYPE);
+        registerS2CType(ServerMessageCsgoRadarPage.TYPE);
+        registerS2CType(ServerMessageFire.TYPE);
+        registerS2CType(ServerMessageCsgoShopDetails.TYPE);
+        registerS2CType(ServerMessageCsgoRefunds.TYPE);
+        registerS2CType(ServerMessageCsgoRoom.TYPE);
         registerS2CType(ServerMessageBridgeBallisticTrail.TYPE);
         registerS2CType(ServerMessageBridgeBlockImpacts.TYPE);
         registerS2CType(ServerMessageBridgeThrowableState.TYPE);
         registerS2CType(ServerMessageSmokeVolumeV1.TYPE);
+        registerS2CType(ServerMessageSmokeCells.TYPE);
         registerS2CType(ServerMessageCs2FlashV1.TYPE);
         registerS2CType(ServerMessageBombStateV1.TYPE);
         registerS2CType(ServerMessageCorpseV1.TYPE);
@@ -150,14 +187,35 @@ public class NetworkHandler {
 
         registerS2CReceiver(ServerMessageSound.TYPE, ServerMessageSound::handle);
         registerS2CReceiver(ServerMessageCraft.TYPE, ServerMessageCraft::handle);
+        registerS2CReceiver(ServerMessageCraftRefused.TYPE, ServerMessageCraftRefused::handle);
+        registerS2CReceiver(ServerMessageGunNumbers.TYPE, ServerMessageGunNumbers::handle);
         registerS2CReceiver(ServerMessageRefreshRefitScreen.TYPE, ServerMessageRefreshRefitScreen::handle);
         registerS2CReceiver(ServerMessageOpenWorkbench.TYPE, ServerMessageOpenWorkbench::handle);
         registerS2CReceiver(ServerMessageCsgoSnapshot.TYPE, ServerMessageCsgoSnapshot::handle);
         registerS2CReceiver(ServerMessageCsgoMatchHud.TYPE, ServerMessageCsgoMatchHud::handle);
+        registerS2CReceiver(ServerMessageCsgoKill.TYPE, ServerMessageCsgoKill::handle);
+        registerS2CReceiver(ServerMessageCsgoResult.TYPE, ServerMessageCsgoResult::handle);
+        registerS2CReceiver(ServerMessageCsgoMoney.TYPE, ServerMessageCsgoMoney::handle);
+        registerS2CReceiver(ServerMessageC4Sounds.TYPE, ServerMessageC4Sounds::handle);
+        registerS2CReceiver(ServerMessageCsgoMatchDetails.TYPE, ServerMessageCsgoMatchDetails::handle);
+        registerS2CReceiver(ServerMessageCsgoCalls.TYPE, ServerMessageCsgoCalls::handle);
+        registerS2CReceiver(ServerMessageCsgoDamage.TYPE, ServerMessageCsgoDamage::handle);
+        registerS2CReceiver(ServerMessageCsgoMates.TYPE, ServerMessageCsgoMates::handle);
+        registerS2CReceiver(ServerMessageCsgoFlashSeen.TYPE, ServerMessageCsgoFlashSeen::handle);
+        registerS2CReceiver(ServerMessageCsgoHurtFrom.TYPE, ServerMessageCsgoHurtFrom::handle);
+        registerS2CReceiver(ServerMessageCsgoPing.TYPE, ServerMessageCsgoPing::handle);
+        registerS2CReceiver(ServerMessageCsgoRadar.TYPE, ServerMessageCsgoRadar::handle);
+        registerS2CReceiver(ServerMessageCsgoRadarMap.TYPE, ServerMessageCsgoRadarMap::handle);
+        registerS2CReceiver(ServerMessageCsgoRadarPage.TYPE, ServerMessageCsgoRadarPage::handle);
+        registerS2CReceiver(ServerMessageFire.TYPE, ServerMessageFire::handle);
+        registerS2CReceiver(ServerMessageCsgoShopDetails.TYPE, ServerMessageCsgoShopDetails::handle);
+        registerS2CReceiver(ServerMessageCsgoRefunds.TYPE, ServerMessageCsgoRefunds::handle);
+        registerS2CReceiver(ServerMessageCsgoRoom.TYPE, ServerMessageCsgoRoom::handle);
         registerS2CReceiver(ServerMessageBridgeBallisticTrail.TYPE, ServerMessageBridgeBallisticTrail::handle);
         registerS2CReceiver(ServerMessageBridgeBlockImpacts.TYPE, ServerMessageBridgeBlockImpacts::handle);
         registerS2CReceiver(ServerMessageBridgeThrowableState.TYPE, ServerMessageBridgeThrowableState::handle);
         registerS2CReceiver(ServerMessageSmokeVolumeV1.TYPE, ServerMessageSmokeVolumeV1::handle);
+        registerS2CReceiver(ServerMessageSmokeCells.TYPE, ServerMessageSmokeCells::handle);
         registerS2CReceiver(ServerMessageCs2FlashV1.TYPE, ServerMessageCs2FlashV1::handle);
         registerS2CReceiver(ServerMessageBombStateV1.TYPE, ServerMessageBombStateV1::handle);
         registerS2CReceiver(ServerMessageCorpseV1.TYPE, ServerMessageCorpseV1::handle);
@@ -196,7 +254,9 @@ public class NetworkHandler {
         });
     }
 
+    /** Every packet of the client goes this way. While a proxy changes the server there is no game to send it to. */
     public static <T extends FabricPacket> void sendToServer(T packet) {
+        if (net.minecraft.client.Minecraft.getInstance().getConnection() == null) return;
         ClientPlayNetworking.send(packet);
     }
 
@@ -204,7 +264,7 @@ public class NetworkHandler {
         if (!allowClientPacket(packet.getType().getId(), intervalMs)) {
             return false;
         }
-        ClientPlayNetworking.send(packet);
+        sendToServer(packet);
         return true;
     }
 

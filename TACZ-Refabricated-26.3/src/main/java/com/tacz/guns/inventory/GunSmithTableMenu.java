@@ -3,15 +3,16 @@ package com.tacz.guns.inventory;
 import com.tacz.guns.api.DefaultAssets;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.config.sync.SyncConfig;
+import com.tacz.guns.crafting.GunSmithMaterials;
 import com.tacz.guns.crafting.GunSmithTableIngredient;
 import com.tacz.guns.crafting.GunSmithTableRecipe;
+import com.tacz.guns.crafting.SmithInventory;
 import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ServerMessageCraft;
 import com.tacz.guns.resource.CommonAssetsManager;
 import com.tacz.guns.resource.filter.RecipeFilter;
 import com.tacz.guns.resource.index.CommonBlockIndex;
 import com.tacz.guns.resource.pojo.data.recipe.TableRecipe;
-import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -24,7 +25,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
-import java.util.List;
 
 public class GunSmithTableMenu extends AbstractContainerMenu {
     // 26.2: 使用 ExtendedMenuType 配合 StreamCodec 传递 Identifier 数据
@@ -34,9 +34,11 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
 
     private final Identifier blockId;
     private final RecipeFilter filter;
+    private final Player owner;
 
     public GunSmithTableMenu(int id, Inventory inventory, @Nullable Identifier resourceLocation) {
         super(TYPE, id);
+        this.owner = inventory.player;
         this.blockId = resourceLocation;
         this.filter = TimelessAPI.getCommonBlockIndex(getBlockId()).map(CommonBlockIndex::getFilter).orElse(null);
     }
@@ -49,6 +51,13 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int pIndex) {
         return ItemStack.EMPTY;
+    }
+
+    /** This menu has no slots, so the bag has to be sent beside it: what was crafted or picked up would show only after closing. */
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (owner instanceof ServerPlayer player && player.containerMenu == this) player.inventoryMenu.broadcastChanges();
     }
 
     @Override
@@ -124,59 +133,35 @@ public class GunSmithTableMenu extends AbstractContainerMenu {
         if (recipe == null) {
             return;
         }
-        player.tacz$getItemHandler(null).ifPresent(handler -> {
-            // 是创造模式，就不扣材料
-            if (!player.isCreative()) {
-                Int2IntArrayMap recordCount = new Int2IntArrayMap();
-                List<GunSmithTableIngredient> ingredients = recipe.getInputs();
-
-                for (GunSmithTableIngredient ingredient : ingredients) {
-                    int count = 0;
-                    // 第 14 轮：材料延迟解析。若解析不出来（tag 缺失等），
-                    // 必须<b>拒绝合成</b>而不是跳过该材料 —— 否则玩家能白嫖成品。
-                    net.minecraft.world.item.crafting.Ingredient resolved = ingredient.getIngredient();
-                    if (resolved == null) {
-                        return;
-                    }
-                    for (int slotIndex = 0; slotIndex < handler.getSlots(); slotIndex++) {
-                        ItemStack stack = handler.getStackInSlot(slotIndex);
-                        int stackCount = stack.getCount();
-                        if (!stack.isEmpty() && resolved.test(stack)) {
-                            count = count + stackCount;
-                            // 记录扣除的 slot 和数量
-                            if (count <= ingredient.getCount()) {
-                                // 如果数量不足，全扣
-                                recordCount.put(slotIndex, stackCount);
-                            } else {
-                                //  数量够了，只扣需要的数量
-                                int remaining = count - ingredient.getCount();
-                                recordCount.put(slotIndex, stackCount - remaining);
-                                break;
-                            }
-                        }
-                    }
-                    // 数量不够，不执行后续逻辑，合成失败
-                    if (count < ingredient.getCount()) {
-                        return;
-                    }
-                }
-
-                // 开始扣材料
-                for (int slotIndex : recordCount.keySet()) {
-                    handler.extractItem(slotIndex, recordCount.get(slotIndex), false);
+        // 是创造模式，就不扣材料
+        if (!player.isCreative()) {
+            // 第 14 轮：材料延迟解析。若解析不出来（tag 缺失等），
+            // 必须<b>拒绝合成</b>而不是跳过该材料 —— 否则玩家能白嫖成品。
+            for (GunSmithTableIngredient ingredient : recipe.getInputs()) {
+                if (ingredient.isUnknown() || ingredient.getIngredient() == null) {
+                    return;
                 }
             }
-
-            // 给玩家对应的物品
-            if (!level.isClientSide()) {
-                ItemEntity itemEntity = new ItemEntity(level, player.getX(), player.getY() + 0.5, player.getZ(), recipe.getOutput().copy());
-                itemEntity.setPickUpDelay(0);
-                level.addFreshEntity(itemEntity);
+            // The same count as on the screen: equal materials add up, special stacks and changed guns stay.
+            Inventory inventory = player.getInventory();
+            GunSmithMaterials.Tally tally = SmithInventory.count(recipe.getInputs(), inventory.getNonEquipmentItems()).tally();
+            if (!tally.enough()) {
+                return;
             }
-            // 更新，否则客户端显示不正确
-            player.inventoryMenu.broadcastFullState();
-            if (player instanceof ServerPlayer serverPlayer)
-                NetworkHandler.sendToClientPlayer(new ServerMessageCraft(this.containerId), serverPlayer);
-        });
+            for (int slot = 0; slot < tally.used().length; slot++) {
+                if (tally.used()[slot] > 0) inventory.removeItem(slot, tally.used()[slot]);
+            }
+        }
+
+        // 给玩家对应的物品
+        if (!level.isClientSide()) {
+            ItemEntity itemEntity = new ItemEntity(level, player.getX(), player.getY() + 0.5, player.getZ(), recipe.getOutput().copy());
+            itemEntity.setPickUpDelay(0);
+            level.addFreshEntity(itemEntity);
+        }
+        // 更新，否则客户端显示不正确
+        player.inventoryMenu.broadcastFullState();
+        if (player instanceof ServerPlayer serverPlayer)
+            NetworkHandler.sendToClientPlayer(new ServerMessageCraft(this.containerId), serverPlayer);
     }
 }

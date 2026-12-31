@@ -2,6 +2,7 @@ package com.tacz.guns.client.model.bedrock;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.tacz.guns.client.render.FastPaths;
 import net.minecraft.core.Direction;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -16,6 +17,8 @@ public class BedrockCubeBox implements BedrockCube {
     public final float maxY;
     public final float maxZ;
     private final BedrockPolygon[] polygons;
+    /** {@link BedrockCubeWriter} 用的摊平数据，第一次画到时才算；只在渲染线程用。 */
+    private float[] mesh;
 
     public BedrockCubeBox(float texOffX, float texOffY, float x, float y, float z, float width, float height, float depth, float delta, boolean mirror, float texWidth, float texHeight) {
         this.minX = x;
@@ -91,6 +94,13 @@ public class BedrockCubeBox implements BedrockCube {
 
     @Override
     public void compile(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
+        if (FastPaths.cubes) {
+            if (this.mesh == null) {
+                this.mesh = BedrockCubeWriter.flatten(this.polygons);
+            }
+            BedrockCubeWriter.write(this.mesh, pose, consumer, light, overlay, red, green, blue, alpha);
+            return;
+        }
         Matrix4f matrix4f = pose.pose();
         Matrix3f matrix3f = pose.normal();
 

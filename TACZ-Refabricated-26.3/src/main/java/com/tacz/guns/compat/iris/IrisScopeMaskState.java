@@ -125,11 +125,15 @@ public final class IrisScopeMaskState {
      * 下次 setup 按新状态重选（link 全部发生在 draw 之前，不存在"清掉正在用的"）。
      */
     public static void onPipelineRebuild() {
+        programsLinked = true;
         UNIT_BY_PROGRAM.clear();
         NO_FREE_UNIT.clear();
         MODE_BY_PIPELINE.clear();
         DIAG_DONE.clear();
     }
+
+    /** 有没有程序是经过 {@code IrisShaderCreatorMixin} 编译的；只有那些程序里才有我们的 uniform。 */
+    private static volatile boolean programsLinked;
 
     /** 注入策略（配置读失败回 HAND_ONLY = 默认行为，不静默断功能）。 */
     public static RenderConfig.IrisScopeMaskInjection injectionPolicy() {
@@ -358,7 +362,8 @@ public final class IrisScopeMaskState {
      */
     public static void applyToGlRenderPass(Object glRenderPass) {
         try {
-            if (glRenderPass == null) {
+            // 新 Iris 走 IrisScopeMaskShader，没有一个程序经过这条老路，不用每次绘制都去问 OpenGL
+            if (glRenderPass == null || !programsLinked) {
                 return;
             }
             // 【快速路径 —— 本方法每次 draw call 都会被调到】

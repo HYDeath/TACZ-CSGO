@@ -8,6 +8,8 @@ package cn.yaoguang.csgoarena.service;
 public final class FieldEnterWaitPolicy {
     public static final int MAX_ATTEMPTS = 24;
     public static final long RETRY_TICKS = 5L;
+    /** Whoever leaves while his inventory is still being saved waits until that is done, up to a minute. */
+    public static final int LEAVE_ATTEMPTS = 240;
 
     private FieldEnterWaitPolicy() {
     }

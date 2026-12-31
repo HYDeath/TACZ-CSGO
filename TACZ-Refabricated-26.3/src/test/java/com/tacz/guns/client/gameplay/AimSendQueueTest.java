@@ -45,4 +45,13 @@ class AimSendQueueTest {
         queue.sentNow(20L);
         assertNull(queue.poll(100L));
     }
+
+    @Test
+    void whatWasHeldBackDoesNotReachTheNextGun() {
+        AimSendQueue queue = new AimSendQueue();
+        assertEquals(Boolean.FALSE, queue.offer(false, 0L));
+        assertNull(queue.offer(true, 10L));
+        queue.drawn();
+        assertNull(queue.poll(100L));
+    }
 }

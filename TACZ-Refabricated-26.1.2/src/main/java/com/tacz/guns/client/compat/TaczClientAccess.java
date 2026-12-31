@@ -27,6 +27,21 @@ public final class TaczClientAccess {
         }
     }
 
+    /** What draws the hotbar, titles and the like; a class of its own from 26.3 on. */
+    public static net.minecraft.client.gui.Gui hud(Minecraft mc) {
+        return mc.gui;
+    }
+
+    /** The place of the scoreboard that only the members of a team see at the side, or null. */
+    public static net.minecraft.world.scores.DisplaySlot sidebarOf(net.minecraft.world.scores.PlayerTeam team) {
+        return team == null ? null : net.minecraft.world.scores.DisplaySlot.teamColorToSlot(team.getColor());
+    }
+
+    /** Copies the whole image to this place of the texture. */
+    public static void upload(com.mojang.blaze3d.textures.GpuTexture texture, com.mojang.blaze3d.platform.NativeImage image, int x, int y) {
+        com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image, 0, 0, x, y, image.getWidth(), image.getHeight(), 0, 0);
+    }
+
     public static Camera mainCamera(Minecraft mc) {
         return mc.gameRenderer.getMainCamera();
     }
@@ -41,8 +56,9 @@ public final class TaczClientAccess {
         return color == null ? 0xFFFFFF : color.getValue();
     }
 
+    /** F1. */
     public static boolean hideGui(Minecraft mc) {
-        return mc != null && mc.getOverlay() != null;
+        return mc != null && mc.options.hideGui;
     }
 
     public static void swing(LivingEntity entity, InteractionHand hand) {

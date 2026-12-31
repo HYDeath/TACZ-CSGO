@@ -34,7 +34,7 @@ public class InnerThirdPersonManager {
             TimelessAPI.getGunDisplay(mainHandItem).ifPresent(display -> {
                 if (PlayerAnimatorCompat.hasPlayerAnimator3rd(entityIn, display)) {
                     PlayerAnimatorCompat.playAnimation(entityIn, display, limbSwingAmount);
-                } else {
+                } else if (!KnifePose.animate(entityIn, mainHandItem, iGun, rightArm, leftArm, head)) {
                     playVanillaAnimation(entityIn, rightArm, leftArm, body, head, operator, display);
                 }
             });
@@ -46,6 +46,10 @@ public class InnerThirdPersonManager {
         float aimingProgress = operator.getSynAimingProgress();
         if (aimingProgress <= 0) {
             ThirdPersonManager.getAnimation(animation).animateGunHold(entityIn, rightArm, leftArm, body, head);
+            if (entityIn instanceof ShownPlayer) {
+                rightArm.xRot += ShownPlayer.LOWERED;
+                leftArm.xRot += ShownPlayer.LOWERED;
+            }
         } else {
             ThirdPersonManager.getAnimation(animation).animateGunAim(entityIn, rightArm, leftArm, body, head, aimingProgress);
         }

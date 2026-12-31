@@ -66,6 +66,7 @@ public class ObjectAnimationRunner {
      * 当前动画播放进度
      */
     private long progressNs;
+    private float speed = 1.0f;
     private boolean isTransitioning = false;
     @Nullable
     private ObjectAnimationRunner transitionTo;
@@ -112,6 +113,11 @@ public class ObjectAnimationRunner {
 
     public void reset() {
         progressNs = 0;
+    }
+
+    /** 1 plays the animation as it was made; its keyframe sounds follow. */
+    public void setSpeed(float speed) {
+        this.speed = speed;
     }
 
     public long getProgressNs() {
@@ -254,7 +260,7 @@ public class ObjectAnimationRunner {
 
     private void updateProgress(long alphaProgress) {
         if (running) {
-            progressNs += alphaProgress;
+            progressNs += speed == 1.0f ? alphaProgress : (long) (alphaProgress * (double) speed);
         }
         switch (animation.playType) {
             case PLAY_ONCE_HOLD -> {

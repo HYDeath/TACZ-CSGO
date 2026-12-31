@@ -13,6 +13,7 @@ import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.model.bedrock.ModelRendererWrapper;
 import com.tacz.guns.client.model.functional.*;
 import com.tacz.guns.client.model.listener.model.ModelAdditionalMagazineListener;
+import com.tacz.guns.csgo.client.CsgoSilencer;
 import com.tacz.guns.client.resource.pojo.display.gun.TextShow;
 import com.tacz.guns.client.resource.pojo.model.BedrockModelPOJO;
 import com.tacz.guns.client.resource.pojo.model.BedrockVersion;
@@ -60,6 +61,7 @@ public class BedrockGunModel extends BedrockAnimatedModel {
     private boolean renderMount;
     private ItemStack currentGunItem;
     private int currentExtendMagLevel = 0;
+    private boolean silencerOff;
 
     public BedrockGunModel(BedrockModelPOJO pojo, BedrockVersion version) {
         super(pojo, version);
@@ -109,6 +111,10 @@ public class BedrockGunModel extends BedrockAnimatedModel {
         this.cacheShellOriginNodes();
         // 准备各个配件的渲染
         this.allAttachmentRender();
+        this.setFunctionalRenderer(CsgoSilencer.MODEL_PART, bedrockPart -> {
+            bedrockPart.visible = !silencerOff;
+            return null;
+        });
         // 配件转接口渲染
         this.setFunctionalRenderer(ATTACHMENT_ADAPTER_NODE, this::attachmentAdapterNodeRender);
     }
@@ -261,6 +267,10 @@ public class BedrockGunModel extends BedrockAnimatedModel {
             ItemStack attachmentItem = iGun.getAttachment(gunItem, type);
             if (attachmentItem.isEmpty()) {
                 attachmentItem = iGun.getBuiltinAttachment(gunItem, type);
+            }
+            if (type == AttachmentType.MUZZLE) {
+                silencerOff = CsgoSilencer.off(gunItem);
+                if (silencerOff) attachmentItem = ItemStack.EMPTY;
             }
             currentAttachmentItem.put(type, attachmentItem);
             IAttachment attachment = IAttachment.getIAttachmentOrNull(attachmentItem);

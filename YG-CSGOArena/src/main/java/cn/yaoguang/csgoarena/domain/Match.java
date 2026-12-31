@@ -21,6 +21,9 @@ public final class Match {
     private int overtimeRoundInBlock;
     private int overtimeTScore;
     private int overtimeCtScore;
+    private int halfStartedAtRound = -1;
+    private Team forfeitWinner;
+    private volatile boolean warmup;
     private long revision;
 
     public Match(String id, UUID roomId, MatchRules rules) {
@@ -36,9 +39,9 @@ public final class Match {
     public MatchRules rules() { return rules; }
     public MatchState state() { return state; }
     public MatchPhase phase() { return phase; }
-    /** Rounds won by the original T identity. HUD must use {@link #sideScore(Team)}. */
+    /** Rounds won by the original T identity, overtime included. HUD must use {@link #sideScore(Team)}. */
     public int tScore() { return tScore; }
-    /** Rounds won by the original CT identity. HUD must use {@link #sideScore(Team)}. */
+    /** Rounds won by the original CT identity, overtime included. HUD must use {@link #sideScore(Team)}. */
     public int ctScore() { return ctScore; }
 
     /**
@@ -64,6 +67,27 @@ public final class Match {
         tSideTeam = opposite(tSideTeam);
         revision++;
     }
+    /** The original team that won the match; empty while it runs and after a cancel. */
+    public Optional<Team> winner() {
+        if (state != MatchState.FINISHED) return Optional.empty();
+        if (forfeitWinner != null) return Optional.of(forfeitWinner);
+        if (tScore == ctScore) return Optional.empty();
+        return Optional.of(tScore > ctScore ? Team.T : Team.CT);
+    }
+
+    /**
+     * Starts the half that is due with the next round, once. A round that was
+     * voided after the change of sides is played again on the same sides.
+     */
+    public HalfStart beginHalfIfDue() {
+        HalfStart due = SideSwapPolicy.halfStart(phase, completedRounds(),
+                rules.regulationTargetWins(), overtimeRoundInBlock, rules.on(RoomRule.HALF_TIME));
+        if (due == HalfStart.NONE || halfStartedAtRound == completedRounds()) return HalfStart.NONE;
+        halfStartedAtRound = completedRounds();
+        if (due == HalfStart.SWAP_SIDES) swapSides();
+        return due;
+    }
+
     /**
      * First-to-N for the HUD: regulation target, then +3 per MR3 overtime block
      * (13 → 16 → 19 …).
@@ -106,25 +130,45 @@ public final class Match {
         return currentRound;
     }
 
+    /** Everybody fights before the first round; nothing of it counts, and there is nothing to win. */
+    public Round startWarmup(String roundId) {
+        if (currentRound != null || !canStartNextRound()) throw new IllegalStateException("a warm-up comes before the first round");
+        currentRound = new Round(roundId, 1);
+        currentRound.startLive();
+        warmup = true;
+        state = MatchState.RUNNING;
+        revision++;
+        return currentRound;
+    }
+
+    public boolean warmup() { return warmup; }
+
+    /** The next round is the first one. */
+    public void endWarmup() {
+        if (!warmup) return;
+        warmup = false;
+        currentRound = null;
+        revision++;
+    }
+
     /** Returns false when a duplicate round callback was already committed. */
     public boolean recordCurrentRound() {
-        if (state != MatchState.RUNNING || currentRound == null
+        if (state != MatchState.RUNNING || warmup || currentRound == null
                 || currentRound.phase() != RoundPhase.ENDED) {
             throw new IllegalStateException("no completed current round");
         }
         if (!submittedRoundIds.add(currentRound.id())) return false;
 
         Team winner = stableTeamOnSide(currentRound.winner().orElseThrow());
+        if (winner != Team.T && winner != Team.CT) throw new IllegalStateException("invalid round winner");
         if (phase == MatchPhase.REGULATION) {
-            if (winner == Team.T) tScore++;
-            else if (winner == Team.CT) ctScore++;
-            else throw new IllegalStateException("invalid round winner");
+            addScore(winner);
             evaluateRegulation();
         } else if (phase == MatchPhase.OVERTIME) {
+            addScore(winner);
             overtimeRoundInBlock++;
             if (winner == Team.T) overtimeTScore++;
-            else if (winner == Team.CT) overtimeCtScore++;
-            else throw new IllegalStateException("invalid round winner");
+            else overtimeCtScore++;
             evaluateOvertime();
         } else {
             throw new IllegalStateException("match phase is terminal");
@@ -133,10 +177,66 @@ public final class Match {
         return true;
     }
 
+    /** Whether the match is over once {@code side} has won the current round. */
+    public boolean endsIfWonBy(Team side) {
+        if (state != MatchState.RUNNING) return false;
+        Team winner = stableTeamOnSide(side);
+        if (phase == MatchPhase.OVERTIME) return (winner == Team.T ? overtimeTScore : overtimeCtScore) + 1 >= 4;
+        int target = rules.regulationTargetWins();
+        int own = (winner == Team.T ? tScore : ctScore) + 1;
+        int other = winner == Team.T ? ctScore : tScore;
+        return own == target - 1 && other == target - 1 ? !rules.on(RoomRule.OVERTIME) : own >= target;
+    }
+
+    /** Whether the teams change sides after the current round. */
+    public boolean lastRoundBeforeSwap() {
+        return state == MatchState.RUNNING && halfStart(completedRounds() + 1, phase == MatchPhase.OVERTIME ? overtimeRoundInBlock + 1 : 0) == HalfStart.SWAP_SIDES;
+    }
+
+    /** Whether the next round to be played starts with new money and, maybe, new sides. */
+    public boolean halfStartDue() { return nextHalfStart() != HalfStart.NONE; }
+
+    /** What the next round to be played starts with. */
+    public HalfStart nextHalfStart() { return halfStart(completedRounds(), overtimeRoundInBlock); }
+
+    /**
+     * Whether there is a round after this one that is played with the money {@code side} has then,
+     * should it lose this one.
+     */
+    public boolean moneyCarriesOverIfLost(Team side) {
+        if (state == MatchState.FINISHED || state == MatchState.CANCELLED) return false;
+        Team winner = stableTeamOnSide(opposite(side));
+        if (phase == MatchPhase.OVERTIME) {
+            int wins = (winner == Team.T ? overtimeTScore : overtimeCtScore) + 1;
+            int inBlock = overtimeRoundInBlock + 1;
+            if (wins >= 4 || inBlock == 2 * SideSwapPolicy.OVERTIME_HALF) return false;
+            return halfStart(completedRounds() + 1, inBlock) == HalfStart.NONE;
+        }
+        int target = rules.regulationTargetWins();
+        int t = tScore + (winner == Team.T ? 1 : 0);
+        int ct = ctScore + (winner == Team.CT ? 1 : 0);
+        if (t >= target || ct >= target || t == target - 1 && ct == target - 1) return false;
+        return halfStart(completedRounds() + 1, 0) == HalfStart.NONE;
+    }
+
+    private HalfStart halfStart(int completed, int roundInBlock) {
+        return SideSwapPolicy.halfStart(phase, completed, rules.regulationTargetWins(), roundInBlock,
+                rules.on(RoomRule.HALF_TIME));
+    }
+
+    private void addScore(Team winner) {
+        if (winner == Team.T) tScore++;
+        else ctScore++;
+    }
+
     private void evaluateRegulation() {
         int target = rules.regulationTargetWins();
         int tieScore = target - 1;
         if (tScore == tieScore && ctScore == tieScore) {
+            if (!rules.on(RoomRule.OVERTIME)) {
+                finish(); // a draw
+                return;
+            }
             phase = MatchPhase.OVERTIME;
             overtimeIndex = 1;
             return;
@@ -167,6 +267,17 @@ public final class Match {
     private void finish() {
         state = MatchState.FINISHED;
         phase = MatchPhase.FINISHED;
+    }
+
+    /** Ends the match because the whole of {@code stableLoser} has left it. */
+    public void forfeit(Team stableLoser) {
+        if (state == MatchState.FINISHED || state == MatchState.CANCELLED) {
+            throw new IllegalStateException("match is terminal");
+        }
+        if (stableLoser != Team.T && stableLoser != Team.CT) throw new IllegalArgumentException("stableLoser");
+        forfeitWinner = opposite(stableLoser);
+        finish();
+        revision++;
     }
 
     public void cancel() {

@@ -119,17 +119,22 @@ if (outputDir) {
     tasks.named('build') { finalizedBy tasks.named('copyToOutput') }
 }
 
+// One plugin jar only: shadowJar's. The plain jar had the same file name but other content (Hikari not
+// relocated), so which of the two got tested or shipped depended on the task that ran last.
 jar {
-    from {
-        configurations.runtimeClasspath.findAll { it.name.contains('sqlite-jdbc') || it.name.contains('mysql-connector') || it.name.contains('HikariCP') }.collect { zipTree(it) }
-    }
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    enabled = false
 }
 
 shadowJar {
     archiveClassifier = ''
     relocate 'com.zaxxer.hikari', 'cn.yaoguang.csgoarena.lib.hikari'
     mergeServiceFiles()
+    dependencies {
+        // The server's own slf4j always wins over a copy in a plugin jar, and logs through log4j.
+        exclude(dependency('org.slf4j:slf4j-api'))
+        // Only used by MySQL's X protocol; the plugin talks jdbc:mysql.
+        exclude(dependency('com.google.protobuf:protobuf-java'))
+    }
 }
 
 tasks.named('build') { dependsOn tasks.named('shadowJar') }

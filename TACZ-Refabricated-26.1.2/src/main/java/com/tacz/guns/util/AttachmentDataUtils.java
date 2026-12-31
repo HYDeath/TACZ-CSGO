@@ -177,6 +177,16 @@ public final class AttachmentDataUtils {
         return AttachmentPropertyManager.eval(modifiers, finalBase);
     }
 
+    /** What the attachments of this gun make of a damage that does not come from its pack. */
+    public static double damageWithAttachment(ItemStack gunItem, GunData gunData, double base) {
+        return AttachmentPropertyManager.eval(getModifiers(gunItem, gunData, DamageModifier.ID), base);
+    }
+
+    /** The same for a head multiplier. */
+    public static double headshotWithAttachment(ItemStack gunItem, GunData gunData, double base) {
+        return AttachmentPropertyManager.eval(getModifiers(gunItem, gunData, HeadShotModifier.ID), base);
+    }
+
     public static double getDamageWithAttachment(ItemStack gunItem, GunData gunData) {
         IGun iGun = IGun.getIGunOrNull(gunItem);
         if (iGun == null) {

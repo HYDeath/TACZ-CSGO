@@ -63,6 +63,11 @@ public abstract class MinecraftMixin {
     @Shadow
     private int rightClickDelay;
 
+    @Inject(method = "handleGlobalKeyPress", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;toggleFriendsScreen()Z"))
+    private void tacz$interactKeyBeforeFriends(CallbackInfoReturnable<Boolean> cir) {
+        if (com.tacz.guns.client.input.InteractKey.usedByPress()) cir.setReturnValue(false);
+    }
+
     @Inject(method = "handleKeybinds", at = @At("HEAD"))
     private void tacz$stealInventoryForC4Defuse(CallbackInfo ci) {
         if (BombDefuseClient.shouldStealInventoryKey((Minecraft) (Object) this)) {
@@ -70,6 +75,9 @@ public abstract class MinecraftMixin {
                 // inventory key is hold-to-defuse while standing on a planted C4
             }
         }
+        com.tacz.guns.csgo.client.CsgoUseKey.takeKeys((Minecraft) (Object) this);
+        com.tacz.guns.csgo.client.CsgoWatchKeys.takeKeys((Minecraft) (Object) this);
+        com.tacz.guns.csgo.client.CsgoWeaponKeys.takeKeys((Minecraft) (Object) this);
         if (this.player != null
                 && com.tacz.guns.csgo.client.CsgoNametagHider.blockThirdPerson(this.player.isSpectator())) {
             while (this.options.keyTogglePerspective.consumeClick()) {

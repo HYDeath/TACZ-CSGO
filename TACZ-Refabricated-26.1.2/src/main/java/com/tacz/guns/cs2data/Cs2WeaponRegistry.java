@@ -38,6 +38,11 @@ public final class Cs2WeaponRegistry {
         return weaponId == null ? null : byId.get(weaponId);
     }
 
+    /** What the CS2 damage model works with outside a match, null when the gun keeps the numbers of its pack there. */
+    public @Nullable Cs2WeaponDefinition outsideMatch(@Nullable String gunId) {
+        return mapper.matchOnly(gunId) ? null : resolveGun(gunId);
+    }
+
     public GunIdMapper mapper() {
         return mapper;
     }

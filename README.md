@@ -31,7 +31,7 @@
 - `--skip-tests`：只打包，不跑测试
 - `--`：之后的参数原样传给每次 Gradle 调用，例如 `./build-all.sh -- -PmarketTaxApiJar=/path/YG-MarketTax.jar`
 
-也可以单独构建某个子工程，在它的目录里执行 `./gradlew build`，产物在 `build/libs/`。注意 Bridge 编译时依赖竞技场插件的 jar，单独构建 Bridge 之前要先在 `YG-CSGOArena` 里执行一次 `./gradlew jar`。
+也可以单独构建某个子工程，在它的目录里执行 `./gradlew build`，产物在 `build/libs/`。注意 Bridge 编译时依赖竞技场插件的 jar，单独构建 Bridge 之前要先在 `YG-CSGOArena` 里执行一次 `./gradlew shadowJar`。
 
 可选的 Gradle 属性：
 

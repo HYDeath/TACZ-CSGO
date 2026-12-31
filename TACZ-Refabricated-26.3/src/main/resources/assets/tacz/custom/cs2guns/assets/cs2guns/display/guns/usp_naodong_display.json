@@ -36,6 +36,7 @@
       "silence_3p": "mcs2:cs_usp/usp_3p",
       "draw": "mcs2:cs_usp/cs_usp_draw",
       "inspect": "mcs2:cs_usp/cs_usp_inspect",
+      "inspect_empty": "mcs2:cs_usp/cs_usp_inspect",
       "head_hit":"mcs2:headshot_armor_e1",
       "flesh_hit":"mcs2:kevlar3",
       "kill":"mcs2:headshot_noarmor_02"

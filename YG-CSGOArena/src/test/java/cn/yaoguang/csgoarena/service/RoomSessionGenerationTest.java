@@ -12,6 +12,42 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RoomSessionGenerationTest {
     @Test
+    void midJoinerEarnsRewardsForTheTeamOfTheSideTheyJoined() {
+        RoomSession session = new RoomSession(UUID.randomUUID(), new RoomDefinition("test", "world", 1, 4, 5));
+        var match = new cn.yaoguang.csgoarena.domain.Match("m", session.id(), session.def().rules());
+        session.setMatch(match);
+        match.swapSides();
+        UUID player = UUID.randomUUID();
+        session.addParticipant(player, Team.SPECTATOR);
+        session.queueTeamForNextRound(player, Team.CT);
+        session.applyPendingTeams();
+        session.commitRound();
+
+        var joined = session.participant(player).orElseThrow();
+        assertEquals(Team.CT, joined.team());
+        assertEquals(Team.T, joined.rewardState().team(), "after the swap the original T plays CT");
+        assertTrue(joined.rewardState().receivesReward());
+    }
+
+    @Test
+    void leavingOverHalfTimeDoesNotSaveTheMoney() {
+        RoomSession session = new RoomSession(UUID.randomUUID(), new RoomDefinition("test", "world", 1, 4, 5));
+        var economy = new cn.yaoguang.csgoarena.economy.MatchEconomy(
+                cn.yaoguang.csgoarena.economy.EconomyConfig.defaults());
+        UUID away = UUID.randomUUID();
+        UUID removed = UUID.randomUUID();
+        session.addParticipant(away, Team.T);
+        economy.add(away, 9000);
+        economy.add(removed, 9000);
+        session.markDisconnected(away);
+
+        economy.resetForHalf(session, 800);
+
+        assertEquals(800, economy.balance(away));
+        assertEquals(800, economy.balance(removed));
+    }
+
+    @Test
     void reconnectInvalidatesOlderDisconnectTimeoutGeneration() throws Exception {
         RoomDefinition definition = new RoomDefinition("test", "world", 1, 4, 5);
         RoomSession session = new RoomSession(UUID.randomUUID(), definition);

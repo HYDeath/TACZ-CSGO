@@ -115,6 +115,18 @@ public final class ServerMessageCsgoMatchHud implements FabricPacket {
 
     @Environment(EnvType.CLIENT)
     public void handle(LocalPlayer player, PacketSender sender) {
+        // A C4 of the last match must not lie in the next one: who leaves is not told what becomes of it.
+        boolean before = CsgoMatchHudState.matchActive();
+        if (active != before) com.tacz.guns.client.bridge.BridgeBombClient.clear();
+        // Whoever leaves while the end page counts down is home already: it must not come back after the chat.
+        if (before && !active) com.tacz.guns.csgo.client.CsgoMatchEndScreen.leftField();
+        // Whoever waits in the lobby is in the match now. In the match the same page can be opened again.
+        var client = net.minecraft.client.Minecraft.getInstance();
+        var screen = com.tacz.guns.client.compat.TaczClientAccess.screen(client);
+        if (active && !before && (screen instanceof com.tacz.guns.csgo.client.CsgoLobbyScreen || screen instanceof com.tacz.guns.csgo.client.CsgoRulesScreen
+                || screen instanceof com.tacz.guns.csgo.client.CsgoCrosshairScreen)) {
+            com.tacz.guns.client.compat.TaczClientAccess.setScreen(client, null);
+        }
         CsgoMatchHudState.apply(active, tdm, phase, roundNumber, tScore, ctScore, winTarget,
                 secondsLeft, bombPlanted, terrorists, counterTerrorists);
         CsgoBuyClientState.setEnemyRadarAllowed(!active);

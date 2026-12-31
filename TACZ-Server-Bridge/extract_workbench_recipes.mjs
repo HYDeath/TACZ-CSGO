@@ -1,5 +1,6 @@
 // Generate the server-authoritative Bukkit-material subset of TACZ workbench recipes.
 // Usage: node extract_workbench_recipes.mjs <gunpacksRoot> [moreRoots...] <outYml>
+// The shipped file: root ../TACZ-Refabricated-26.3/src/main/resources/assets/tacz/custom, out src/main/resources/workbench_recipes.yml
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -28,7 +29,8 @@ const simpleItems = [
   'nether_brick', 'nether_star', 'paper', 'phantom_membrane', 'prismarine_crystals',
   'prismarine_shard', 'quartz', 'rabbit_hide', 'redstone_block', 'shulker_shell', 'slime_ball',
   'stick', 'string', 'sugar', 'tripwire_hook', 'writable_book', 'netherite_ingot',
-  'sea_lantern', 'dragon_head', 'echo_shard', 'raw_iron', 'amethyst_block', 'ancient_debris'
+  'sea_lantern', 'dragon_head', 'echo_shard', 'raw_iron', 'amethyst_block', 'ancient_debris',
+  'rotten_flesh', 'totem_of_undying', 'poppy', 'spider_eye', 'potion'
 ];
 for (const item of simpleItems) ITEM_TO_MATERIAL.set(`minecraft:${item}`, item.toUpperCase());
 // Common aliases found in 1.20.1/26.1.2 vanilla recipe exports.
@@ -46,20 +48,18 @@ for (const [item, material] of Object.entries({
   gold_block: 'GOLD_BLOCK', iron_block: 'IRON_BLOCK', lapis_block: 'LAPIS_BLOCK',
   redstone_lamp: 'REDSTONE_LAMP', obsidian: 'OBSIDIAN'
 })) ITEM_TO_MATERIAL.set(`minecraft:${item}`, material);
-const VANILLA_PLANK_WOODS = ['acacia', 'bamboo', 'birch', 'cherry', 'crimson', 'dark_oak', 'jungle', 'mangrove', 'oak', 'spruce', 'warped'];
-for (const wood of VANILLA_PLANK_WOODS) {
-  ITEM_TO_MATERIAL.set(`minecraft:${wood}_planks`, `${wood.toUpperCase()}_PLANKS`);
+// Every wood of 26.3: the same items as in the vanilla tags minecraft:logs and minecraft:planks,
+// because the client counts by those tags. A wood missing here is one the server refuses.
+const LOG_WOODS = ['acacia', 'birch', 'cherry', 'dark_oak', 'jungle', 'mangrove', 'oak', 'pale_oak', 'poplar', 'spruce'];
+const STEM_WOODS = ['crimson', 'warped'];
+const PLANK_ITEMS = [...LOG_WOODS, ...STEM_WOODS, 'bamboo'].map(wood => `minecraft:${wood}_planks`);
+const BURNING_LOG_ITEMS = LOG_WOODS.flatMap(wood =>
+  [`minecraft:${wood}_log`, `minecraft:${wood}_wood`, `minecraft:stripped_${wood}_log`, `minecraft:stripped_${wood}_wood`]);
+const STEM_ITEMS = STEM_WOODS.flatMap(wood =>
+  [`minecraft:${wood}_stem`, `minecraft:${wood}_hyphae`, `minecraft:stripped_${wood}_stem`, `minecraft:stripped_${wood}_hyphae`]);
+for (const item of [...PLANK_ITEMS, ...BURNING_LOG_ITEMS, ...STEM_ITEMS]) {
+  ITEM_TO_MATERIAL.set(item, item.slice('minecraft:'.length).toUpperCase());
 }
-for (const wood of VANILLA_PLANK_WOODS.filter(wood => !['bamboo', 'crimson', 'warped'].includes(wood))) {
-  ITEM_TO_MATERIAL.set(`minecraft:${wood}_log`, `${wood.toUpperCase()}_LOG`);
-  ITEM_TO_MATERIAL.set(`minecraft:${wood}_wood`, `${wood.toUpperCase()}_WOOD`);
-  ITEM_TO_MATERIAL.set(`minecraft:stripped_${wood}_log`, `STRIPPED_${wood.toUpperCase()}_LOG`);
-  ITEM_TO_MATERIAL.set(`minecraft:stripped_${wood}_wood`, `STRIPPED_${wood.toUpperCase()}_WOOD`);
-}
-for (const [item, material] of Object.entries({
-  crimson_stem: 'CRIMSON_STEM', stripped_crimson_stem: 'STRIPPED_CRIMSON_STEM',
-  warped_stem: 'WARPED_STEM', stripped_warped_stem: 'STRIPPED_WARPED_STEM'
-})) ITEM_TO_MATERIAL.set(`minecraft:${item}`, material);
 for (const color of ['black', 'blue', 'brown', 'cyan', 'gray', 'green', 'light_blue', 'light_gray', 'lime', 'magenta', 'orange', 'pink', 'purple', 'red', 'white', 'yellow']) {
   ITEM_TO_MATERIAL.set(`minecraft:${color}_dye`, `${color.toUpperCase()}_DYE`);
   ITEM_TO_MATERIAL.set(`minecraft:${color}_wool`, `${color.toUpperCase()}_WOOL`);
@@ -108,8 +108,7 @@ const BUILTIN_TAGS = new Map(Object.entries({
   'tacz:dyes/yellow': ['minecraft:yellow_dye'],
   'tacz:ingots/iron': ['minecraft:iron_ingot'],
   'tacz:ingots/gold': ['minecraft:gold_ingot'],
-  'tacz:planks': ['#minecraft:logs_that_burn'],
-  'minecraft:planks': ['#minecraft:logs_that_burn'],
+  'tacz:planks': ['#minecraft:planks'],
   'tacz:leather': ['minecraft:leather'],
   'tacz:nether_stars': ['minecraft:nether_star'],
   'tacz:raw_materials/iron': ['minecraft:raw_iron'],
@@ -128,12 +127,7 @@ const BUILTIN_TAGS = new Map(Object.entries({
   ],
   'tacz:quartz': ['minecraft:quartz'],
 
-  'minecraft:planks': [
-    'minecraft:acacia_planks', 'minecraft:bamboo_planks', 'minecraft:birch_planks',
-    'minecraft:cherry_planks', 'minecraft:crimson_planks', 'minecraft:dark_oak_planks',
-    'minecraft:jungle_planks', 'minecraft:mangrove_planks', 'minecraft:oak_planks',
-    'minecraft:spruce_planks', 'minecraft:warped_planks'
-  ],
+  'minecraft:planks': PLANK_ITEMS,
   'tacz:dusts/glowstone': ['minecraft:glowstone_dust'],
   'tacz:dusts/redstone': ['minecraft:redstone'],
   'tacz:gems/amethyst': ['minecraft:amethyst_shard'],
@@ -171,8 +165,8 @@ const BUILTIN_TAGS = new Map(Object.entries({
   'tacz:dyes/orange': ['minecraft:orange_dye'],
   'tacz:dyes/pink': ['minecraft:pink_dye'],
   'tacz:dyes/white': ['minecraft:white_dye'],
-  'minecraft:logs': ['#minecraft:logs_that_burn', 'minecraft:crimson_stem', 'minecraft:stripped_crimson_stem', 'minecraft:warped_stem', 'minecraft:stripped_warped_stem'],
-  'minecraft:logs_that_burn': ['minecraft:acacia_log', 'minecraft:birch_log', 'minecraft:cherry_log', 'minecraft:dark_oak_log', 'minecraft:jungle_log', 'minecraft:mangrove_log', 'minecraft:oak_log', 'minecraft:spruce_log']
+  'minecraft:logs': ['#minecraft:logs_that_burn', ...STEM_ITEMS],
+  'minecraft:logs_that_burn': BURNING_LOG_ITEMS
 }));
 
 function walk(dir, acc = []) {
@@ -352,7 +346,9 @@ for (const recipeId of [...recipes.keys()].sort()) {
   if (!IDENTIFIER.test(resultId)) { reject(recipeId, 'invalid-result-id'); continue; }
   const resultCount = Number(json.result?.count ?? 1);
   if (!Number.isInteger(resultCount) || resultCount < 1 || resultCount > 64 || ((resultType === 'GUN' || resultType === 'MELEE') && resultCount !== 1)) { reject(recipeId, 'invalid-result-count'); continue; }
-  const allowedWorkbenches = workbenches.filter(workbench => matchesFilter(recipeId, workbench.filter)).map(workbench => workbench.id).sort();
+  // The C4 is made at the gun smith table only, whatever the filters of the other tables let through.
+  const allowedWorkbenches = workbenches.filter(workbench => matchesFilter(recipeId, workbench.filter)).map(workbench => workbench.id)
+    .filter(id => rawResultType !== 'THROWABLE' || id === DEFAULT_WORKBENCH).sort();
   if (!allowedWorkbenches.length) { reject(recipeId, 'filtered-from-workbench'); continue; }
 
   const output = { type: resultType, id: resultId, count: resultCount, attachments: {} };

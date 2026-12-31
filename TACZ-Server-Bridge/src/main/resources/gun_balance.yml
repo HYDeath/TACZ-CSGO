@@ -1,0 +1,1858 @@
+# 比赛外，枪打玩家和生物的伤害平衡。改完用 /taczgun reload 生效，不用重启。
+# 比赛里的伤害不看这个文件。
+# 打生物和打没穿护甲的玩家一样，生物身上的护甲挡不住子弹。枪上的力量附魔，打生物会另外加伤害（255 级加 50）。
+# 这里写的是倍数，乘在 gun_damage.yml 的数值上，所以你在那边改过的数值照样有用。
+# 生命是 20 点（10 颗心）。更新插件时，你改过的数值会留着，只补上新枪。
+# 只有整张表重做过的时候才会换成新的：你的旧文件会改名留在旁边，后台会提示。
+
+# 这张表的版本，不要改。
+schema-version: 2
+
+# 改成 false：全部退回旧算法。
+enabled: true
+
+# 火箭弹、手雷、刀、枪托和火，也吃护甲和保护的减伤。改成 false：它们无视保护（旧做法）。
+other-weapons: true
+
+# 强化插件（YG-EnchantForge）会把保护再算一次。true：以这里算的为准，不重复减。
+final-say: true
+
+# 用枪托砸人、砸生物的伤害（20 点生命）。枪自己写了 butt 的，用枪自己的。
+butt: 5
+
+limits:
+  # 一枪最多按多少伤害算（减伤之前）。
+  hardest-hit: 40
+  # （配件最多让一枪的伤害多四成，打头也算在内，这是写死的。）
+  # 减伤之后，一枪最多掉多少血。（四件保护 100 或更高，满血时不会被一枪打死，这是写死的。）
+  max-loss: 20
+
+protection:
+  # 保护附魔：四件加起来的等级越高，减得越多，每一级都有用，越往后加得越少。
+  # 数值在 gun_damage.yml 的 default.armor 里：共 20 级减 20%，共 1020 级（每件 255）减 80%。
+  # 一级弹射物保护，对子弹顶几级保护。两种加起来到 1020 级就满了，再高也不会多减。
+  projectile-worth: 2.0
+  # 护甲本身（下界合金或钻石全套，20 点护甲）减多少。
+  armour-20-points: 0.10
+
+pierce:
+  # 每类枪抵消多少减伤：0.40 就是保护减的伤害，被这把枪抵消掉四成。数字越大，保护对这类枪越没用。
+  # 只影响穿了护甲的人，没穿护甲的伤害不变。
+  # 狙击枪、反器材狙击枪
+  sniper: 0.40
+  # 步枪、半自动狙击枪
+  rifle: 0.35
+  # 其他：手枪、冲锋枪、机枪、霰弹枪、发射器
+  other: 0.20
+  # 同一类里，枪自己的穿甲高就多抵消一点，低就少一点，上下最多差这么多。
+  own: 0.05
+  # 力量附魔再高，最多抵消多少减伤。
+  power: 0.15
+  # 力量到这一级，抵消上面那个数的一半。
+  power-half-level: 20
+  # 枪和力量加起来，最多抵消多少减伤。
+  most: 0.50
+
+# body：打中就乘。head：打中头再乘一次。most：霰弹枪一枪最多打多少（减伤之前）。butt：枪托。
+# blast、blast-radius：装了爆炸弹以后，爆炸中心的伤害和范围（格）。always-explodes：不装也爆炸。爆炸打怪物也按这里算。
+# gap：两枪之间最少隔多少秒。大狙一枪一个，全靠这个间隔，护甲才有用。客户端再快，服务器也不认。
+# kind：算哪一类枪（sniper、rifle、other），看上面的 pierce。想按其他枪算就写 kind: other，只删掉这一行会自动补回来。
+# pierce：枪自己的穿甲乘这个数，乘完 0.5 是这类枪的中间。CS2 皮肤枪的穿甲本来高很多，这里拉到一样。
+# full：对四件保护 255，一枪最多掉多少血。配件、力量、打头全加上也不会超过，所以满级保护至少撑 0.8 秒。
+#       保护等级越低，这个限制越松；四件保护 20 和更低的，不起作用。
+# 没写在这里的枪，倍数是 1。删掉一把枪，下次会补回来；想让它不变，就写 body: 1 和 head: 1。
+# 霰弹枪在 gun_damage.yml 里改了伤害，这里的 most 也要一起改，不然会被它挡住。
+guns:
+
+  # ──── 手枪 ────
+  # 沙漠之鹰 | 炽烈之炎，打一下身体 9.9 → 4，打头 38.8 → 8
+  "cs2guns:deagle_fire":
+    body: 0.404
+    head: 0.513
+    pierce: 0.536
+    full: 4.97
+    blast: 2
+    blast-radius: 1.5
+  # 沙漠之鹰 | 翡翠巨蟒，打一下身体 9.9 → 4，打头 38.8 → 8
+  "cs2guns:deagle_jumang":
+    body: 0.404
+    head: 0.513
+    pierce: 0.536
+    full: 4.97
+    blast: 2
+    blast-radius: 1.5
+  # 打一下身体 9.9 → 4，打头 38.8 → 8
+  "cs2guns:deagle_rlfb":
+    body: 0.404
+    head: 0.513
+    pierce: 0.536
+    full: 4.97
+    blast: 2
+    blast-radius: 1.5
+  # 沙漠之鹰 | 纵横波涛，打一下身体 9.9 → 4，打头 38.8 → 8
+  "cs2guns:deagle_zongheng":
+    body: 0.404
+    head: 0.513
+    pierce: 0.536
+    full: 4.97
+    blast: 2
+    blast-radius: 1.5
+  # 格洛克 | 布什戈门，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock17_bushigemen":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 | 伽马多普勒，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock17_gammaduopule":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型（纪念品）| 伽马多普勒，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock17_gammaduopule_s":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 渐变之色，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock17_jianbian":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 | 核子花园，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock17_nuke":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 哔哩哔哩，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_bilibili":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 焦土，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_burnt":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 迷彩，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_camouflage":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 三花，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_cat":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 铜块，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_copper":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 警戒线，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_cordon":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 苦力怕，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_creeper":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 蓝水晶，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_crystal":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 灰尘，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_dust":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 快递，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_express":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 雾都，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_fog":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 镀金，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_gold":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 午夜，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_hz":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 墨冰，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_ice":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 机械，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_machinery":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 憎恶血肉，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_meat":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 毒药，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_poison":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 青花瓷，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_porcelain":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 银，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_silver":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 格洛克18型 丨 海浪，打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "cs2guns:glock_17_wave":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # USP | 脑洞大开，打一下身体 6.7 → 3.3，打头 27 → 6.7
+  "cs2guns:usp_naodong":
+    body: 0.497
+    head: 0.5
+    pierce: 0.99
+    full: 3.98
+  # USP | 野兽派，打一下身体 6.7 → 3.3，打头 27 → 6.7
+  "cs2guns:usp_yeshou":
+    body: 0.497
+    head: 0.5
+    pierce: 0.99
+    full: 3.98
+  # 打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "mcs2:cs_glock":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "mcs2:cs_glock_bunsen_burner":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "mcs2:cs_glock_candy_apple":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "mcs2:cs_glock_dragon_tattoo":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "mcs2:cs_glock_high_beam":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "mcs2:cs_glock_moonrise":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 打一下身体 5.6 → 2.9，打头 22.5 → 5.7
+  "mcs2:cs_glock_reactor":
+    body: 0.51
+    head: 0.5
+    pierce: 0
+    full: 3.32
+  # 打一下身体 6.7 → 3.3，打头 27 → 6.7
+  "mcs2:cs_usp":
+    body: 0.497
+    head: 0.5
+    pierce: 0.99
+    full: 3.98
+  # 打一下身体 6.7 → 3.3，打头 27 → 6.7
+  "mcs2:cs_usp_printstream":
+    body: 0.497
+    head: 0.5
+    pierce: 0.99
+    full: 3.98
+  # 打一下身体 6.7 → 3.3，打头 27 → 6.7
+  "mcs2:cs_usp_royal_blue":
+    body: 0.497
+    head: 0.5
+    pierce: 0.99
+    full: 3.98
+  # 打一下身体 6.7 → 3.3，打头 27 → 6.7
+  "mcs2:cs_usp_stainless":
+    body: 0.497
+    head: 0.5
+    pierce: 0.99
+    full: 3.98
+  # 打一下身体 6.7 → 3.3，打头 27 → 6.7
+  "mcs2:cs_usp_whiteout":
+    body: 0.497
+    head: 0.5
+    pierce: 0.99
+    full: 3.98
+  # 打一下身体 1.5 → 2.9，打头 1.9 → 5.7
+  "tacz:b93r":
+    body: 1.914
+    head: 1.6
+    pierce: 2
+    full: 1.66
+  # 打一下身体 1 → 1.7，打头 1.3 → 3.3
+  "tacz:cz75":
+    body: 1.675
+    head: 1.538
+    pierce: 2
+    full: 1.66
+  # 打一下身体 3.2 → 4，打头 5.6 → 8
+  "tacz:deagle":
+    body: 1.256
+    head: 1.143
+    pierce: 2
+    full: 4.97
+    blast: 2
+    blast-radius: 1.5
+  # 打一下身体 2.4 → 3.3，打头 4.3 → 6.7
+  "tacz:deagle_golden":
+    body: 1.396
+    head: 1.111
+    pierce: 2
+    full: 3.98
+    blast: 1.7
+    blast-radius: 1.2
+  # 打一下身体 1.4 → 2.9，打头 2.1 → 5.7
+  "tacz:glock_17":
+    body: 2.051
+    head: 1.333
+    pierce: 2
+    full: 3.32
+  # 打一下身体 2.4 → 3.3，打头 4.2 → 6.7
+  "tacz:hk_mk23":
+    body: 1.396
+    head: 1.143
+    pierce: 2
+    full: 4.97
+    blast: 1.7
+    blast-radius: 1.5
+  # 打一下身体 4.8 → 20.1，打头 8.4 → 40.2
+  "tacz:lonetrail":
+    body: 4.187
+    head: 1.143
+    pierce: 2
+    full: 9.95
+    butt: 3
+  # 打一下身体 2.2 → 3.3，打头 3.3 → 6.7
+  "tacz:m1911":
+    body: 1.523
+    head: 1.333
+    pierce: 2
+    full: 3.98
+  # 打一下身体 1.4 → 2.9，打头 2.1 → 5.7
+  "tacz:m9a4":
+    body: 2.051
+    head: 1.333
+    pierce: 2
+    full: 3.32
+    butt: 1
+  # 打一下身体 2 → 2.9，打头 3.5 → 5.7
+  "tacz:p320":
+    body: 1.436
+    head: 1.143
+    pierce: 2
+    full: 2.84
+  # 打一下身体 2.1 → 5，打头 3.7 → 10
+  "tacz:rhino357":
+    body: 2.393
+    head: 1.143
+    pierce: 2
+    full: 6.63
+    blast: 2.5
+    blast-radius: 1.5
+  # 打一下身体 8 → 6.7，打头 16 → 13.4
+  "tacz:taurus500":
+    body: 0.837
+    head: 1.001
+    pierce: 2
+    full: 9.95
+    blast: 3.3
+    blast-radius: 1.5
+  # 打一下身体 1.2 → 5，打头 1.8 → 10
+  "tacz:taurus943":
+    body: 4.187
+    head: 1.333
+    pierce: 2
+    full: 6.63
+    blast: 2.5
+    blast-radius: 1.5
+  # 打一下身体 3.2 → 4，打头 4.8 → 8
+  "tacz:timeless50":
+    body: 1.256
+    head: 1.334
+    pierce: 2
+    full: 4.97
+    blast: 2
+    blast-radius: 1.5
+  # Hot Shot，打一下身体 1.5 → 3.3，打头 2.6 → 6.7
+  "bluearchive:ako":
+    body: 2.233
+    head: 1.143
+    pierce: 2
+    full: 3.98
+  # 合乎常理的手段，打一下身体 1 → 2.5，打头 1.8 → 5
+  "bluearchive:ayane":
+    body: 2.512
+    head: 1.143
+    pierce: 2
+    full: 2.21
+  # Support Pointer，打一下身体 1 → 1.3，打头 1.8 → 2.7
+  "bluearchive:chinatsu":
+    body: 1.34
+    head: 1.143
+    pierce: 2
+    full: 1.42
+  # 万魔殿制式手枪，打一下身体 1.2 → 2.9，打头 2.1 → 5.7
+  "bluearchive:iroha":
+    body: 2.393
+    head: 1.143
+    pierce: 2
+    full: 2.21
+  # Rabbit-224式手枪，打一下身体 1.2 → 3.3，打头 2.1 → 6.7
+  "bluearchive:moe":
+    body: 2.792
+    head: 1.143
+    pierce: 2
+    full: 4.97
+  # 秘书的表决，打一下身体 1.4 → 6.7，打头 2.1 → 13.4
+  "bluearchive:noa":
+    body: 4.786
+    head: 1.333
+    pierce: 2
+    full: 9.95
+  # CZ75 自动手枪，打一下身体 5.8 → 1.7，打头 23.3 → 3.3
+  "cs2_wt:cz75":
+    body: 0.288
+    head: 0.5
+    pierce: 0.515
+    full: 1.66
+  # 沙漠之鹰，打一下身体 9.9 → 4，打头 38.8 → 8
+  "cs2_wt:deagle":
+    body: 0.404
+    head: 0.513
+    pierce: 0.536
+    full: 4.97
+    blast: 2
+    blast-radius: 1.5
+  # 格洛克18型，打一下身体 5.6 → 2.2，打头 22.5 → 4.5
+  "cs2_wt:glock_18":
+    body: 0.397
+    head: 0.5
+    pierce: 0
+    full: 2.49
+  # USP 消音版，打一下身体 6.7 → 2.9，打头 27 → 5.7
+  "cs2_wt:usp":
+    body: 0.426
+    head: 0.5
+    pierce: 0.99
+    full: 2.84
+  # 马洛里安 3516，打一下身体 2.6 → 10，打头 5.2 → 20.1
+  "lradd:malorian":
+    body: 3.865
+    head: 1
+    pierce: 2
+  # P250，打一下身体 7.3 → 2.9，打头 29.2 → 5.7
+  "lradd:p250":
+    body: 0.394
+    head: 0.5
+    pierce: 0.781
+    full: 3.32
+  # VUSP 雷暴，打一下身体 2 → 2.5，打头 3.6 → 5，和同类一样
+  "vvip:usplb":
+    body: 1.256
+    head: 1.111
+    pierce: 2
+    full: 1.66
+  # COP 357 幻灵，打一下身体 2.4 → 3.3，打头 3.6 → 6.7，和同类一样
+  "vvipx:cophl":
+    body: 1.396
+    head: 1.333
+    gap: 0.1
+    pierce: 2
+    full: 2.21
+  # P320 | 驰网杯冠军，打一下身体 1.1 → 2.5，打头 6.2 → 5
+  "zyadd:p320_chiwang":
+    body: 2.284
+    head: 0.357
+    pierce: 2
+    full: 2.84
+  # 打一下身体 9.9 → 2.2，打头 38.8 → 4.5
+  "cs2guns:deagle_rflb":
+    body: 0.225
+    head: 0.512
+    pierce: 0.536
+    full: 2.49
+
+  # ──── 冲锋枪 ────
+  # 打一下身体 1.2 → 2.2，打头 1.5 → 4
+  "tacz:hk_mp5a5":
+    body: 1.861
+    head: 1.44
+    pierce: 2
+    full: 1.81
+    butt: 1
+  # 打一下身体 1.1 → 2，打头 1.4 → 3.6
+  "tacz:p90":
+    body: 1.827
+    head: 1.44
+    pierce: 0.714
+    full: 1.81
+    butt: 1
+  # 打一下身体 1.8 → 2.9，打头 2.7 → 5.2
+  "tacz:ump45":
+    body: 1.595
+    head: 1.2
+    pierce: 2
+    full: 2.21
+    butt: 6
+  # 打一下身体 1.3 → 2.5，打头 1.6 → 4.5
+  "tacz:uzi":
+    body: 1.933
+    head: 1.44
+    pierce: 2
+    full: 2.49
+    butt: 1
+  # 打一下身体 1.4 → 1.7，打头 1.8 → 3
+  "tacz:vector45":
+    body: 1.196
+    head: 1.441
+    pierce: 2
+    full: 1.24
+    butt: 1
+  # 供餐部防身用枪typeA，打一下身体 1.4 → 2.2，打头 2.5 → 4
+  "bluearchive:fuuka":
+    body: 1.595
+    head: 1.029
+    pierce: 2
+    full: 1.66
+  # FOX-45式冲锋枪，打一下身体 1.4 → 2.9，打头 2.5 → 5.2
+  "bluearchive:kurumi":
+    body: 2.051
+    head: 1.029
+    pierce: 2
+    full: 2.49
+  # Quis ut Deus，打一下身体 3 → 3.3，打头 5.3 → 6
+  "bluearchive:mika":
+    body: 1.117
+    head: 1.028
+    pierce: 2
+    full: 2.49
+  # RABBIT-31式冲锋枪，打一下身体 1.2 → 2，打头 1.5 → 3.6
+  "bluearchive:miyako":
+    body: 1.675
+    head: 1.44
+    pierce: 2
+    full: 1.66
+  # 超越沉思，打一下身体 1.3 → 2.5，打头 1.6 → 4.5
+  "bluearchive:natsu":
+    body: 1.933
+    head: 1.44
+    pierce: 2
+    full: 2.49
+  # Logic & Reason，打一下身体 1.6 → 2.2，打头 3.2 → 4
+  "bluearchive:yuuka":
+    body: 1.396
+    head: 0.9
+    pierce: 2
+    full: 1.81
+  # MAC-10，打一下身体 5.3 → 1.8，打头 21.2 → 3.3
+  "cs2_wt:mac10":
+    body: 0.344
+    head: 0.45
+    pierce: 0.87
+    full: 1.42
+    butt: 1
+    blast: 0.9
+    blast-radius: 0.2
+  # MP9，打一下身体 4.9 → 2，打头 19.7 → 3.6
+  "cs2_wt:mp9":
+    body: 0.408
+    head: 0.45
+    pierce: 0.833
+    full: 1.66
+    butt: 1
+    blast: 1
+    blast-radius: 0.2
+  # 射钉枪，打一下身体 0.4 → 2，打头 0.6 → 3.6
+  "lradd:nailgun":
+    body: 5.025
+    head: 1.2
+    pierce: 2
+    full: 1.99
+  # P90，打一下身体 4.9 → 2，打头 19.6 → 3.6
+  "lradd:p90":
+    body: 0.41
+    head: 0.45
+    pierce: 0.725
+    full: 1.66
+  # PP19，打一下身体 0.6 → 2，打头 1.8 → 3.6
+  "lradd:pp19":
+    body: 3.35
+    head: 0.6
+    pierce: 2
+    full: 1.99
+  # SMG-45，打一下身体 1.5 → 2.9，打头 3 → 5.2
+  "lradd:smg45":
+    body: 1.94
+    head: 0.9
+    pierce: 2
+    full: 2.49
+  # V汤姆逊 烈龙，打一下身体 2.4 → 2.3，打头 4.3 → 4.1，按 CF 里和 汤姆逊 的差别：伤害 ×1.013，射速 ×1
+  "vvip:tmxll":
+    body: 0.943
+    head: 1
+    pierce: 2
+    full: 1.81
+  # 毒蜂，打一下身体 2.4 → 2.9，打头 7.7 → 5.2，按 CF 里和 CBJ-MS 的差别：伤害 ×1，射速 ×1.145
+  "vvipx:cbjdf":
+    body: 1.199
+    head: 0.562
+    pierce: 2
+    full: 1.99
+  # 毒蜂（6烈版），打一下身体 2.4 → 2.9，打头 7.7 → 5.2，按 CF 里和 CBJ-MS 的差别：伤害 ×1，射速 ×1.145
+  "vvipx:cbjdf6":
+    body: 1.199
+    head: 0.562
+    pierce: 2
+    full: 1.99
+  # MP5-SD | 探员，打一下身体 5.3 → 2.2，打头 21.2 → 4
+  "zyadd:mp5_tanyuan":
+    body: 0.421
+    head: 0.45
+    pierce: 0.48
+    full: 1.81
+  # P90 | 豹走，打一下身体 4.9 → 2，打头 19.6 → 3.6
+  "zyadd:p90_baowen":
+    body: 0.41
+    head: 0.45
+    pierce: 0.725
+    full: 1.66
+  # P90 | 森林DDAP，打一下身体 4.9 → 2，打头 19.6 → 3.6
+  "zyadd:p90_senlin":
+    body: 0.41
+    head: 0.45
+    pierce: 0.725
+    full: 1.66
+  # UMP-45 | 辐射警告，打一下身体 6.3 → 2.5，打头 25 → 4.5
+  "zyadd:ump45_fushe":
+    body: 0.402
+    head: 0.45
+    pierce: 0.615
+    full: 2.21
+  # UMP-45 | 渐变之色，打一下身体 6.3 → 2.5，打头 25 → 4.5
+  "zyadd:ump45_jianbian":
+    body: 0.402
+    head: 0.45
+    pierce: 0.615
+    full: 2.21
+  # 打一下身体 0.4 → 2.5，打头 0.6 → 4.5
+  "lradd:naigun":
+    body: 6.281
+    head: 1.2
+    pierce: 2
+    full: 2.49
+
+  # ──── 步枪 ────
+  # AK47 | 水栽竹，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_bamboo":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47（纪念品）| 水栽竹，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_bamboo_gold":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 表面淬火，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_cuihuo":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 红线，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_hongxian":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47（纪念品）| 火蛇，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_huoshe":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 可燃冰，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_keranbing":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 骷髅，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_kulou":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 霓虹革命，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_mma":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 墨岩，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_moyan":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 迷雾前线，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_qxmw":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 燃料喷射器，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_ranliao":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 红色层压板，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_red":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 樱花树下的约定，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_sakura":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 黄金藤蔓，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_tengman":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 深情杯冠军皮肤，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_weimian":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47 | 野荷，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_yehe":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47（纪念品）| 野荷，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_yehe_a":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47（纪念品）| 野荷，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_yehe_gold":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47（纪念品）| 野荷，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_yehe_s":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # AK47，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2guns:ak47_zuojiu":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # M4A1 消音版 | 渐变之色，打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "cs2guns:m4a1s_dhcl":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # M4A1 消音版（纪念品）| 渐变之色，打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "cs2guns:m4a1s_dhcl_s":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # M4A1 消音版 丨苔藓石英 ，打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "cs2guns:m4a1s_taix":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # M4A4 | 反冲精英，打一下身体 6.5 → 2.9，打头 26.1 → 5.7
+  "cs2guns:m4a4_fcjy":
+    body: 0.44
+    head: 0.5
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # M4A4 (纪念品)| 辐射危机，打一下身体 6.5 → 2.9，打头 26.1 → 5.7
+  "cs2guns:m4a4_fswj":
+    body: 0.44
+    head: 0.5
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # M4A4 | 咆哮，打一下身体 6.5 → 2.9，打头 26.1 → 5.7
+  "cs2guns:m4a4_paoxiao":
+    body: 0.44
+    head: 0.5
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # M4A4，打一下身体 6.5 → 2.9，打头 26.1 → 5.7
+  "cs2guns:m4a4_yuanpi":
+    body: 0.44
+    head: 0.5
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak_abyssal_apparition":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak_asiimov":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak_elite_build":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak_fire_serpent":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak_green_laminate":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak_vulcan":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s_atomic_alloy":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s_blue_phosphor":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s_chantico_fire":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s_emphorosaur_s":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s_hot_rod":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s_knight":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s_nitro":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 7.4 → 2.9，打头 25.8 → 5.7
+  "mcs2:cs_m4a1s_printstream":
+    body: 0.387
+    head: 0.576
+    kind: rifle
+    pierce: 0.476
+    full: 2.49
+  # 打一下身体 1.8 → 2.9，打头 2.7 → 5.7
+  "tacz:ak47":
+    body: 1.595
+    head: 1.334
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+    butt: 1
+  # 打一下身体 1.4 → 2.5，打头 2.1 → 5
+  "tacz:aug":
+    body: 1.795
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+    butt: 2
+  # 打一下身体 2.6 → 3，打头 4.7 → 5.9
+  "tacz:fn_fal":
+    body: 1.142
+    head: 1.111
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+    butt: 1
+  # 打一下身体 1.4 → 2.2，打头 2.1 → 4.5
+  "tacz:g36k":
+    body: 1.595
+    head: 1.334
+    kind: rifle
+    pierce: 1.667
+    full: 1.81
+    butt: 2
+  # 打一下身体 1.3 → 2，打头 2 → 4
+  "tacz:hk416d":
+    body: 1.546
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 1.53
+    butt: 2
+  # 打一下身体 2.4 → 3，打头 3.6 → 6
+  "tacz:hk_g3":
+    body: 1.256
+    head: 1.334
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+    butt: 2
+  # 打一下身体 1.7 → 2.5，打头 2.6 → 5
+  "tacz:m16a1":
+    body: 1.478
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+    butt: 2
+  # 打一下身体 1.6 → 2.9，打头 2.2 → 5.7
+  "tacz:m16a4":
+    body: 1.795
+    head: 1.481
+    kind: rifle
+    pierce: 1.667
+    full: 3.32
+    butt: 1
+  # 打一下身体 1.3 → 2.2，打头 2 → 4.5
+  "tacz:m4a1":
+    body: 1.718
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 1.81
+    butt: 2
+  # 打一下身体 3.2 → 3.7，打头 5.6 → 7.3
+  "tacz:mk14":
+    body: 1.142
+    head: 1.143
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+    butt: 2
+    blast: 1.8
+    blast-radius: 1.5
+  # 打一下身体 1.5 → 2.2，打头 2.3 → 4.5
+  "tacz:qbz_191":
+    body: 1.489
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+    butt: 2
+  # 打一下身体 1.5 → 2.5，打头 2.3 → 5
+  "tacz:qbz_95":
+    body: 1.675
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+    butt: 2
+  # 打一下身体 2.8 → 3.3，打头 4.2 → 6.7
+  "tacz:scar_h":
+    body: 1.196
+    head: 1.334
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+    butt: 2
+    blast: 1.7
+    blast-radius: 1.5
+  # 打一下身体 1.5 → 2.5，打头 2.6 → 5
+  "tacz:scar_l":
+    body: 1.675
+    head: 1.143
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+    butt: 2
+  # 打一下身体 2.2 → 4，打头 4.4 → 8
+  "tacz:sks_tactical":
+    body: 1.827
+    head: 1
+    kind: rifle
+    pierce: 1.667
+    full: 2.84
+    butt: 2
+  # 打一下身体 2 → 5，打头 3.5 → 10
+  "tacz:spr15hb":
+    body: 2.512
+    head: 1.143
+    kind: rifle
+    pierce: 1.667
+    full: 4.97
+    butt: 1
+  # 打一下身体 1.8 → 2.9，打头 2.7 → 5.7
+  "tacz:type_81":
+    body: 1.595
+    head: 1.334
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+    butt: 2
+  # Et Omnia Vanitas，打一下身体 2.2 → 4，打头 3.5 → 8
+  "bluearchive:azusa":
+    body: 1.827
+    head: 1.25
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # 砰砰——！酱，打一下身体 2.2 → 3.3，打头 3.3 → 6.7
+  "bluearchive:ibuki":
+    body: 1.523
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # 独特点子，打一下身体 3 → 3.3，打头 4.5 → 6.7
+  "bluearchive:momoi":
+    body: 1.117
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # 诚意，打一下身体 2.4 → 2.9，打头 3.8 → 5.7
+  "bluearchive:serika":
+    body: 1.196
+    head: 1.25
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+  # WHITE FANG 465，打一下身体 2.4 → 3.3，打头 4.3 → 6.7
+  "bluearchive:shiroko":
+    body: 1.396
+    head: 1.111
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # 秘密时间，打一下身体 2 → 2.2，打头 3 → 4.5
+  "bluearchive:toki":
+    body: 1.117
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+  # FOX-416式突击步枪，打一下身体 2 → 2.9，打头 3 → 5.7
+  "bluearchive:yukino":
+    body: 1.436
+    head: 1.333
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # AK-47，打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "cs2_wt:ak47":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+    butt: 1
+  # 加利尔，打一下身体 6 → 2.5，打头 23.8 → 5
+  "cs2_wt:galilar":
+    body: 0.422
+    head: 0.5
+    kind: rifle
+    pierce: 0.645
+    full: 2.21
+    butt: 1
+  # M4A1，打一下身体 7.4 → 2.5，打头 25.8 → 5
+  "cs2_wt:m4a1":
+    body: 0.339
+    head: 0.575
+    kind: rifle
+    pierce: 0.476
+    full: 1.99
+    butt: 1
+  # ACR，打一下身体 1.3 → 2.2，打头 2.3 → 4.5
+  "lradd:acr":
+    body: 1.718
+    head: 1.143
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+  # AUG，打一下身体 5.6 → 2.9，打头 22.2 → 5.7
+  "lradd:aug":
+    body: 0.517
+    head: 0.5
+    kind: rifle
+    pierce: 0.463
+    full: 2.49
+  # BAM4，打一下身体 1.8 → 4，打头 4.5 → 8
+  "lradd:bam4":
+    body: 2.233
+    head: 0.8
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+  # FAMAS，打一下身体 5.9 → 2.5，打头 23.6 → 5
+  "lradd:famas":
+    body: 0.426
+    head: 0.499
+    kind: rifle
+    pierce: 0.714
+    full: 2.21
+  # LVAR，打一下身体 0.8 → 2.5，打头 1.5 → 5
+  "lradd:mcx":
+    body: 2.991
+    head: 1.143
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # MK47，打一下身体 1.7 → 2.5，打头 4.2 → 5
+  "lradd:mk47":
+    body: 1.469
+    head: 0.816
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+  # QBZ191-实验型电磁步枪，打一下身体 1.9 → 2.9，打头 4.4 → 5.7
+  "lradd:qbz191_em":
+    body: 1.511
+    head: 0.87
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # KEL TEC-RFB，打一下身体 1.7 → 2.9，打头 3 → 5.7
+  "lradd:rfb":
+    body: 1.65
+    head: 1.143
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # SA58，打一下身体 1.9 → 2.9，打头 4.2 → 5.7
+  "lradd:sa58":
+    body: 1.511
+    head: 0.909
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # SG553，打一下身体 6 → 2.9，打头 23.8 → 5.7
+  "lradd:sg553":
+    body: 0.482
+    head: 0.5
+    kind: rifle
+    pierce: 0.5
+    full: 2.84
+  # TXC，打一下身体 1.8 → 2，打头 3.1 → 4
+  "lradd:txc":
+    body: 1.117
+    head: 1.143
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+  # XM8，打一下身体 1.2 → 2.2，打头 2.2 → 4.5
+  "lradd:xm8":
+    body: 1.801
+    head: 1.143
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+  # VAK47火麒麟，打一下身体 4 → 2.9，打头 7.2 → 5.9，按 CF 里和 AK47 的差别：伤害 ×1，射速 ×1.027
+  "vvip:ak47huoqilin":
+    body: 0.737
+    head: 1.111
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+    butt: 4.4
+  # VAK47麒麟，打一下身体 4 → 2.9，打头 7.2 → 5.7，和同类一样
+  "vvip:ak47qilin":
+    body: 0.718
+    head: 1.111
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+    butt: 4.4
+  # VAK47 无影，打一下身体 4 → 3，打头 7.2 → 6.1，按 CF 里和 AK47 的差别：伤害 ×1，射速 ×1.058
+  "vvip:ak47wy":
+    body: 0.759
+    head: 1.112
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+    butt: 4.8
+  # VM4A1雷神，打一下身体 4.4 → 2.6，打头 7.8 → 5.2，按 CF 里和 M4A1 的差别：伤害 ×1.033，射速 ×1
+  "vvip:m4a1leishen":
+    body: 0.595
+    head: 1.112
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+    butt: 4.4
+  # 打一下身体 2 → 2.9，打头 3.6 → 5.7，和同类一样
+  "vvip:masterhero":
+    body: 1.436
+    head: 1.111
+    kind: rifle
+    pierce: 1.667
+    full: 2.49
+  # VQBZ03 金色蔷薇，打一下身体 2.4 → 2.8，打头 4.3 → 5.6，按 CF 里和 QBZ03 的差别：伤害 ×1.023，射速 ×1.092
+  "vvip:qbz03jsqw":
+    body: 1.169
+    head: 1.112
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+  # M4A1黑骑士，打一下身体 2.4 → 2.6，打头 3.6 → 5.2，按 CF 里和 M4A1 的差别：伤害 ×1.033，射速 ×1
+  "vvipx:m4a1heiqishi":
+    body: 1.081
+    head: 1.334
+    kind: rifle
+    pierce: 1.667
+    full: 1.99
+    butt: 5
+  # QBZ03云龙，打一下身体 6 → 3.2，打头 9 → 6.4，按 CF 里和 QBZ03 的差别：伤害 ×1.023，射速 ×1.092
+  "vvipx:qbz03yl":
+    body: 0.535
+    head: 1.332
+    kind: rifle
+    pierce: 1.667
+    full: 2.21
+    butt: 5
+  # AUG | 秋叶原之选，打一下身体 5.6 → 2.9，打头 22.2 → 5.7
+  "zyadd:aug_qiuyeyuan":
+    body: 0.517
+    head: 0.5
+    kind: rifle
+    pierce: 0.463
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak_fuel_injector":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+  # 打一下身体 7.1 → 2.9，打头 28.6 → 5.7
+  "mcs2:cs_ak_ice_coaled":
+    body: 0.402
+    head: 0.5
+    kind: rifle
+    pierce: 0.538
+    full: 2.49
+
+  # ──── 机枪 ────
+  # 打一下身体 2.4 → 2.5，打头 3.8 → 4.5
+  "tacz:fn_evolys":
+    body: 1.047
+    head: 1.125
+    pierce: 1.25
+    full: 1.99
+    butt: 4
+  # 打一下身体 0.9 → 2，打头 1.4 → 3.6
+  "tacz:m249":
+    body: 2.233
+    head: 1.2
+    pierce: 1.25
+    full: 1.99
+    butt: 4
+  # 打一下身体 1.1 → 1.5，打头 1.7 → 2.8
+  "tacz:minigun":
+    body: 1.406
+    head: 1.2
+    pierce: 1.25
+    full: 0.99
+    butt: 10
+  # 打一下身体 1.5 → 2.5，打头 2.3 → 4.5
+  "tacz:rpk":
+    body: 1.675
+    head: 1.2
+    pierce: 1.25
+    full: 2.21
+    butt: 4
+    blast: 1.3
+    blast-radius: 1.2
+  # 終幕：毀滅者，打一下身体 3 → 1.7，打头 5.4 → 3
+  "bluearchive:hina":
+    body: 0.558
+    head: 1.001
+    pierce: 1.25
+    full: 1.24
+  # 小型机关枪V，打一下身体 1.9 → 1.2，打头 2.1 → 2.1
+  "bluearchive:nonomi":
+    body: 0.622
+    head: 1.637
+    pierce: 1.25
+    full: 0.8
+  # MG42，打一下身体 1.5 → 2，打头 3 → 3.6
+  "lradd:mg42":
+    body: 1.34
+    head: 0.9
+    pierce: 1.25
+    full: 1.66
+  # ULTIMAX 100，打一下身体 1.9 → 2.9，打头 4.4 → 5.2
+  "lradd:ultimax100":
+    body: 1.511
+    head: 0.783
+    pierce: 1.25
+    full: 2.49
+  # V加特林 炼狱，打一下身体 2 → 2.2，打头 4 → 4，按 CF 里和 加特林 的差别：伤害 ×1.1，射速 ×1.11
+  "vvip:jtlly":
+    body: 1.116
+    head: 0.9
+    pierce: 1.25
+    full: 1.42
+    butt: 6
+  # VRPK 盘龙，打一下身体 4.1 → 2.9，打头 7.3 → 5.2，和同类一样
+  "vvip:pl":
+    body: 0.707
+    head: 1
+    pierce: 1.25
+    full: 2.49
+
+  # ──── 半自动狙击枪 ────
+  # Ideal，打一下身体 10 → 5，打头 18 → 9.8
+  "bluearchive:haruna":
+    body: 0.502
+    head: 1.084
+    kind: rifle
+    pierce: 0.909
+    full: 2.84
+  # 清爽灵感，打一下身体 4 → 3.3，打头 10 → 6.5
+  "bluearchive:midori":
+    body: 0.837
+    head: 0.78
+    kind: rifle
+    pierce: 0.909
+    full: 2.49
+    butt: 5
+    blast: 1.7
+    blast-radius: 3.6
+  # G3SG1，打一下身体 15.9 → 3.3，打头 63.5 → 6.5
+  "cs2_wt:g3sg1":
+    body: 0.211
+    head: 0.488
+    kind: rifle
+    pierce: 0.606
+    full: 2.49
+    butt: 2
+  # SCAR-20，打一下身体 15.9 → 3.3，打头 63.5 → 6.5
+  "cs2_wt:scar_20":
+    body: 0.211
+    head: 0.488
+    kind: rifle
+    pierce: 0.606
+    full: 2.49
+    butt: 2
+  # 高斯步枪，打一下身体 12 → 5，打头 33 → 9.8
+  "lradd:gauss_rifle":
+    body: 0.419
+    head: 0.709
+    kind: rifle
+    pierce: 0.909
+    full: 3.32
+
+  # ──── 狙击枪 ────
+  # AWP | *嘣* ，打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "cs2guns:awp_beng":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # AWP | 二西莫夫 ，打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "cs2guns:awp_erximofu":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # AWP | 黑色魅影 ，打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "cs2guns:awp_hsmy":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # AWP | 雷击 ，打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "cs2guns:awp_leiji":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # AWP（纪念品）| 巨龙传说 ，打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "cs2guns:awp_longju":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # AWP（纪念品）| 巨龙传说 ，打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "cs2guns:awp_longju_gold":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # AWP | 猫猫狗狗 ，打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "cs2guns:awp_maomaogougou":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # 打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "mcs2:cs_awp":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # 打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "mcs2:cs_awp_dragon_lore":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # 打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "mcs2:cs_awp_fade":
+    body: 1.026
+    head: 0.511
+    kind: sniper
+    pierce: 0.513
+  # 打一下身体 8.4 → 23.5，打头 16.8 → 48
+  "tacz:ai_awp":
+    body: 2.798
+    head: 1.021
+    gap: 0.9
+    kind: sniper
+    pierce: 0.833
+    butt: 5
+    blast: 11.8
+    blast-radius: 2.5
+  # 打一下身体 5.2 → 18.5，打头 9.6 → 38
+  "tacz:kar98":
+    body: 3.558
+    head: 1.11
+    gap: 0.85
+    kind: sniper
+    pierce: 0.833
+    butt: 5
+  # 打一下身体 4.8 → 18，打头 9.6 → 38
+  "tacz:m700":
+    body: 3.75
+    head: 1.056
+    gap: 0.75
+    kind: sniper
+    pierce: 0.833
+    full: 9.95
+    butt: 2
+  # 打一下身体 7 → 24，打头 10.5 → 48
+  "tacz:springfield1873":
+    body: 3.429
+    head: 1.333
+    kind: sniper
+    pierce: 0.833
+    full: 9.95
+    butt: 3
+  # AWP，打一下身体 22.9 → 23.5，打头 91.6 → 48
+  "cs2_wt:awp":
+    body: 1.026
+    head: 0.511
+    gap: 0.9
+    kind: sniper
+    pierce: 0.513
+    butt: 5
+    blast: 11.8
+    blast-radius: 2.5
+  # SSG 08，打一下身体 17.5 → 17.5，打头 69.8 → 38
+  "cs2_wt:ssg08":
+    body: 1.002
+    head: 0.543
+    gap: 0.72
+    kind: sniper
+    pierce: 0.588
+    full: 9.95
+    butt: 2
+  # AXMC狙击步枪，打一下身体 8.5 → 21，打头 17 → 48
+  "lradd:axmc":
+    body: 2.471
+    head: 1.143
+    gap: 0.9
+    kind: sniper
+    pierce: 0.833
+  # M200狙击步枪，打一下身体 7.6 → 21，打头 15.2 → 48
+  "lradd:m200":
+    body: 2.763
+    head: 1.143
+    gap: 1.18
+    kind: sniper
+    pierce: 0.833
+  # VAWM 天龙，打一下身体 19.6 → 23.5，打头 68 → 48，按 CF 里和 AWM 的差别：伤害 ×1，射速 ×1.143（狙击枪只乘伤害）
+  "vvip:awmtl":
+    body: 1.199
+    head: 0.589
+    gap: 0.79
+    kind: sniper
+    pierce: 0.833
+    full: 9.95
+  # Kar98K 星神，打一下身体 5.6 → 19.5，打头 19.6 → 41.8，按 CF 里和 Kar98K 的差别：伤害 ×1.099，射速 ×0.975（狙击枪只乘伤害）
+  "vvipx:98kxs":
+    body: 3.482
+    head: 0.612
+    gap: 0.87
+    kind: sniper
+    pierce: 0.476
+  # M200幻神，打一下身体 5.6 → 21，打头 16.8 → 48，按 CF 里和 M200 的差别：伤害 ×1，射速 ×1.314（狙击枪只乘伤害）
+  "vvipx:m200huanshen":
+    body: 3.75
+    head: 0.762
+    gap: 0.9
+    kind: sniper
+    pierce: 0.833
+  # 打一下身体 19.6 → 23.5，打头 78.4 → 48
+  "lradd:ai_awm":
+    body: 1.199
+    head: 0.511
+    gap: 0.9
+    kind: sniper
+    pierce: 0.833
+
+  # ──── 反器材狙击枪 ────
+  # 打一下身体 10 → 28，打头 15 → 60
+  "tacz:m107":
+    body: 2.8
+    head: 1.429
+    gap: 0.5
+    kind: sniper
+    pierce: 0.667
+    full: 9.95
+    butt: 5
+    blast: 14
+    blast-radius: 3
+  # 打一下身体 15 → 32，打头 37.5 → 60
+  "tacz:m95":
+    body: 2.133
+    head: 0.75
+    gap: 1.43
+    kind: sniper
+    pierce: 0.667
+    butt: 5
+    blast: 16
+    blast-radius: 3.6
+  # 唯我独尊，打一下身体 15 → 30，打头 37.5 → 60
+  "bluearchive:makoto":
+    body: 2
+    head: 0.8
+    gap: 1.58
+    kind: sniper
+    pierce: 0.667
+    butt: 5
+    blast: 15
+    blast-radius: 3.6
+  # RABBIT-39式来福枪，打一下身体 15 → 30，打头 37.5 → 60
+  "bluearchive:miyuu":
+    body: 2
+    head: 0.8
+    gap: 1.58
+    kind: sniper
+    pierce: 0.667
+    butt: 5
+    blast: 15
+    blast-radius: 3.6
+  # FOX-82式狙击步枪，打一下身体 40 → 28，打头 100 → 60
+  "bluearchive:otogi":
+    body: 0.7
+    head: 0.857
+    gap: 0.5
+    kind: sniper
+    pierce: 0.667
+    full: 9.95
+    butt: 5
+    blast: 14
+    blast-radius: 3.6
+  # 深红灾厄(泳装)，打一下身体 15 → 30，打头 37.5 → 60
+  "bluearchive:wakamoswim":
+    body: 2
+    head: 0.8
+    gap: 1.58
+    kind: sniper
+    pierce: 0.667
+    butt: 5
+    blast: 15
+    blast-radius: 3.6
+  # NITRO 505，打一下身体 100 → 32，打头 300 → 60
+  "lradd:nitro_505":
+    body: 0.32
+    head: 0.625
+    gap: 2
+    kind: sniper
+    pierce: 0.667
+  # VBarrett M82A1 毁灭，打一下身体 5.6 → 28，打头 10.1 → 60，和同类一样
+  "vvip:huimie":
+    body: 5
+    head: 1.19
+    gap: 1
+    kind: sniper
+    pierce: 0.667
+  # 深红灾厄，打一下身体 15 → 30，打头 37.5 → 60
+  "bluearchive:wakamo":
+    body: 2
+    head: 0.8
+    gap: 1.58
+    kind: sniper
+    pierce: 0.667
+    butt: 5
+    blast: 15
+    blast-radius: 3.6
+
+  # ──── 霰弹枪 ────
+  # 打一下身体 6 → 6.6，打头 8 → 8.3
+  "tacz:aa12":
+    body: 1.106
+    most: 8.3
+    pierce: 2
+    full: 3.98
+    butt: 2
+  # 打一下身体 6 → 20.5，打头 7.2 → 21
+  "tacz:db_long":
+    body: 3.417
+    most: 21
+    pierce: 0
+    full: 9.95
+    butt: 2
+  # 打一下身体 4.8 → 20，打头 6 → 21
+  "tacz:db_short":
+    body: 4.167
+    most: 21
+    pierce: 0
+    full: 9.95
+    butt: 1
+  # 打一下身体 8 → 12.9，打头 10.6 → 16.1
+  "tacz:m1014":
+    body: 1.613
+    most: 16.1
+    pierce: 0
+    full: 6.63
+    butt: 2
+    blast: 3.6
+    blast-radius: 5
+  # 打一下身体 7.2 → 12.9，打头 9.6 → 16.1
+  "tacz:m870":
+    body: 1.792
+    most: 16.1
+    pierce: 0
+    full: 6.63
+    butt: 2
+    blast: 3.6
+    blast-radius: 6
+  # 打一下身体 12.8 → 12.9，打头 17 → 16.1
+  "tacz:spas_12":
+    body: 1.008
+    most: 16.1
+    pierce: 0
+    full: 6.63
+    butt: 2
+    blast: 3.6
+    blast-radius: 6
+  # 荷魯斯之眼，打一下身体 15 → 15.3，打头 16.5 → 16.8
+  "bluearchive:hoshino":
+    body: 1.019
+    most: 19.1
+    pierce: 2
+    full: 6.63
+  # FOX-870式霰弹枪，打一下身体 12 → 16，打头 13.2 → 17.6
+  "bluearchive:niko":
+    body: 1.333
+    most: 20
+    pierce: 2
+    full: 9.95
+  # MAG-7，打一下身体 35.1 → 16.4，打头 140.2 → 20.5
+  "cs2_wt:mag7":
+    body: 0.467
+    most: 20.5
+    gap: 0.375
+    pierce: 0
+    full: 9.95
+  # Nova，打一下身体 40.7 → 19.6，打头 162.7 → 24.5
+  "cs2_wt:nova":
+    body: 0.481
+    most: 24.5
+    gap: 0.55
+    pierce: 1
+    butt: 2
+    blast: 5.5
+    blast-radius: 6
+  # XM1014，打一下身体 20.9 → 15.3，打头 83.4 → 19.1
+  "cs2_wt:xm1014":
+    body: 0.733
+    most: 19.1
+    pierce: 0
+    full: 6.63
+    butt: 2
+    blast: 4.3
+    blast-radius: 5
+  # 截短霰弹枪，打一下身体 37.4 → 19.4，打头 149.6 → 24.3
+  "cs2_wt:sawedoff":
+    body: 0.519
+    most: 24.3
+    pierce: 0.667
+    butt: 1
+  # MAG 7，打一下身体 35.1 → 16.4，打头 140.2 → 20.5
+  "lradd:mag7":
+    body: 0.467
+    most: 20.5
+    gap: 0.375
+    pierce: 0
+    full: 9.95
+  # MG7-7 | 核芯破裂，打一下身体 35.1 → 16.4，打头 140.2 → 20.5
+  "zyadd:mag7_hexin":
+    body: 0.467
+    most: 20.5
+    gap: 0.375
+    pierce: 0
+    full: 9.95
+
+  # ──── 发射器 ────
+  # 现场演唱会用T恤加农炮，打一下身体 6 → 6，打头 6.6 → 6.6
+  "bluearchive:miku":
+    body: 1
+    head: 1
+    pierce: 2
+    blast: 30
+    blast-radius: 6
+    always-explodes: true

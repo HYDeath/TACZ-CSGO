@@ -7,10 +7,10 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
 import com.tacz.guns.client.sound.SoundPlayManager;
+import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessagePlayerBoltGun;
 import com.tacz.guns.resource.pojo.data.gun.Bolt;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -80,7 +80,7 @@ public class LocalPlayerBolt {
             long boltActionMs = (long) (gunData.getBoltActionTime() * 1000L);
             data.clientBoltEndTimestamp = System.currentTimeMillis() + Math.max(boltActionMs, 200L);
             // 发包通知服务器
-            ClientPlayNetworking.send(new ClientMessagePlayerBoltGun());
+            NetworkHandler.sendToServer(new ClientMessagePlayerBoltGun());
             // 播放动画和音效
             AnimationStateMachine<?> animationStateMachine = display.getAnimationStateMachine();
             if (animationStateMachine != null) {

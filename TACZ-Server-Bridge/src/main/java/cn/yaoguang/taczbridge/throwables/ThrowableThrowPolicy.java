@@ -18,4 +18,12 @@ public final class ThrowableThrowPolicy {
     public static boolean heldMatches(String requestedId, String heldId, int heldAmount) {
         return requestedId != null && requestedId.equals(heldId) && heldAmount > 0;
     }
+
+    /**
+     * The state packet names no world, so a flying grenade is only for a thrower who is still in its world:
+     * elsewhere the client would draw it at the same coordinates. The end always goes out.
+     */
+    public static boolean showsThrower(boolean alive, boolean sameWorld) {
+        return !alive || sameWorld;
+    }
 }

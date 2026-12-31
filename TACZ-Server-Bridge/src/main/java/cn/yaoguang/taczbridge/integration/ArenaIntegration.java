@@ -36,6 +36,7 @@ public final class ArenaIntegration {
                 plugin.getServer().getServicesManager().register(
                         cn.yaoguang.csgoarena.port.ArenaClientPort.class,
                         clientService, plugin, ServicePriority.Normal);
+                plugin.getServer().getPluginManager().registerEvents(clientService, plugin);
                 plugin.getServer().getServicesManager().register(
                         cn.yaoguang.csgoarena.port.BombVisualPort.class,
                         new BombVisualService(plugin), plugin, ServicePriority.Normal);
@@ -49,12 +50,22 @@ public final class ArenaIntegration {
                 }
                 plugin.getLogger().info("TACZServerBridge: WeaponGiverPort injected into YG-CSGOArena.");
                 plugin.getSmokeVolumes().setMatchLos(matchLos());
+                RadarService radar = new RadarService(plugin, arenaPlugin);
+                clientService.setRadar(radar);
+                plugin.setPings(new PingService(plugin, arenaPlugin, radar));
+                plugin.setRadio(new RadioService(plugin, arenaPlugin, radar));
+                plugin.setMates(new MatesService(plugin, arenaPlugin, radar));
             }
         } catch (Throwable t) {
             // Arena 版本不匹配或注入钩子变动：降级而非崩溃。
             plugin.getLogger().warning("TACZServerBridge: skipped YG-CSGOArena weapon-giver integration "
                     + "(version mismatch or hook changed): " + t);
         }
+    }
+
+    /** An open page asks for news again and again, also when nobody is there any more. */
+    static boolean asksByItself(String action, String value) {
+        return action.equals("refresh") || action.equals("lobby") || action.equals("admin") || action.equals("admin_radar") || "refresh".equals(value);
     }
 
     /**
@@ -76,8 +87,40 @@ public final class ArenaIntegration {
             client.sendSnapshot(player, action, "CSGO Arena 未加载");
             return;
         }
+        if (!asksByItself(action, value)) plugin.getCombatGate().active(player);
         switch (action) {
-            case "refresh", "lobby", "admin" -> client.sendSnapshot(player, action, "");
+            case "refresh", "lobby", "admin" -> {
+                if (action.equals("lobby")) arena.getRoomRulesGui().sendRoom(player);
+                client.sendSnapshot(player, action, "");
+            }
+            case "rules" -> player.getScheduler().run(plugin, task -> arena.getRoomRulesGui().open(player), null);
+            case "rule_set", "rule_reset", "rules_reset_all", "rule_midjoin", "rules_close" -> {
+                String[] parts = value.split("\\|", -1);
+                arena.getRoomRulesGui().request(player, action, parts[0], parts.length > 1 ? parts[1] : "", parts.length > 2 ? parts[2] : "");
+            }
+            case "admin_radar", "admin_radar_read" -> {
+                if (!cn.yaoguang.csgoarena.ArenaPermissions.isAdmin(player)) {
+                    client.sendSnapshot(player, "admin", "权限不足");
+                    return;
+                }
+                if (!(client instanceof ArenaClientService own) || own.radar() == null) return;
+                String[] parts = value.split("\\|", -1);
+                int has = 0;
+                try {
+                    if (parts.length > 1) has = Integer.parseInt(parts[1]);
+                } catch (NumberFormatException ignored) {
+                }
+                own.radar().tell(player, parts[0], has, action.equals("admin_radar_read"));
+            }
+            case "admin_map_rules" -> {
+                if (!cn.yaoguang.csgoarena.ArenaPermissions.isAdmin(player)) {
+                    client.sendSnapshot(player, "admin", "权限不足");
+                    return;
+                }
+                var map = arena.publishedMap(value).orElse(null);
+                if (map == null) client.sendSnapshot(player, "admin", "找不到已发布的地图: " + value);
+                else player.getScheduler().run(plugin, task -> arena.getRoomRulesGui().openMap(player, map), null);
+            }
             case "buy" -> {
                 var session = arena.getRoomRegistry().findByPlayer(player.getUniqueId()).orElse(null);
                 boolean inMatch = session != null && session.match().isPresent();
@@ -91,7 +134,10 @@ public final class ArenaIntegration {
                         .orElse(false);
                 boolean canBrowse = arena.getArenaBuyService() != null
                         && arena.getArenaBuyService().canBrowse(player);
-                if (canBrowse || freeze) {
+                if ((canBrowse || freeze) && "refresh".equals(value)) {
+                    // The open menu asks for new prices; it can have been closed since.
+                    client.sendSnapshot(player, "buy", "");
+                } else if (canBrowse || freeze) {
                     client.openScreen(player, "buy", "");
                 } else {
                     client.sendSnapshot(player, "buy", "不在购买区/购买时间已结束");
@@ -111,8 +157,9 @@ public final class ArenaIntegration {
                                 target.teamCount(cn.yaoguang.csgoarena.domain.Team.CT));
                 boolean ok = arena.getArenaListener().joinRoom(player, roomId, playTeam);
                 boolean live = target != null && target.match().isPresent();
+                arena.getRoomRulesGui().membersChanged(player);
                 client.sendSnapshot(player, "lobby", !ok
-                        ? "rgb:E56B6B:FB7299:无法加入房间"
+                        ? refused(arena, player)
                         : live
                         ? "rgb:FFC247:FFE08A:已中途加入，下一回合参赛。大厅可继续打开。"
                         : "rgb:FFC247:FFE08A:已进入房间大厅");
@@ -120,26 +167,52 @@ public final class ArenaIntegration {
             case "spectate" -> {
                 UUID roomId = resolveRoomId(arena, value);
                 if (roomId != null) arena.getArenaListener().joinRoom(player, roomId, cn.yaoguang.csgoarena.domain.Team.SPECTATOR);
+                arena.getRoomRulesGui().membersChanged(player);
                 client.sendSnapshot(player, "lobby", roomId == null ? "rgb:E56B6B:FB7299:找不到房间" : "rgb:8A97A5:C5D0DA:已加入观战，已进入观察者模式");
             }
             case "join_t", "join_ct" -> {
                 UUID roomId = resolveRoomId(arena, value);
-                if (roomId != null) arena.getArenaListener().joinRoom(player, roomId,
+                boolean ok = roomId != null && arena.getArenaListener().joinRoom(player, roomId,
                         action.endsWith("_t") ? cn.yaoguang.csgoarena.domain.Team.T : cn.yaoguang.csgoarena.domain.Team.CT);
-                String joined = action.endsWith("_t")
-                        ? "rgb:E56B6B:FF8A3A:已加入 T 阵营"
-                        : "rgb:71B7FF:4A8CFF:已加入 CT 阵营";
+                arena.getRoomRulesGui().membersChanged(player);
+                String joined = !ok ? refused(arena, player) : action.endsWith("_t")
+                        ? "rgb:ECC86F:FF8A3A:已加入潜伏者"
+                        : "rgb:71B7FF:4A8CFF:已加入保卫者";
                 client.sendSnapshot(player, "lobby", roomId == null ? "rgb:E56B6B:FB7299:找不到房间" : joined);
             }
             case "team_t", "team_ct" -> {
-                arena.getArenaListener().switchTeam(player,
+                boolean ok = arena.getArenaListener().switchTeam(player,
                         action.endsWith("_t") ? cn.yaoguang.csgoarena.domain.Team.T : cn.yaoguang.csgoarena.domain.Team.CT);
-                client.sendSnapshot(player, "lobby", action.endsWith("_t")
-                        ? "rgb:E56B6B:FF8A3A:已切换到 T 阵营"
-                        : "rgb:71B7FF:4A8CFF:已切换到 CT 阵营");
+                arena.getRoomRulesGui().membersChanged(player);
+                client.sendSnapshot(player, "lobby", !ok ? refused(arena, player) : action.endsWith("_t")
+                        ? "rgb:ECC86F:FF8A3A:已切换到潜伏者"
+                        : "rgb:71B7FF:4A8CFF:已切换到保卫者");
             }
+            case "watch" -> {
+                if (arena.getSpectators() == null) return;
+                if ("next".equals(value) || "prev".equals(value)) arena.getSpectators().cycle(player, "prev".equals(value) ? -1 : 1);
+                else try {
+                    arena.getSpectators().watch(player, java.util.UUID.fromString(value));
+                } catch (IllegalArgumentException noPlayer) {
+                    // Nobody to look at.
+                }
+            }
+            case "warmup_end" -> arena.getMatchCalls().endWarmup(player);
+            case "timeout" -> arena.getMatchCalls().timeout(player);
+            case "surrender" -> arena.getMatchCalls().surrender(player);
+            case "votekick" -> {
+                try {
+                    arena.getMatchCalls().kick(player, java.util.UUID.fromString(value));
+                } catch (IllegalArgumentException noPlayer) {
+                    client.sendSnapshot(player, "lobby", "找不到这个玩家");
+                }
+            }
+            case "vote" -> arena.getMatchCalls().vote(player, "yes".equals(value));
             case "leave" -> {
+                var left = arena.getRoomRegistry().findByPlayer(player.getUniqueId()).orElse(null);
                 arena.getArenaListener().leaveRoom(player);
+                arena.getRoomRulesGui().membersChanged(player);
+                if (left != null) arena.getRoomRulesGui().membersChanged(left);
                 client.sendSnapshot(player, "lobby", "rgb:8A97A5:C5D0DA:已离开房间");
             }
             case "ready", "unready" -> {
@@ -150,6 +223,7 @@ public final class ArenaIntegration {
                     return;
                 }
                 session.setReady(player.getUniqueId(), ready);
+                arena.getRoomRulesGui().membersChanged(player);
                 client.sendSnapshot(player, "lobby", ready
                         ? "rgb:38D9A9:86F06C:已准备"
                         : "rgb:8A97A5:C5D0DA:已取消准备");
@@ -162,8 +236,9 @@ public final class ArenaIntegration {
                     return;
                 }
                 stakes.ensurePending(session, player.getUniqueId());
-                client.sendSnapshot(player, "lobby", stakes.confirm(session, player.getUniqueId())
-                        ? "已确认押注 " + session.def().stakeAmount() : "当前状态无法确认押注");
+                boolean confirmed = stakes.confirm(session, player.getUniqueId());
+                arena.getRoomRulesGui().membersChanged(player);
+                client.sendSnapshot(player, "lobby", confirmed ? "已确认押注 " + session.def().stakeAmount() : "当前状态无法确认押注");
             }
             case "stake_cancel" -> {
                 var session = arena.getRoomRegistry().findByPlayer(player.getUniqueId()).orElse(null);
@@ -173,7 +248,8 @@ public final class ArenaIntegration {
                     client.sendSnapshot(player, "lobby", "当前状态无法撤销押注");
                     return;
                 }
-                stakes.cancel(session, player.getUniqueId(), "player-cancel");
+                stakes.cancel(session, player.getUniqueId(), "player-cancel").whenComplete((done, error) ->
+                        plugin.getServer().getGlobalRegionScheduler().run(plugin, task -> arena.getRoomRulesGui().membersChanged(player)));
                 client.sendSnapshot(player, "lobby", "押注撤销请求已提交");
             }
             case "start" -> {
@@ -238,10 +314,9 @@ public final class ArenaIntegration {
                     int min = Math.max(1, Integer.parseInt(parts[3]));
                     int max = Math.max(min, Integer.parseInt(parts[4]));
                     int parsedTarget = Integer.parseInt(parts[5]);
-                    int target = tdm ? Math.max(50, Math.min(200, parsedTarget))
-                            : Math.max(5, Math.min(16, parsedTarget));
+                    int target = tdm ? cn.yaoguang.csgoarena.domain.RoomRule.KILLS_TO_WIN.clamp(parsedTarget)
+                            : cn.yaoguang.csgoarena.domain.RoomRule.ROUNDS_TO_WIN.clamp(parsedTarget);
                     long stake = parts.length >= 7 ? Math.max(0L, Long.parseLong(parts[6])) : 0L;
-                    boolean friendlyFire = parts.length >= 8 && Boolean.parseBoolean(parts[7]);
                     boolean allowMidJoin = parts.length < 9 || Boolean.parseBoolean(parts[8]);
                     boolean allowSpectate = parts.length < 10 || Boolean.parseBoolean(parts[9]);
                     String mapTemplateId = parts.length >= 11 && !parts[10].isBlank()
@@ -252,7 +327,10 @@ public final class ArenaIntegration {
                     String reason = arena.createRoomReason(roomId, roomName, mapTemplateId, min, max, target,
                             mode, allowMidJoin, allowSpectate, stake, player.getUniqueId());
                     if (reason == null) {
-                        arena.applyFriendlyFire(player.getUniqueId(), friendlyFire);
+                        // An older form sends "off" for a box nobody touched: only a form that says "ff" is believed.
+                        if (parts.length >= 12 && "ff".equals(parts[11])) {
+                            arena.setFriendlyFire(player.getUniqueId(), Boolean.parseBoolean(parts[7]));
+                        }
                         var ownedSession = arena.getRoomRegistry().findByPlayer(player.getUniqueId()).orElse(null);
                         if (ownedSession == null) {
                             UUID roomUid = resolveRoomId(arena, roomId);
@@ -277,8 +355,8 @@ public final class ArenaIntegration {
                     int min = Math.max(1, Integer.parseInt(parts[3]));
                     int max = Math.max(min, Integer.parseInt(parts[4]));
                     int parsedTarget = Integer.parseInt(parts[5]);
-                    int target = tdm ? Math.max(50, Math.min(200, parsedTarget))
-                            : Math.max(5, Math.min(16, parsedTarget));
+                    int target = tdm ? cn.yaoguang.csgoarena.domain.RoomRule.KILLS_TO_WIN.clamp(parsedTarget)
+                            : cn.yaoguang.csgoarena.domain.RoomRule.ROUNDS_TO_WIN.clamp(parsedTarget);
                     long stake = parts.length >= 7 ? Math.max(0L, Long.parseLong(parts[6])) : 0L;
                     boolean friendlyFire = parts.length >= 8 && Boolean.parseBoolean(parts[7]);
                     boolean allowMidJoin = parts.length < 9 || Boolean.parseBoolean(parts[8]);
@@ -371,16 +449,37 @@ public final class ArenaIntegration {
             case "buy_item" -> {
                 var buy = arena.getArenaBuyService();
                 var session = arena.getRoomRegistry().findByPlayer(player.getUniqueId()).orElse(null);
-                var round = session == null ? null : session.match().flatMap(cn.yaoguang.csgoarena.domain.Match::currentRound).orElse(null);
+                var round = cn.yaoguang.csgoarena.shop.ArenaBuyService.buyRound(session).orElse(null);
                 if (buy == null || round == null) {
                     client.sendSnapshot(player, "buy", "当前不能购买");
                     return;
                 }
-                var result = buy.buy(player, round.id(), value, 1, requestId);
-                client.sendSnapshot(player, "buy", result.success() ? "购买成功" : "购买失败: " + result.failure());
+                buy.whenEquipped(player, () -> {
+                    var result = buy.buy(player, round.id(), value, 1, requestId);
+                    client.sendSnapshot(player, "buy", result.success() ? "购买成功" : "购买失败: " + result.failure());
+                });
+            }
+            case "sell_item" -> {
+                var buy = arena.getArenaBuyService();
+                var result = buy == null ? null : buy.sell(player, value);
+                client.sendSnapshot(player, "buy", result != null && result.success()
+                        ? "已退货 +$" + result.refunded() : "只能退本回合买的、没用过的装备");
+            }
+            case "ask_item" -> {
+                if (plugin.getMates() != null) plugin.getMates().ask(player, value);
+            }
+            case "buy_for" -> {
+                String refused = plugin.getMates() == null ? "当前不能购买" : plugin.getMates().buyFor(player, value, requestId);
+                if (refused != null) client.sendSnapshot(player, "buy", refused);
             }
             default -> client.sendSnapshot(player, action, "未知操作: " + rawAction);
         }
+    }
+
+    /** The room screen covers the chat, so it has to say what is wrong itself. */
+    private static String refused(cn.yaoguang.csgoarena.CsgoArenaPlugin arena, Player player) {
+        return "rgb:E56B6B:FB7299:" + (arena.playStatus(player) == cn.yaoguang.csgoarena.service.TaczClientPresence.Status.OUTDATED
+                ? "TACZ 版本太旧，请更新后再参加比赛" : "无法加入房间");
     }
 
     private static UUID resolveRoomId(cn.yaoguang.csgoarena.CsgoArenaPlugin arena, String value) {
@@ -416,7 +515,7 @@ public final class ArenaIntegration {
                 var plugin = target.getServer().getPluginManager().getPlugin("YG-CSGOArena");
                 if (!(plugin instanceof cn.yaoguang.csgoarena.CsgoArenaPlugin arena)) return;
                 var ysm = arena.getYsmTeamModels();
-                if (ysm != null) ysm.apply(target, team);
+                if (ysm != null) arena.getRoomRegistry().findByPlayer(target.getUniqueId()).ifPresent(session -> ysm.apply(session, target, team));
             }
         };
     }

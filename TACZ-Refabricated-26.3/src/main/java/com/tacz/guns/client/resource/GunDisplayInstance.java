@@ -1,5 +1,7 @@
 package com.tacz.guns.client.resource;
 
+import cn.sh1rocu.tacz.compat.meshloader.model.TaczPolyMeshGunModel;
+import cn.sh1rocu.tacz.compat.meshloader.render.PolyMeshGpuRenderer;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -270,6 +272,16 @@ public class GunDisplayInstance {
             checkTextureAndModel(display);
             checkTextShow(display);
             modelLoaded = true;
+        }
+    }
+
+    /** 重载以后这个显示不再用了，放掉网格枪占的显存。普通的方块枪没有要放的。 */
+    void retireModels() {
+        if (modelLoaded && gunModel instanceof TaczPolyMeshGunModel model) {
+            PolyMeshGpuRenderer.retire(model);
+        }
+        if (lodLoaded && lodModel != null && lodModel.getLeft() instanceof TaczPolyMeshGunModel model) {
+            PolyMeshGpuRenderer.retire(model);
         }
     }
 

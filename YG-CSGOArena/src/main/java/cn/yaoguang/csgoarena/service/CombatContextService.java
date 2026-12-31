@@ -11,6 +11,18 @@ public interface CombatContextService {
     Optional<CombatContext> contextFor(UUID playerId);
 
     /**
+     * Who threw something may have left the match before it burns or goes off.
+     *
+     * @return what is known of the attacker, for a thrown thing also what they were in the round of the victim
+     */
+    default Optional<CombatContext> attackerFor(UUID attacker, UUID victim, CombatRuleEngine.DamageKind kind) {
+        return contextFor(attacker);
+    }
+
+    /** Somebody without a match has thrown something: what they throw from now on is not of the match they left. */
+    default void threwOutside(UUID player) { }
+
+    /**
      * Arena never applies PlayerGuild same-guild deny. Kept so older Bridge
      * jars still resolve the method; always returns false.
      */

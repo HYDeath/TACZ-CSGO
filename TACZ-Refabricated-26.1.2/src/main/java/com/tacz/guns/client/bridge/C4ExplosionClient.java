@@ -47,6 +47,12 @@ public final class C4ExplosionClient {
 
     private static void puff(ClientLevel level, SimpleParticleType type,
                              double x, double y, double z, double vx, double vy, double vz) {
+        if (type == ParticleTypes.LARGE_SMOKE || type == ParticleTypes.SMOKE) {
+            // More than ten thousand of them live at once: looking for walls for each would take most of a tick.
+            var smoke = Minecraft.getInstance().particleEngine.createParticle(type, x, y, z, vx, vy, vz);
+            if (smoke != null) smoke.hasPhysics = false;
+            return;
+        }
         level.addAlwaysVisibleParticle(type, true, x, y, z, vx, vy, vz);
     }
 

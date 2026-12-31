@@ -15,9 +15,12 @@ class Cs2HeGrenadeTest {
     }
 
     @Test
-    void kevlarCutsItToAboutFiftySeven() {
-        double armored = Cs2HeGrenade.damage(0.0, true);
-        assertTrue(armored >= 55.0 && armored <= 58.0, "armored: " + armored);
+    void kevlarLeavesHalfTheArmorRatioOfTheWeaponFile() {
+        assertEquals(1.2 / 2.0, Cs2HeGrenade.ARMOR_FACTOR, 1.0e-9); // m_flArmorRatio 1.2
+        assertEquals(59.0, Cs2HeGrenade.damage(0.0, true));
+        // On the ground at the feet, about 0.9 blocks from the body centre: the well-known 56-57.
+        double atTheFeet = Cs2HeGrenade.damage(0.9, true);
+        assertTrue(atTheFeet >= 55.0 && atTheFeet <= 57.0, "at the feet: " + atTheFeet);
     }
 
     @Test

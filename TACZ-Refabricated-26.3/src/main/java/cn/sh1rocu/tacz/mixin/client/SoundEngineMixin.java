@@ -28,7 +28,8 @@ public abstract class SoundEngineMixin {
         if (soundInstance == null || soundInstance.getIdentifier() == null) return;
         if (!com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) return;
         net.minecraft.resources.Identifier id = soundInstance.getIdentifier();
-        if (com.tacz.guns.csgo.client.CsgoMatchSoundPolicy.shouldMute(id.getNamespace(), id.getPath())) {
+        if (com.tacz.guns.csgo.client.CsgoMatchSoundPolicy.shouldMute(id.getNamespace(), id.getPath())
+                || com.tacz.guns.client.sound.HitSounds.replaces(id, soundInstance.getX(), soundInstance.getY(), soundInstance.getZ())) {
             cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
         }
     }

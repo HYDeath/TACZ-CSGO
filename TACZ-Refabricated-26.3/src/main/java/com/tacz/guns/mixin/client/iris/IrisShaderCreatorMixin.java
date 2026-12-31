@@ -1,6 +1,7 @@
 package com.tacz.guns.mixin.client.iris;
 
 import com.tacz.guns.GunMod;
+import com.tacz.guns.compat.iris.IrisScopeMaskShader;
 import com.tacz.guns.compat.iris.IrisScopeMaskState;
 import com.tacz.guns.config.client.RenderConfig;
 import org.spongepowered.asm.mixin.Mixin;
@@ -119,6 +120,7 @@ public abstract class IrisShaderCreatorMixin {
         }
         if (patched != source) {
             args.set(2, patched);
+            IrisScopeMaskShader.noteClips();
         }
         tacz$logDecision(programName, patched == source
                 ? "skipped (no verifiable 'void main() {' found; fail-closed)"

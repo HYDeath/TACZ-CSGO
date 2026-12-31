@@ -251,7 +251,7 @@ guns:
     ammo-id: tacz:50bmg
     capacity: 10
     bolt: manual_action
-    rpm: 200
+    rpm: 120
     reload-empty: 2.88
     reload-tactical: 2.88
     speed: 20
@@ -350,6 +350,16 @@ guns:
     gravity: 0.125
     friction: 0.015
     bolt-action: 0.9
+  "cs2_wt:cz75":
+    ammo-id: tacz:9mm
+    capacity: 16
+    bolt: closed_bolt
+    rpm: 900
+    reload-empty: 1.75
+    reload-tactical: 1
+    speed: 9
+    gravity: 0.15
+    friction: 0.025
   "cs2_wt:deagle":
     ammo-id: tacz:9mm
     capacity: 7
@@ -360,6 +370,16 @@ guns:
     speed: 30
     gravity: 0.098
     friction: 0.03
+  "cs2_wt:g3sg1":
+    ammo-id: tacz:308
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 250
+    reload-empty: 2.73
+    reload-tactical: 1.47
+    speed: 22.5
+    gravity: 0.0245
+    friction: 0.012
   "cs2_wt:galilar":
     ammo-id: tacz:762x39
     capacity: 30
@@ -454,6 +474,27 @@ guns:
     speed: 30
     gravity: 0.15
     friction: 0.025
+  "cs2_wt:scar_20":
+    ammo-id: tacz:308
+    capacity: 20
+    bolt: closed_bolt
+    rpm: 250
+    reload-empty: 2.73
+    reload-tactical: 1.47
+    speed: 22.5
+    gravity: 0.0245
+    friction: 0.012
+  "cs2_wt:ssg08":
+    ammo-id: tacz:308
+    capacity: 5
+    bolt: manual_action
+    rpm: 171
+    reload-empty: 2.33
+    reload-tactical: 1.21
+    speed: 20
+    gravity: 0.0245
+    friction: 0.012
+    bolt-action: 0.72
   "cs2_wt:usp":
     ammo-id: tacz:9mm
     capacity: 15
@@ -1385,7 +1426,7 @@ guns:
     ammo-id: tacz:338
     capacity: 8
     bolt: manual_action
-    rpm: 200
+    rpm: 66
     reload-empty: 4
     reload-tactical: 3
     speed: 20
@@ -1425,7 +1466,7 @@ guns:
     ammo-id: tacz:338
     capacity: 10
     bolt: manual_action
-    rpm: 200
+    rpm: 51
     reload-empty: 5
     reload-tactical: 3
     speed: 22.5
@@ -2172,7 +2213,7 @@ guns:
     ammo-id: tacz:50bmg
     capacity: 10
     bolt: manual_action
-    rpm: 400
+    rpm: 120
     reload-empty: 4.3
     reload-tactical: 3.28
     speed: 20
@@ -2280,6 +2321,18 @@ guns:
     speed: 7.5
     gravity: 0.15
     friction: 0.025
+  "tacz:minigun":
+    ammo-id: tacz:308
+    capacity: 30
+    bolt: open_bolt
+    rpm: 1200
+    reload-empty: 2.25
+    reload-tactical: 1.55
+    speed: 17
+    gravity: 0.15
+    friction: 0.025
+    fire-modes: [AUTO, BURST]
+    default-fire-mode: AUTO
   "tacz:mk14":
     ammo-id: tacz:308
     capacity: 10
@@ -2525,7 +2578,7 @@ guns:
     ammo-id: tacz:338
     capacity: 28
     bolt: manual_action
-    rpm: 80
+    rpm: 76
     reload-empty: 1.6
     reload-tactical: 1.6
     speed: 45.5
@@ -2617,7 +2670,7 @@ guns:
     ammo-id: tacz:762x39
     capacity: 5
     bolt: manual_action
-    rpm: 445
+    rpm: 69
     reload-empty: 1.96
     reload-tactical: 1.96
     speed: 35

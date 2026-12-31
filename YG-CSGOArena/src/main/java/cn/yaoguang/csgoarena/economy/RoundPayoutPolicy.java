@@ -39,6 +39,18 @@ public final class RoundPayoutPolicy {
         return bonus;
     }
 
+    /** mp_shorthanded_cash_bonus_round_delay: rounds a team has to have been short of players before one that is paid. */
+    static final int SHORTHANDED_DELAY = 2;
+
+    /**
+     * cash_team_bonus_shorthanded, for a won round as well as for a lost one.
+     *
+     * @param rounds rounds of the half in a row, with the last one, in which the team had fewer players than the other
+     */
+    public static int shorthandedBonus(EconomyConfig cfg, int rounds) {
+        return cfg == null || rounds <= SHORTHANDED_DELAY ? 0 : cfg.shorthandedBonus();
+    }
+
     /** Loss-bonus level after a round: one up on a loss, one down on a win. */
     public static int nextLossLevel(EconomyConfig cfg, int level, boolean won) {
         int max = cfg == null ? 4 : cfg.maxLossLevel();

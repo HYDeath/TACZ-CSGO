@@ -3,15 +3,10 @@ package com.tacz.guns.network.message;
 import cn.sh1rocu.tacz.api.network.FabricPacket;
 import cn.sh1rocu.tacz.api.network.PacketType;
 import com.tacz.guns.GunMod;
-import com.tacz.guns.api.TimelessAPI;
-import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.client.particle.BulletHoleParticle;
 import io.netty.handler.codec.DecoderException;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -33,8 +28,8 @@ public final class ServerMessageBridgeBlockImpacts implements FabricPacket {
     private static final int IMPACT_BYTES = Double.BYTES * 3 + Integer.BYTES * 3 + 1;
 
     private final int shotSequence;
-    private final String gunId;
-    private final List<Impact> impacts;
+    final String gunId;
+    final List<Impact> impacts;
 
     public ServerMessageBridgeBlockImpacts(FriendlyByteBuf buf) {
         int version = buf.readUnsignedByte();
@@ -95,28 +90,8 @@ public final class ServerMessageBridgeBlockImpacts implements FabricPacket {
 
     @Environment(EnvType.CLIENT)
     public void handle(LocalPlayer player, PacketSender responseSender) {
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.execute(() -> {
-            ClientLevel level = minecraft.level;
-            if (level == null || minecraft.player == null) return;
-            IGun gun = IGun.getIGunOrNull(minecraft.player.getMainHandItem());
-            String authoritativeGunId = gun == null ? gunId : gun.getGunId(minecraft.player.getMainHandItem()).toString();
-            String displayId = gunId;
-            String ammoId = gunId;
-            if (gun != null) {
-                displayId = gun.getGunDisplayId(minecraft.player.getMainHandItem()).toString();
-                ammoId = TimelessAPI.getClientGunIndex(gun.getGunId(minecraft.player.getMainHandItem()))
-                        .map(index -> index.getGunData().getAmmoId().toString()).orElse(gunId);
-            }
-            for (Impact impact : impacts) {
-                if (!level.hasChunkAt(impact.blockPos)
-                        || level.getBlockState(impact.blockPos).isAir()) continue;
-                minecraft.particleEngine.add(new BulletHoleParticle(
-                        level, impact.x, impact.y, impact.z, impact.face, impact.blockPos,
-                        ammoId, authoritativeGunId, displayId));
-            }
-        });
+        OnClient.run(this);
     }
 
-    private record Impact(double x, double y, double z, BlockPos blockPos, Direction face) {}
+    record Impact(double x, double y, double z, BlockPos blockPos, Direction face) {}
 }

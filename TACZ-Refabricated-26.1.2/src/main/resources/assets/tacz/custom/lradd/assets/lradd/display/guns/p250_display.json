@@ -53,7 +53,7 @@
         "reload_empty": "lradd:item/p250_reload_empty",
         "reload_tactical": "lradd:item/p250_reload_tactical",
         "inspect": "lradd:item/p250_inspect",
-        "inspect_empty": "lradd:item/p250_inspect_empty",
+        "inspect_empty": "lradd:item/p250_inspect",
         "draw": "lradd:item/p250_draw",
         "put_away": "lradd:item/p250_put_away",
         "shoot_3p": "lradd:item/p250_fire_3p",

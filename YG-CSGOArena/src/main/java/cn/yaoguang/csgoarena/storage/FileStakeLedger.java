@@ -6,10 +6,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -52,22 +54,34 @@ public final class FileStakeLedger implements AutoCloseable {
 
     public List<StakeEscrow> all() { return List.copyOf(escrows.values()); }
 
-    /** Persists the escrow; terminal states are archived to history. */
+    /**
+     * Persists the escrow; terminal states are archived to history. That it is over is first written where it was
+     * open: from then on no start takes it up again, whatever happens to the archive.
+     */
     public void save(StakeEscrow escrow) {
         synchronized (lock) {
             if (escrow.state().terminal()) {
-                escrows.remove(escrow.escrowId());
-                write(escrow, new File(historyDirectory,
-                        System.currentTimeMillis() + "-" + safe(escrow.escrowId()) + ".properties"));
+                StakeEscrow before = escrows.remove(escrow.escrowId());
                 try {
-                    Files.deleteIfExists(activeFile(escrow.escrowId()).toPath());
-                } catch (IOException error) {
-                    logger.log(Level.WARNING, "Failed to delete settled stake file " + escrow.escrowId(), error);
+                    write(escrow, activeFile(escrow.escrowId()));
+                } catch (RuntimeException error) {
+                    if (before != null && !before.state().terminal()) escrows.put(escrow.escrowId(), before);
+                    throw error;
                 }
+                archive(escrow);
                 return;
             }
             escrows.put(escrow.escrowId(), escrow);
             write(escrow, activeFile(escrow.escrowId()));
+        }
+    }
+
+    private void archive(StakeEscrow escrow) {
+        try {
+            write(escrow, new File(historyDirectory, System.currentTimeMillis() + "-" + safe(escrow.escrowId()) + ".properties"));
+            Files.deleteIfExists(activeFile(escrow.escrowId()).toPath());
+        } catch (IOException | RuntimeException error) {
+            logger.log(Level.WARNING, "Stake " + escrow.escrowId() + " is over, but not in the history yet; the next start does it", error);
         }
     }
 
@@ -84,7 +98,8 @@ public final class FileStakeLedger implements AutoCloseable {
         for (File file : files) {
             try {
                 StakeEscrow escrow = read(file);
-                escrows.put(escrow.escrowId(), escrow);
+                if (escrow.state().terminal()) archive(escrow);
+                else escrows.put(escrow.escrowId(), escrow);
             } catch (Exception error) {
                 logger.log(Level.SEVERE, "Unreadable stake escrow " + file.getName()
                         + " kept on disk for manual review", error);
@@ -102,6 +117,7 @@ public final class FileStakeLedger implements AutoCloseable {
         props.setProperty("state", escrow.state().name());
         props.setProperty("stake-version", Long.toString(escrow.stakeVersion()));
         props.setProperty("match-id", escrow.matchId());
+        props.setProperty("payout", Long.toString(escrow.payout()));
         List<String> audit = escrow.audit();
         props.setProperty("audit-count", Integer.toString(audit.size()));
         for (int i = 0; i < audit.size(); i++) props.setProperty("audit." + i, audit.get(i));
@@ -111,7 +127,11 @@ public final class FileStakeLedger implements AutoCloseable {
             try (OutputStream out = Files.newOutputStream(temp)) {
                 props.store(out, "csgo stake escrow");
             }
+            // The economy is asked next, for the stake or for the shares: a power cut must not forget that either.
+            boolean force = escrow.state() == StakeEscrow.State.CONFIRMED && escrow.mayBeHeld() || escrow.state() == StakeEscrow.State.SETTLING;
+            if (force) try (FileChannel written = FileChannel.open(temp, StandardOpenOption.WRITE)) { written.force(true); }
             moveReplace(temp, target.toPath());
+            if (force) forceFolder(target.toPath().toAbsolutePath().getParent());
         } catch (IOException error) {
             throw new IllegalStateException("Failed to persist stake escrow " + escrow.escrowId(), error);
         }
@@ -125,7 +145,7 @@ public final class FileStakeLedger implements AutoCloseable {
         int auditCount = Integer.parseInt(props.getProperty("audit-count", "0"));
         List<String> audit = new ArrayList<>(auditCount);
         for (int i = 0; i < auditCount; i++) audit.add(props.getProperty("audit." + i, ""));
-        return new StakeEscrow(
+        StakeEscrow escrow = new StakeEscrow(
                 require(props, "escrow-id"),
                 UUID.fromString(require(props, "room-id")),
                 UUID.fromString(require(props, "player-id")),
@@ -135,6 +155,8 @@ public final class FileStakeLedger implements AutoCloseable {
                 Long.parseLong(props.getProperty("stake-version", "0")),
                 props.getProperty("match-id", ""),
                 audit);
+        escrow.payout(Long.parseLong(props.getProperty("payout", Long.toString(StakeEscrow.UNKNOWN_PAYOUT))));
+        return escrow;
     }
 
     private File activeFile(String escrowId) {
@@ -147,6 +169,14 @@ public final class FileStakeLedger implements AutoCloseable {
         String value = props.getProperty(key);
         if (value == null || value.isBlank()) throw new IOException("Missing " + key);
         return value;
+    }
+
+    /** The new name of a file is on the disk for good. Windows opens no folders and needs none of it. */
+    public static void forceFolder(Path folder) {
+        try (FileChannel open = FileChannel.open(folder, StandardOpenOption.READ)) {
+            open.force(true);
+        } catch (IOException ignored) {
+        }
     }
 
     private static void moveReplace(Path source, Path target) throws IOException {

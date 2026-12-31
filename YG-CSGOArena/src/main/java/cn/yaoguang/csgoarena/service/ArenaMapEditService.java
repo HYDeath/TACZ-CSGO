@@ -15,6 +15,8 @@ public final class ArenaMapEditService {
 
     public record Session(String mapId, UUID leaseId) {}
 
+    private final java.util.Map<String, Integer> edited = new java.util.concurrent.ConcurrentHashMap<>();
+
     public String begin(UUID adminId, String mapId) {
         if (adminId == null || mapId == null || mapId.isBlank()) return "地图ID无效。";
         Session existing = sessions.get(adminId);
@@ -35,8 +37,22 @@ public final class ArenaMapEditService {
         Session session = sessions.remove(adminId);
         if (session == null) return "你没有进行中的地图编辑。";
         leases.release(session.mapId(), session.leaseId());
+        changed(session.mapId());
         if (mapId != null) mapId.accept(session.mapId());
         return null;
+    }
+
+    /** Its blocks may be others now, so that the picture of the radar has to be read again. */
+    public void changed(String mapId) { edited.merge(mapId.toLowerCase(java.util.Locale.ROOT), 1, Integer::sum); }
+
+    /** How often a rebuilding of this map was confirmed or the map was published since the server started, whether a block changed or not. */
+    public int edited(String mapId) { return edited.getOrDefault(mapId.toLowerCase(java.util.Locale.ROOT), 0); }
+
+    /** Whether somebody rebuilds this map now. For every thread. */
+    public boolean isBeingEdited(String mapId) {
+        if (sessions.isEmpty()) return false;
+        for (Session session : sessions.values()) if (session.mapId().equalsIgnoreCase(mapId)) return true;
+        return false;
     }
 
     public boolean isEditing(UUID adminId) {
@@ -47,7 +63,10 @@ public final class ArenaMapEditService {
         return adminId == null ? null : sessions.get(adminId);
     }
 
-    public void forget(UUID adminId) {
-        confirm(adminId);
+    /** For somebody who left and did not come back: rooms can start on the map again. @return the map, or null */
+    public String forget(UUID adminId) {
+        String[] map = {null};
+        confirm(adminId, mapId -> map[0] = mapId);
+        return map[0];
     }
 }

@@ -3989,6 +3989,25 @@ guns:
     shield-durability-damage: 10
     shield-front-half-angle: 90
 
+  "cs2_wt:cz75":
+    damage: 5
+    head: 1.3
+    armor-ignore: 0.2
+    pellets: 1
+    inaccuracy:
+      stand: 2.5
+      move: 2.75
+      sneak: 1.5
+      lie: 1
+      aim: 0.2
+    adjust:
+      - "15:5"
+      - "35:4"
+      - "-1:3"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
   "cs2_wt:deagle":
     damage: 38
     head: 2.5
@@ -4006,6 +4025,25 @@ guns:
       - "48:27"
       - "60:23"
       - "-1:18"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:g3sg1":
+    damage: 22
+    head: 1.9
+    armor-ignore: 0.6
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 3
+      lie: 2
+      aim: 0.1
+    adjust:
+      - "35:22"
+      - "80:17"
+      - "-1:10"
     shield-policy: BLOCK
     shield-durability-damage: 10
     shield-front-half-angle: 90
@@ -4186,6 +4224,44 @@ guns:
       - "40:15"
       - "65:9"
       - "-1:6"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:scar_20":
+    damage: 22
+    head: 1.9
+    armor-ignore: 0.6
+    pellets: 1
+    inaccuracy:
+      stand: 5
+      move: 5.5
+      sneak: 3
+      lie: 2
+      aim: 0.1
+    adjust:
+      - "35:22"
+      - "80:17"
+      - "-1:10"
+    shield-policy: BLOCK
+    shield-durability-damage: 10
+    shield-front-half-angle: 90
+
+  "cs2_wt:ssg08":
+    damage: 25
+    head: 2
+    armor-ignore: 0.75
+    pellets: 1
+    inaccuracy:
+      stand: 8.5
+      move: 11
+      sneak: 6.5
+      lie: 4.5
+      aim: 0.05
+    adjust:
+      - "80:25"
+      - "150:19"
+      - "-1:10"
     shield-policy: BLOCK
     shield-durability-damage: 10
     shield-front-half-angle: 90

@@ -26,8 +26,9 @@ public final class BulletVisualSubmitter {
     private BulletVisualSubmitter() {
     }
 
+    /** @param start where the shot began; the tracer grows from there when the shooter is hidden and no entity here */
     public static void submitNativeTracer(Identifier gunId, Identifier gunDisplayId, Identifier ammoId,
-                                          @Nullable Entity shooter, Vec3 renderPosition, Vec3 velocity,
+                                          @Nullable Entity shooter, Vec3 start, Vec3 renderPosition, Vec3 velocity,
                                           int tickCount, float yaw, float pitch, boolean projectile,
                                           float tracerSize, PoseStack poseStack,
                                           SubmitNodeCollector collector, int packedLight) {
@@ -36,9 +37,9 @@ public final class BulletVisualSubmitter {
         if (firstPerson && !RenderConfig.FIRST_PERSON_BULLET_TRACER_ENABLE.get()) return;
 
         if (projectile) submitProjectileModel(ammoId, yaw, pitch, poseStack, collector, packedLight);
-        if (shooter == null || velocity.lengthSqr() <= 1.0e-8) return;
+        if (velocity.lengthSqr() <= 1.0e-8) return;
 
-        double distanceToEye = renderPosition.distanceTo(shooter.getEyePosition());
+        double distanceToEye = renderPosition.distanceTo(shooter == null ? start : shooter.getEyePosition());
         double trailLength = Math.min(0.85 * velocity.length(), distanceToEye * 0.8);
         if (trailLength <= 1.0e-4 || (tickCount < 5 && distanceToEye <= 2.0)) return;
         Optional<BedrockModel> model = EntityBulletRenderer.getModel();
@@ -72,7 +73,7 @@ public final class BulletVisualSubmitter {
         Vec3 delta = end.subtract(start);
         if (delta.lengthSqr() <= 1.0e-8) return;
         submitNativeTracer(gunId, gunDisplayId, ammoId, Minecraft.getInstance().player,
-                start, delta, 5,
+                start, start, delta, 5,
                 (float) Math.toDegrees(Math.atan2(delta.x, delta.z)),
                 (float) Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance())),
                 projectile, tracerSize, poseStack, collector, packedLight);

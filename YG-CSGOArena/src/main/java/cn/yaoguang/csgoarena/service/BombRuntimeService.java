@@ -34,14 +34,28 @@ public final class BombRuntimeService implements ArenaBombPort {
         this.plugin = plugin;
     }
 
-    public boolean assign(RoomSession session, UUID carrier) {
+    public synchronized boolean assign(RoomSession session, UUID carrier) {
         var round = session.match().flatMap(match -> match.currentRound()).orElse(null);
-        if (round == null || round.bomb().isPresent()) return false;
+        if (!isMissing(round)) return false;
         var participant = session.participant(carrier).orElse(null);
         if (participant == null || participant.team() != Team.T) return false;
-        round.setBomb(new BombObjective(carrier));
+        var lost = round.bomb().orElse(null);
+        if (lost != null) lost.pickup(carrier);
+        else round.setBomb(new BombObjective(carrier));
         publishLocator(session, round.bomb().orElse(null));
         return true;
+    }
+
+    /** The round has no C4 yet, or its carrier went before he had it in his hands: then it is dropped, but lies nowhere. */
+    public synchronized boolean isMissing(RoomSession session) {
+        return isMissing(session.match().flatMap(match -> match.currentRound()).orElse(null));
+    }
+
+    private static boolean isMissing(cn.yaoguang.csgoarena.domain.Round round) {
+        if (round == null) return false;
+        var bomb = round.bomb().orElse(null);
+        return bomb == null ? round.phase() == RoundPhase.FREEZE
+                : round.phase() != RoundPhase.ENDED && bomb.state() == BombObjective.State.DROPPED && bomb.dropLocation().isEmpty();
     }
 
     // ── Carry / drop / pickup authority ────────────────────────────────────────
@@ -62,10 +76,10 @@ public final class BombRuntimeService implements ArenaBombPort {
         return true;
     }
 
-    /** Whether the player may pick the dropped C4 up: live round, alive T only. */
+    /** Whether the player may pick the dropped C4 up: running round (freeze time included), alive T only. */
     public boolean canPickup(RoomSession session, UUID playerId) {
         var round = session.match().flatMap(match -> match.currentRound()).orElse(null);
-        if (round == null || round.phase() != RoundPhase.LIVE) return false;
+        if (round == null || round.phase() == RoundPhase.ENDED) return false;
         var bomb = round.bomb().orElse(null);
         if (bomb == null || bomb.state() != BombObjective.State.DROPPED) return false;
         var participant = session.participant(playerId).orElse(null);
@@ -102,10 +116,32 @@ public final class BombRuntimeService implements ArenaBombPort {
         return null;
     }
 
-    public void bindDropEntity(UUID roomId, UUID itemId) {
-        if (roomId == null || itemId == null) return;
-        dropEntities.put(roomId, itemId);
+    /**
+     * The item that is the dropped C4. While it falls and slides, its place is told every 2 ticks, so
+     * that the marker of the T side moves with it; when it lies still, the refresh with the HUD is enough.
+     */
+    public void bindDropEntity(RoomSession session, org.bukkit.entity.Item item) {
+        if (session == null || item == null) return;
+        dropEntities.put(session.id(), item.getUniqueId());
+        if (plugin == null) return;
+        // As long as it lies there: out of lava or from outside the map it comes back a while after it has come to rest.
+        item.getScheduler().runAtFixedRate(plugin, task -> {
+            if (item.getUniqueId().equals(dropEntities.get(session.id()))) followFalling(session, item.getLocation());
+            else task.cancel();
+        }, null, 1L, 2L);
     }
+
+    private synchronized void followFalling(RoomSession session, org.bukkit.Location at) {
+        var bomb = currentBomb(session);
+        if (bomb == null || bomb.state() != BombObjective.State.DROPPED || at.getWorld() == null) return;
+        var last = bomb.dropLocation().orElse(null);
+        if (last != null && last.world().equals(at.getWorld().getName())
+                && square(at.getX() - last.x()) + square(at.getY() - last.y()) + square(at.getZ() - last.z()) < 0.0004) return;
+        bomb.markDrop(at.getWorld().getName(), at.getX(), at.getY(), at.getZ());
+        publishLocator(session, bomb);
+    }
+
+    private static double square(double value) { return value * value; }
 
     /** True when this player is the authoritative bomb carrier right now. */
     public boolean isCarrier(RoomSession session, UUID playerId) {
@@ -126,8 +162,12 @@ public final class BombRuntimeService implements ArenaBombPort {
                 : session.match().flatMap(match -> match.currentRound()).map(r -> r.id()).orElse("");
         notifyVisualClear(session.id(), roundId, reason);
         publishClearLocator(session, roundId);
-        publishCorpseClear(session, roundId);
+        // The dead lie there until the next round begins.
+        if (!reason.equals("round-end")) publishCorpseClear(session, session.participants().keySet());
     }
+
+    /** Whoever leaves is told nothing any more when the next round begins. */
+    public void forgetCorpses(RoomSession session, UUID leaver) { publishCorpseClear(session, java.util.List.of(leaver)); }
 
     private void notifyVisualClear(UUID roomId, String roundId, String reason) {
         if (plugin == null) return;
@@ -206,7 +246,10 @@ public final class BombRuntimeService implements ArenaBombPort {
             var carrier = bomb.carrier().orElse(null);
             boolean carrierGone = carrier == null || session.participant(carrier)
                     .map(RoomSession.Participant::disconnected).orElse(true);
-            if (carrierGone) bomb.pickup(playerId);
+            if (carrierGone) {
+                bomb.drop();
+                bomb.pickup(playerId);
+            }
         }
         if (bomb == null || bomb.carrier().isEmpty() || !bomb.carrier().get().equals(playerId)) {
             return PlantDecision.deny("player is not the bomb carrier");
@@ -223,7 +266,7 @@ public final class BombRuntimeService implements ArenaBombPort {
                 .filter(value -> value > 0.0).orElse(44.0);
         int fuseTicks = LingerPlantPolicy.skipFuse(round.phase()) ? 0 : session.def().rules().bombTicks();
         return new PlantDecision(true, "", session.id(), round.id(), playerId, selected.site(),
-                fuseTicks, beepRadius);
+                fuseTicks, beepRadius, session.def().rules());
     }
 
     @Override
@@ -245,6 +288,7 @@ public final class BombRuntimeService implements ArenaBombPort {
             bomb.armFuse(decision.fuseTicks());
         }
         if (!plant(session, decision.planterId(), decision.site())) return null;
+        session.stats().objective(decision.planterId());
         if (session.matchEconomy() != null
                 && LingerPlantPolicy.awardPlant(round.phase(), round.endReason().orElse(null))) {
             session.matchEconomy().awardBombPlant(decision.planterId());
@@ -252,7 +296,8 @@ public final class BombRuntimeService implements ArenaBombPort {
         Map<UUID, Team> teams = new HashMap<>();
         session.participants().forEach((id, participant) -> teams.put(id, participant.team()));
         ActiveBomb planted = new ActiveBomb(session.id(), round.id(), decision.planterId(), decision.site(),
-                world, x, y, z, decision.fuseTicks(), decision.beepRadius(), bomb.revision(), teams);
+                world, x, y, z, decision.fuseTicks(), decision.beepRadius(), bomb.revision(), teams,
+                session.def().rules());
         active.put(session.id(), planted);
         return planted;
     }
@@ -276,12 +321,17 @@ public final class BombRuntimeService implements ArenaBombPort {
         RoomSession session = rooms == null ? null : rooms.find(roomId).orElse(null);
         if (bomb == null || session == null || !bomb.roundId().equals(roundId)
                 || session.participant(playerId).map(RoomSession.Participant::team).orElse(null) != Team.CT) return false;
-        if (!defuse(session, playerId)) return false;
+        if (isLive(session)) session.beginDefuseLinger();
+        if (!defuse(session, playerId)) {
+            session.clearDefuseLinger();
+            return false;
+        }
+        session.stats().objective(playerId);
         if (session.matchEconomy() != null) {
             session.matchEconomy().awardBombDefuse(playerId);
         }
         active.remove(roomId, bomb);
-        if (coordinator != null) coordinator.onBombDefused(session);
+        onGlobalThread(() -> coordinator.onBombDefused(session));
         return true;
     }
 
@@ -290,17 +340,37 @@ public final class BombRuntimeService implements ArenaBombPort {
         ActiveBomb bomb = active.get(roomId);
         RoomSession session = rooms == null ? null : rooms.find(roomId).orElse(null);
         if (bomb == null || session == null || !bomb.roundId().equals(roundId)) return false;
-        if (!explode(session)) return false;
+        // The round is decided before the bomb stops counting as planted: otherwise a
+        // round check in between could give it to the CTs for a dead T side.
+        if (isLive(session)) session.beginExplodeLinger();
+        if (!explode(session)) {
+            session.clearExplodeLinger();
+            return false;
+        }
         active.remove(roomId, bomb);
-        if (coordinator != null) coordinator.onBombExploded(session);
+        onGlobalThread(() -> coordinator.onBombExploded(session));
         return true;
+    }
+
+    private static boolean isLive(RoomSession session) {
+        return session.state() == cn.yaoguang.csgoarena.domain.RoomState.LIVE
+                && session.match().flatMap(match -> match.currentRound())
+                .filter(round -> round.phase() == RoundPhase.LIVE).isPresent();
+    }
+
+    /** Bridge calls from the region of the bomb or the player; rounds belong to the global one. */
+    private void onGlobalThread(Runnable action) {
+        if (coordinator == null) return;
+        if (plugin == null || plugin.getServer().isGlobalTickThread()) action.run();
+        else plugin.getServer().getGlobalRegionScheduler().execute(plugin, action);
     }
 
     public ActiveBomb findActive(UUID roomId) {
         return roomId == null ? null : active.get(roomId);
     }
 
-    public void refreshLocator(RoomSession session) {
+    /** Under the same lock as pickup and drop, so that no older state is sent after a newer one. */
+    public synchronized void refreshLocator(RoomSession session) {
         var bomb = currentBomb(session);
         if (bomb == null) return;
         if (bomb.state() != BombObjective.State.CARRIED && bomb.state() != BombObjective.State.DROPPED) {
@@ -312,6 +382,7 @@ public final class BombRuntimeService implements ArenaBombPort {
         publishLocator(session, bomb);
     }
 
+    /** For clients that cannot show the marker: the way to the dropped C4 in words above the hotbar. */
     public boolean hintDroppedC4(RoomSession session, org.bukkit.entity.Player player) {
         var bomb = currentBomb(session);
         if (bomb == null || bomb.state() != BombObjective.State.DROPPED || player == null) return false;
@@ -352,13 +423,14 @@ public final class BombRuntimeService implements ArenaBombPort {
         bomb.markDrop(at.getWorld().getName(), at.getX(), at.getY(), at.getZ());
     }
 
-    private void publishCorpseClear(RoomSession session, String roundId) {
+    /** All of this room, whatever the round is called by now. */
+    private void publishCorpseClear(RoomSession session, java.util.Collection<UUID> players) {
         if (plugin == null || session == null) return;
         var registration = plugin.getServer().getServicesManager()
                 .getRegistration(cn.yaoguang.csgoarena.port.BombVisualPort.class);
         if (registration == null) return;
         try {
-            registration.getProvider().clearCorpses(session.id(), roundId, session.participants().keySet());
+            registration.getProvider().clearCorpses(session.id(), "", players);
         } catch (RuntimeException ignored) {
         }
     }
@@ -378,12 +450,11 @@ public final class BombRuntimeService implements ArenaBombPort {
         double x = 0, y = 0, z = 0;
         if (state == 6) {
             var drop = bomb.dropLocation().orElse(null);
-            if (drop != null) {
-                world = drop.world();
-                x = drop.x();
-                y = drop.y();
-                z = drop.z();
-            }
+            if (drop == null) return;
+            world = drop.world();
+            x = drop.x();
+            y = drop.y();
+            z = drop.z();
         } else if (carrier != null) {
             org.bukkit.entity.Player player = plugin.getServer().getPlayer(carrier);
             if (player != null && player.getWorld() != null) {

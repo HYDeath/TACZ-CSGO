@@ -65,4 +65,13 @@ class ActionTimelineWireTest {
         assertEquals(5, ServerMessageActionTimeline.ACTION_AIM);
         assertEquals(6, ServerMessageActionTimeline.ACTION_DRAW);
     }
+
+    @Test
+    void decodesBridgeEncodedPin() {
+        // Same bytes as the Bridge's ActionTimelineTest.aPulledPinUsesActionCodeSeven.
+        FriendlyByteBuf pin = new FriendlyByteBuf(Unpooled.wrappedBuffer(new byte[]{1, 1, 4, 0, 7, 0, 0, 0, 0}));
+        assertEquals(4L, new ServerMessageActionTimeline(pin).getSequence());
+        assertEquals(0, pin.readableBytes());
+        assertEquals(7, ServerMessageActionTimeline.ACTION_PIN);
+    }
 }

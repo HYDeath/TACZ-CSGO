@@ -21,6 +21,8 @@ public class LocalPlayerDataHolder {
     public static final ScheduledExecutorService SCHEDULED_EXECUTOR_SERVICE =
             Executors.newScheduledThreadPool(2, TaczThreads.daemonFactory("tacz-gun-scheduler"));
     public long clientBaseTimestamp = -1L;
+    /** How long the last burst keeps the gun busy, also after switching back to single shots; 0 after other shots. */
+    public long clientBurstMillis;
     /**
      * 上一个 tick 的瞄准进度，用于插值，范围 0 ~ 1
      */
@@ -104,6 +106,10 @@ public class LocalPlayerDataHolder {
      * 在客户端仅用于计算收枪动画的时长和过渡时长。
      */
     public long clientDrawTimestamp = -1L;
+    /**
+     * 比赛里切出的 CS2 枪要到这个时刻才能开火（CS2 的 deploy 时间，服务端同样按它拒绝子弹），单位 ms。
+     */
+    public long clientDeployEndTimestamp = -1L;
     /**
      * 异步切枪
      */
@@ -192,7 +198,10 @@ public class LocalPlayerDataHolder {
         }
         int ammo = iGun.getCurrentAmmoCount(currentGun);
         boolean bullet = iGun.hasBulletInBarrel(currentGun);
-        if (ammo > reloadAmmoBefore || (!reloadBulletBefore && bullet) || now >= reloadTimeoutAt) {
+        // 换弹前打出的最后一发，服务端的弹药数可能在换弹请求之后才到。
+        if (ammo < reloadAmmoBefore && now - reloadRequestedAt < 500L) reloadAmmoBefore = ammo;
+        // CS2 换弹会丢掉旧弹匣，备弹不够时换完反而更少，所以变少也算换完。
+        if (ammo != reloadAmmoBefore || (!reloadBulletBefore && bullet) || now >= reloadTimeoutAt) {
             clearReloadRequestLatch();
         }
     }
@@ -209,7 +218,7 @@ public class LocalPlayerDataHolder {
     }
 
     @Nullable
-    private static String readGunInstanceId(ItemStack gun) {
+    public static String readGunInstanceId(ItemStack gun) {
         var tag = ItemNbt.getTag(gun);
         if (tag == null) return null;
         String value = tag.getString("GunInstanceId").orElse("");

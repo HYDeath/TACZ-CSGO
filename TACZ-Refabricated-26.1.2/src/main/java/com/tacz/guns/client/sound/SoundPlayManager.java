@@ -20,6 +20,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -124,6 +125,12 @@ public class SoundPlayManager {
         playClientSound(entity, gunIndex.getSounds(SoundManager.SILENCE_SOUND), 0.6f, 0.9f + entity.getRandom().nextFloat() * 0.125f, csgoCappedFireDistance((int) (GunConfig.DEFAULT_GUN_SILENCE_SOUND_DISTANCE.get() * gunData.getFireSound().getSilenceMultiplier())), false, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), false, false);
     }
 
+    /** The own shot of a gun that CS2 gives a silencer. */
+    public static void playMatchShot(LivingEntity entity, GunDisplayInstance display, Identifier gunId, boolean silencerOff) {
+        playClientSound(entity, com.tacz.guns.csgo.client.CsgoSilencer.sound(display, gunId, silencerOff ? "unsilenced" : SoundManager.SILENCE_SOUND), silencerOff ? 0.8f : 0.6f,
+                0.9f + entity.getRandom().nextFloat() * 0.125f, (int) GunHearing.NEAR, false, SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get(), false, false);
+    }
+
     public static void playDryFireSound(LivingEntity entity, GunDisplayInstance gunIndex) {
         if (DRY_SOUND_TRACK) {
             playClientSound(entity, gunIndex.getSounds(SoundManager.DRY_FIRE_SOUND), 1.0f, 0.9f + entity.getRandom().nextFloat() * 0.125f, GunConfig.DEFAULT_GUN_OTHER_SOUND_DISTANCE.get());
@@ -178,6 +185,11 @@ public class SoundPlayManager {
         playClientSound(entity, display.getSounds(SoundManager.MELEE_PUSH), 1.0f, 0.9f + entity.getRandom().nextFloat() * 0.125f, GunConfig.DEFAULT_GUN_OTHER_SOUND_DISTANCE.get());
     }
 
+    /** One of the sounds only some knives have. */
+    public static void playMeleeSound(LivingEntity entity, GunDisplayInstance display, String name) {
+        playClientSound(entity, display.getSounds(name), 1.0f, 0.95f + entity.getRandom().nextFloat() * 0.1f, GunConfig.DEFAULT_GUN_OTHER_SOUND_DISTANCE.get());
+    }
+
     public static void playMeleeStockSound(LivingEntity entity, GunDisplayInstance display) {
         playClientSound(entity, display.getSounds(SoundManager.MELEE_STOCK), 1.0f, 0.9f + entity.getRandom().nextFloat() * 0.125f, GunConfig.DEFAULT_GUN_OTHER_SOUND_DISTANCE.get());
     }
@@ -196,7 +208,50 @@ public class SoundPlayManager {
         playClientSound(entity, display.getSounds(SoundManager.KILL_SOUND), 1.0f, 1.0f, GunConfig.DEFAULT_GUN_OTHER_SOUND_DISTANCE.get());
     }
 
+    /** The sound comes from the place, whether this client has the entity or not. */
+    private static void playInPlace(ServerMessageSound message, Vec3 place) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) return;
+        String soundName = message.getSoundName();
+        if (HitSounds.is(soundName)) {
+            HitSounds.heard(message.getEntityId(), soundName, message.getDistance(), place);
+            return;
+        }
+        if (soundName.equals("grenade_bounce")) {
+            playThere(message.getEntityId(), HitSounds.BOUNCE, message.getVolume(), message.getPitch(), message.getDistance(), place);
+            return;
+        }
+        boolean hands = HandSounds.is(soundName);
+        if (hands || inMatch()) TimelessAPI.getGunDisplay(message.getGunDisplayId(), message.getGunId()).ifPresent(display -> {
+            if (hands) HandSounds.heard(message.getEntityId(), soundName, message.getGunId(), display, message.getDistance(), place);
+            else if (soundName.endsWith("_3p")) HandSounds.shot(message.getEntityId(), message.getGunId(), display, place);
+        });
+        if (hands) return;
+        TimelessAPI.getGunDisplay(message.getGunDisplayId(), message.getGunId()).map(index -> com.tacz.guns.csgo.client.CsgoSilencer.sound(index, message.getGunId(), soundName)).ifPresent(soundId -> {
+            playThere(message.getEntityId(), soundId, message.getVolume(), message.getPitch(), message.getDistance(), place);
+        });
+    }
+
+    /** @return null when it is not heard here */
+    @Nullable
+    static GunSoundInstance playThere(int entityId, Identifier soundId, float volume, float pitch, int carries, Vec3 place) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || !hasSoundResource(minecraft, soundId)) return null;
+        float share = GunHearing.share(minecraft.player.position().distanceTo(place), carries, inMatch());
+        if (share <= 0.0f) return null;
+        int limit = SoundConfig.HIGH_FREQUENCY_SOUND_CONCURRENCY_LIMIT.get();
+        if (limit > 0) limitConcurrentGunSound(minecraft, entityId, soundId, limit);
+        GunSoundInstance instance = new GunSoundInstance(ModSounds.GUN, SoundSource.PLAYERS, volume * share, pitch, place, soundId);
+        minecraft.getSoundManager().play(instance);
+        if (limit > 0) trackGunSound(entityId, null, soundId, instance);
+        return instance;
+    }
+
     public static void playMessageSound(ServerMessageSound message) {
+        if (message.getPlace() != null) {
+            playInPlace(message, message.getPlace());
+            return;
+        }
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !(level.getEntity(message.getEntityId()) instanceof LivingEntity livingEntity)) {
             if (com.tacz.guns.client.util.TaczClientDiagnostics.isEnabled()) {
@@ -227,6 +282,7 @@ public class SoundPlayManager {
     }
 
     public static void onClientTick(Minecraft minecraft) {
+        HandSounds.tick(minecraft);
 //        if (event.phase != TickEvent.Phase.END) {
 //            return;
 //        }
@@ -285,7 +341,8 @@ public class SoundPlayManager {
         }
     }
 
-    private static void trackGunSound(int entityId, UUID entityUuid, Identifier soundId, GunSoundInstance instance) {
+    /** @param entityUuid null for a sound in a place, which nobody has to be there for */
+    private static void trackGunSound(int entityId, @Nullable UUID entityUuid, Identifier soundId, GunSoundInstance instance) {
         SoundKey key = new SoundKey(entityId, soundId);
         TRACKED_GUN_SOUNDS.computeIfAbsent(key, ignored -> new ArrayDeque<>()).addLast(new TrackedGunSound(instance, entityUuid));
     }
@@ -305,6 +362,7 @@ public class SoundPlayManager {
                     soundIterator.remove();
                     continue;
                 }
+                if (tracked.entityUuid() == null) continue;
                 Entity owner = minecraft.level.getEntity(entry.getKey().entityId());
                 if (isInvalidSoundOwner(owner, tracked.entityUuid())) {
                     tracked.instance().setStop();
@@ -349,16 +407,14 @@ public class SoundPlayManager {
         return exists;
     }
 
-    /** CS maps are small; 128-block 3P falloff made house shots sound close at A. */
-    private static final int CSGO_GUN_FIRE_SOUND_DISTANCE = 48;
-
+    /** For servers that do not tell the place. CS maps are small; 128-block 3P falloff made house shots sound close at A. */
     private static int csgoCappedFireDistance(int requested) {
         if (requested <= 0) return requested;
-        if (!com.tacz.guns.csgo.client.CsgoBuyClientState.inMatch()
-                && !com.tacz.guns.csgo.client.CsgoMatchHudState.matchActive()) {
-            return requested;
-        }
-        return Math.min(requested, CSGO_GUN_FIRE_SOUND_DISTANCE);
+        return inMatch() ? Math.min(requested, (int) GunHearing.NEAR) : requested;
+    }
+
+    private static boolean inMatch() {
+        return com.tacz.guns.csgo.client.CsgoBuyClientState.inMatch() || com.tacz.guns.csgo.client.CsgoMatchHudState.matchActive();
     }
 
     private record SoundKey(int entityId, Identifier soundId) {

@@ -6,6 +6,7 @@ import cn.yaoguang.csgoarena.port.MarketTaxPort;
 import cn.yaoguang.csgoarena.storage.FileStakeLedger;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -15,20 +16,27 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.logging.Logger;
 
+import static cn.yaoguang.csgoarena.service.MoneyCalls.ask;
+
 /**
  * Business transaction chain for player stakes. All state changes persist
  * through {@link FileStakeLedger} before external money moves, every MarketTax
  * call uses a deterministic operationId (idempotent retries), and settlement
- * marks SETTLED after a successful payout (failed payouts stay SETTLING).
+ * marks SETTLED after a successful payout (failed payouts wait in PENDING_ADMIN_REVIEW).
  *
  * <p>When MarketTax is unavailable every freeze fails, which aborts the match
  * start — staked rooms can never start on a fake success.
  */
 public final class StakeEscrowService {
     private static final String SYSTEM = "system";
+    private static final String LOOK = "Look at the balance of the player, then /csgo admin stake ";
 
     private final FileStakeLedger ledger;
-    private final MarketTaxPort marketTax;
+    private volatile MarketTaxPort marketTax;
+    /** Stakes the economy is asked for right now; the value says why it goes back as soon as the answer is there, "" when it stays. */
+    private final Map<String, String> freezing = new HashMap<>();
+    /** Stakes with a refund or a payout on its way: nobody closes them before the economy has answered. */
+    private final java.util.Set<String> moving = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Logger logger;
 
     public StakeEscrowService(FileStakeLedger ledger, MarketTaxPort marketTax, Logger logger) {
@@ -41,8 +49,14 @@ public final class StakeEscrowService {
 
     /** Creates the player's pending stake offer for a staked room (idempotent). */
     public synchronized StakeEscrow ensurePending(RoomSession session, UUID playerId) {
-        Optional<StakeEscrow> existing = ledger.find(session.id(), playerId);
-        if (existing.isPresent()) return existing.get();
+        StakeEscrow existing = ledger.find(session.id(), playerId).orElse(null);
+        if (existing != null) {
+            if (existing.mayBeHeld() || existing.state().terminal()
+                    || existing.amount() == session.def().stakeAmount()) return existing;
+            // The room asks for another amount now: the old offer is void.
+            existing.refund(SYSTEM, "stake-changed");
+            ledger.save(existing);
+        }
         StakeEscrow escrow = new StakeEscrow(FileStakeLedger.escrowId(session.id(), playerId),
                 session.id(), playerId, session.def().stakeAmount(), "");
         escrow.offer(playerId.toString());
@@ -53,8 +67,10 @@ public final class StakeEscrowService {
 
     /** Player double-confirms their stake. Returns false when not confirmable. */
     public synchronized boolean confirm(RoomSession session, UUID playerId) {
+        if (session.rulesUnread()) return false;
         StakeEscrow escrow = ledger.find(session.id(), playerId).orElse(null);
         if (escrow == null || escrow.state() != StakeEscrow.State.PENDING_CONFIRMATION) return false;
+        if (escrow.amount() != session.def().stakeAmount()) return false;
         escrow.confirm(playerId.toString());
         ledger.save(escrow);
         return true;
@@ -64,20 +80,28 @@ public final class StakeEscrowService {
         return ledger.find(session.id(), playerId);
     }
 
-    /** Every active non-spectator participant must have a CONFIRMED escrow. */
+    /** Whether the room still has money of somebody, or may have it. */
+    public boolean held(UUID roomId) { return ledger.byRoom(roomId).stream().anyMatch(StakeEscrow::mayBeHeld); }
+
+    /** Every active non-spectator participant must have a CONFIRMED escrow over the room's stake. */
     public boolean allConfirmed(RoomSession session) {
         return session.participants().values().stream()
                 .filter(p -> !p.disconnected() && p.team() != Team.SPECTATOR)
-                .allMatch(p -> ledger.find(session.id(), p.playerId())
-                        .map(e -> e.state() == StakeEscrow.State.CONFIRMED).orElse(false));
+                .allMatch(p -> confirmed(session, p.playerId()));
+    }
+
+    /** Whether this player has agreed to what the room asks for now. */
+    public boolean confirmed(RoomSession session, UUID playerId) {
+        return session.def().stakeAmount() > 0 && ledger.find(session.id(), playerId)
+                .map(e -> e.state() == StakeEscrow.State.CONFIRMED && !e.mayBeHeld() && e.amount() == session.def().stakeAmount()).orElse(false);
     }
 
     // ── Lock (match start) ─────────────────────────────────────────────────────
 
     /**
-     * Freezes every confirmed stake for the starting match. Freeze happens
-     * before the LOCKED transition persists, so a crash in between is
-     * recoverable through the idempotent operationId. Any failure refunds the
+     * Freezes every confirmed stake for the starting match. The match is noted
+     * in the escrow before, so that whoever ends it later, also at the next start,
+     * knows that the economy may hold the money. Any failure refunds the
      * already-frozen stakes and the whole lock fails (match must not start).
      */
     public CompletionStage<Boolean> lockAll(RoomSession session, String matchId) {
@@ -92,7 +116,7 @@ public final class StakeEscrowService {
                     .filter(p -> !p.disconnected() && p.team() != Team.SPECTATOR)
                     .forEach(p -> combatants.add(p.playerId()));
             List<StakeEscrow> ready = ledger.byRoom(session.id()).stream()
-                    .filter(e -> e.state() == StakeEscrow.State.CONFIRMED).toList();
+                    .filter(e -> e.state() == StakeEscrow.State.CONFIRMED && !e.mayBeHeld()).toList();
             confirmed = ready.stream().filter(e -> combatants.contains(e.playerId())).toList();
             strays = ready.stream().filter(e -> !combatants.contains(e.playerId())).toList();
         }
@@ -101,36 +125,18 @@ public final class StakeEscrowService {
         String requestId = "csgo-stake-" + session.id() + "-" + matchId;
         List<CompletableFuture<Boolean>> freezes = new ArrayList<>();
         for (StakeEscrow escrow : confirmed) {
-            freezes.add(marketTax.freezeStake(requestId, escrow.escrowId(),
+            synchronized (this) {
+                if (escrow.state() == StakeEscrow.State.CONFIRMED) escrow.freezing(matchId, SYSTEM);
+                if (escrow.state() != StakeEscrow.State.CONFIRMED || !saved(escrow)) {
+                    freezes.add(CompletableFuture.completedFuture(false));
+                    continue;
+                }
+                freezing.put(escrow.escrowId(), "");
+            }
+            freezes.add(ask(() -> marketTax.freezeStake(requestId, escrow.escrowId(),
                             escrow.operationId("lock-" + matchId), escrow.playerId(), escrow.amount(),
-                            "CSGO stake for match " + matchId)
-                    .toCompletableFuture()
-                    .thenCompose(result -> {
-                        boolean held = result.outcome() == MarketTaxPort.StakeOutcome.HELD
-                                || result.outcome() == MarketTaxPort.StakeOutcome.ALREADY_HELD;
-                        if (!held) {
-                            logger.warning("Stake freeze rejected for " + escrow.escrowId()
-                                    + ": " + result.outcome() + " " + result.message());
-                            return CompletableFuture.completedFuture(false);
-                        }
-                        synchronized (this) {
-                            if (escrow.state() == StakeEscrow.State.CONFIRMED) {
-                                escrow.lock(matchId, SYSTEM);
-                                ledger.save(escrow);
-                                return CompletableFuture.completedFuture(true);
-                            }
-                        }
-                        // The escrow was refunded (room closed, offer withdrawn) while the
-                        // freeze was in flight: the money is held but nothing tracks it any
-                        // more, so give it back now instead of leaving it frozen.
-                        logger.warning("Stake " + escrow.escrowId() + " was " + escrow.state()
-                                + " when its freeze for " + matchId + " completed; releasing the hold");
-                        return releaseOrphanFreeze(requestId, escrow, matchId);
-                    })
-                    .exceptionally(error -> {
-                        logger.warning("Stake freeze failed for " + escrow.escrowId() + ": " + error.getMessage());
-                        return false;
-                    }));
+                            "CSGO stake for match " + matchId))
+                    .handle((result, error) -> frozen(escrow, matchId, result, error)));
         }
         return CompletableFuture.allOf(freezes.toArray(CompletableFuture[]::new)).thenCompose(ignored -> {
             boolean allHeld = freezes.stream().allMatch(f -> Boolean.TRUE.equals(f.getNow(false)));
@@ -139,22 +145,29 @@ public final class StakeEscrowService {
         });
     }
 
-    private CompletableFuture<Boolean> releaseOrphanFreeze(String requestId, StakeEscrow escrow, String matchId) {
-        return marketTax.refundStake(requestId, escrow.escrowId(), refundOperationId(escrow, matchId),
-                        "CSGO stake refund: freeze completed after cancel")
-                .toCompletableFuture()
-                .handle((result, error) -> {
-                    boolean refunded = error == null && result != null
-                            && (result.outcome() == MarketTaxPort.StakeOutcome.REFUNDED
-                            || result.outcome() == MarketTaxPort.StakeOutcome.ALREADY_REFUNDED);
-                    if (!refunded) {
-                        logger.severe("Orphaned stake hold " + escrow.escrowId() + " in " + requestId
-                                + " could not be released; admin action required: "
-                                + (error != null ? error.getMessage()
-                                : result == null ? "no result" : result.outcome() + " " + result.message()));
-                    }
-                    return false;
-                });
+    /** The answer to a freeze has come. What is held without a match goes back, also when the room was closed in between. */
+    private boolean frozen(StakeEscrow escrow, String matchId, MarketTaxPort.StakeResult result, Throwable error) {
+        String cancelled;
+        synchronized (this) {
+            cancelled = freezing.remove(escrow.escrowId());
+            boolean held = result != null && (result.outcome() == MarketTaxPort.StakeOutcome.HELD
+                    || result.outcome() == MarketTaxPort.StakeOutcome.ALREADY_HELD);
+            if (held && "".equals(cancelled)) {
+                escrow.lock(matchId, SYSTEM);
+                if (saved(escrow)) return true;
+            } else if (result != null && result.outcome() == MarketTaxPort.StakeOutcome.IN_DOUBT) {
+                inDoubt(escrow, "freeze");
+            } else if (result != null && !held) {
+                logger.warning("Stake freeze rejected for " + escrow.escrowId() + ": " + result.outcome() + " " + result.message());
+                escrow.notFrozen(SYSTEM);
+                saved(escrow);
+            } else if (result == null) {
+                // The money may be gone all the same: whoever gives it back asks the economy for it.
+                logger.warning("Stake freeze failed for " + escrow.escrowId() + ": " + (error == null ? "no result" : error.getMessage()));
+            }
+        }
+        if (cancelled != null && !cancelled.isEmpty()) refundOne(escrow, cancelled);
+        return false;
     }
 
     /**
@@ -168,93 +181,200 @@ public final class StakeEscrowService {
 
     // ── Settlement ─────────────────────────────────────────────────────────────
 
+    /** What everybody wins or loses when the match is settled with these teams; ask before {@link #settleAll}. */
+    public synchronized Map<UUID, Long> outcome(RoomSession session, String matchId, Team winner, Map<UUID, Team> teams) {
+        List<StakeEscrow> pot = ledger.byRoom(session.id()).stream()
+                .filter(e -> e.state() == StakeEscrow.State.LOCKED && e.matchId().equals(matchId)).toList();
+        List<UUID> winners = pot.stream().map(StakeEscrow::playerId).filter(id -> teams.get(id) == winner).toList();
+        if (marketTax == null || winners.isEmpty()) return Map.of();
+        long total = pot.stream().mapToLong(StakeEscrow::amount).sum();
+        Map<UUID, Long> outcome = new HashMap<>();
+        pot.forEach(escrow -> {
+            int place = winners.indexOf(escrow.playerId());
+            outcome.put(escrow.playerId(), (place < 0 ? 0 : share(total, winners.size(), place)) - escrow.amount());
+        });
+        return outcome;
+    }
+
+    /** What nobody can have a part of goes to the first. */
+    private static long share(long total, int winners, int place) {
+        return total / winners + (place == 0 ? total % winners : 0);
+    }
+
+    /** Everybody has his money; something is still to be paid; only an admin can say. */
+    public enum Settled { PAID, WAITS, IN_DOUBT }
+
+    /** @param refund nobody wins: everybody gets his own stake back */
+    public record Settlement(boolean refund, CompletionStage<Settled> done) {}
+
     /**
-     * Splits the whole pot among the winning team's locked stakes and marks
-     * every escrow SETTLED after payout. Payouts are idempotent per winner;
-     * a failed payout keeps the escrow in SETTLING for admin retry.
+     * Splits the whole pot among the winning team's locked stakes. What everybody gets is written
+     * down before any money moves; whoever got his part is SETTLED. A payment that fails waits in
+     * PENDING_ADMIN_REVIEW and is made again at the next start or when an admin approves it. When it
+     * cannot be written down for everybody, all of them get their stakes back.
      */
-    public CompletionStage<Void> settleAll(RoomSession session, String matchId,
-                                           Team winner, Map<UUID, Team> teams) {
+    public Settlement settleAll(RoomSession session, String matchId,
+                                              Team winner, Map<UUID, Team> teams) {
         List<StakeEscrow> pot;
+        List<UUID> winners;
+        boolean written = true;
+        MarketTaxPort bank = marketTax;
         synchronized (this) {
             pot = ledger.byRoom(session.id()).stream()
                     .filter(e -> e.state() == StakeEscrow.State.LOCKED && e.matchId().equals(matchId))
                     .toList();
-            for (StakeEscrow escrow : pot) {
-                escrow.beginSettle(SYSTEM);
-                ledger.save(escrow);
+            winners = pot.stream().map(StakeEscrow::playerId)
+                    .filter(id -> teams.get(id) == winner).toList();
+            if (bank != null && !winners.isEmpty()) {
+                long total = pot.stream().mapToLong(StakeEscrow::amount).sum();
+                for (StakeEscrow escrow : pot) {
+                    int place = winners.indexOf(escrow.playerId());
+                    escrow.beginSettle(SYSTEM, place < 0 ? 0 : share(total, winners.size(), place));
+                    written = saved(escrow);
+                    if (!written) break;
+                }
+                if (!written) undoSettle(pot);
             }
         }
-        if (pot.isEmpty()) return CompletableFuture.completedFuture(null);
-        long total = pot.stream().mapToLong(StakeEscrow::amount).sum();
-        List<UUID> winners = pot.stream().map(StakeEscrow::playerId)
-                .filter(id -> teams.get(id) == winner).toList();
-        if (marketTax == null || winners.isEmpty()) {
-            logger.warning("Stake settlement for " + matchId + " has no payable winner; refunding pot.");
-            return refundSettling(pot, "no-payable-winner");
+        if (pot.isEmpty()) return new Settlement(true, CompletableFuture.completedFuture(Settled.PAID));
+        if (bank == null || winners.isEmpty() || !written) {
+            logger.warning("Stake settlement for " + matchId + (written ? " has no payable winner" : " cannot be written down") + "; refunding pot.");
+            return new Settlement(true, refundEach(pot, written ? "no-payable-winner" : "settlement-not-written").thenApply(done -> done ? Settled.PAID
+                    : pot.stream().anyMatch(escrow -> escrow.state() == StakeEscrow.State.PENDING_ADMIN_REVIEW) ? Settled.IN_DOUBT : Settled.WAITS));
         }
-        String requestId = "csgo-stake-" + session.id() + "-" + matchId;
-        long share = total / winners.size();
-        long remainder = total - share * winners.size();
-        List<CompletableFuture<Boolean>> payouts = new ArrayList<>();
-        for (int i = 0; i < winners.size(); i++) {
-            UUID recipient = winners.get(i);
-            long amount = share + (i == 0 ? remainder : 0);
-            if (amount <= 0) continue;
-            payouts.add(marketTax.settleStakePayout(requestId,
-                            "csgo-stake-payout-" + matchId + "-" + recipient, recipient, amount,
-                            "CSGO stake winnings for match " + matchId)
-                    .toCompletableFuture()
-                    .thenApply(result -> {
-                        boolean paid = result.outcome() == MarketTaxPort.StakeOutcome.PAID
-                                || result.outcome() == MarketTaxPort.StakeOutcome.ALREADY_PAID;
-                        if (!paid) logger.severe("Stake payout failed for " + recipient + " in " + matchId
-                                + ": " + result.outcome() + " " + result.message());
-                        return paid;
-                    })
-                    .exceptionally(error -> {
-                        logger.severe("Stake payout threw for " + recipient + " in " + matchId
-                                + ": " + error.getMessage());
-                        return false;
-                    }));
+        List<CompletableFuture<Payout>> payouts = pot.stream().map(escrow -> payOut(escrow, SYSTEM)).toList();
+        return new Settlement(false, CompletableFuture.allOf(payouts.toArray(CompletableFuture[]::new)).thenApply(ignored ->
+                payouts.stream().anyMatch(f -> f.join() == Payout.IN_DOUBT) ? Settled.IN_DOUBT
+                        : payouts.stream().allMatch(f -> f.join() == Payout.PAID) ? Settled.PAID : Settled.WAITS));
+    }
+
+    /** Nothing has been paid yet: the stakes of the match are held as before it ended. */
+    private void undoSettle(List<StakeEscrow> pot) {
+        for (StakeEscrow escrow : pot) {
+            if (escrow.state() != StakeEscrow.State.SETTLING) continue;
+            escrow.undoSettle(SYSTEM);
+            saved(escrow);
         }
-        return CompletableFuture.allOf(payouts.toArray(CompletableFuture[]::new)).thenAccept(ignored -> {
-            boolean allPaid = payouts.stream().allMatch(f -> Boolean.TRUE.equals(f.getNow(false)));
-            if (allPaid) {
-                markSettled(pot);
-            } else {
-                logger.severe("Stake settlement for " + matchId
-                        + " incomplete; escrows stay SETTLING for admin retry.");
+    }
+
+    /** For everything after which the money has moved already or does not move: an error of the disk must stop nothing else. */
+    private boolean saved(StakeEscrow escrow) {
+        try {
+            ledger.save(escrow);
+            return true;
+        } catch (RuntimeException error) {
+            logger.severe("Stake " + escrow.escrowId() + " (" + escrow.state() + ") is not on the disk: " + error.getMessage());
+            return false;
+        }
+    }
+
+    /** Nobody knows where the money of this stake is: only an admin can end it. */
+    private synchronized void inDoubt(StakeEscrow escrow, String what) {
+        if (escrow.state().terminal() || escrow.settling()) return;
+        escrow.inDoubt(SYSTEM, what);
+        saved(escrow);
+        logger.severe("Stake of " + escrow.amount() + " of " + escrow.playerId() + ": nobody knows how the " + what
+                + " ended. " + LOOK + escrow.roomId() + " approve");
+    }
+
+    private enum Payout { PAID, WAITS, IN_DOUBT }
+
+    /** The id of the operation is the same each time, so that nobody is ever paid twice. */
+    private CompletableFuture<Payout> payOut(StakeEscrow escrow, String actor) {
+        if (escrow.payout() == 0L) return CompletableFuture.completedFuture(paid(escrow, actor));
+        MarketTaxPort bank = marketTax;
+        moving.add(escrow.escrowId());
+        return ask(() -> {
+            if (bank == null) throw new IllegalStateException("no economy");
+            return bank.settleStakePayout(escrow.requestId(),
+                    "csgo-stake-payout-" + escrow.matchId() + "-" + escrow.playerId(), escrow.playerId(), escrow.payout(),
+                    "CSGO stake winnings for match " + escrow.matchId());
+        }).handle((result, error) -> {
+            if (error == null && result != null && (result.outcome() == MarketTaxPort.StakeOutcome.PAID
+                    || result.outcome() == MarketTaxPort.StakeOutcome.ALREADY_PAID)) return paid(escrow, actor);
+            boolean doubt = error == null && result != null && result.outcome() == MarketTaxPort.StakeOutcome.IN_DOUBT;
+            logger.severe("Stake payout of " + escrow.payout() + " failed for " + escrow.playerId() + " in " + escrow.matchId()
+                    + ": " + (error != null ? error.getMessage() : result == null ? "no result" : result.outcome() + " " + result.message())
+                    + (doubt ? "; it may have arrived and is not made again. " + LOOK
+                    : "; it is made again at the next start or by /csgo admin stake ") + escrow.roomId() + " approve");
+            synchronized (this) {
+                if (escrow.state() == StakeEscrow.State.SETTLING) {
+                    escrow.toAdminReview(SYSTEM);
+                    saved(escrow);
+                }
             }
+            return doubt ? Payout.IN_DOUBT : Payout.WAITS;
+        }).whenComplete((payout, error) -> moving.remove(escrow.escrowId()));
+    }
+
+    private synchronized Payout paid(StakeEscrow escrow, String actor) {
+        if (escrow.settling()) {
+            escrow.settle(actor);
+            saved(escrow);
+        }
+        return Payout.PAID;
+    }
+
+    private CompletionStage<Boolean> refundEach(List<StakeEscrow> pot, String reason) {
+        List<CompletableFuture<Boolean>> refunds = new ArrayList<>();
+        for (StakeEscrow escrow : pot) refunds.add(refundOne(escrow, reason).toCompletableFuture());
+        return CompletableFuture.allOf(refunds.toArray(CompletableFuture[]::new)).thenApply(ignored ->
+                refunds.stream().allMatch(f -> Boolean.TRUE.equals(f.getNow(false))));
+    }
+
+    /** How many payments were made now, how many still wait, and what the admin has to look after himself. */
+    public record Approved(int paid, int waiting, List<StakeEscrow> byHand) {}
+
+    /**
+     * An admin has the payments made that failed, and what a room that is gone still holds given back. Where nobody
+     * knows whether the money has moved, or how much it is, no money moves here either: the stake is closed and the
+     * admin is told about it.
+     *
+     * @param live whether the room is still there; its stakes that are held then belong to a match
+     */
+    public CompletionStage<Approved> adminApprove(UUID roomId, String admin, boolean live) {
+        List<StakeEscrow> waiting = open(roomId, live);
+        List<CompletableFuture<Payout>> payouts = waiting.stream().map(escrow -> !escrow.settling()
+                ? refundOne(escrow, "admin").toCompletableFuture().thenApply(done -> done ? Payout.PAID : escrow.settling() ? Payout.IN_DOUBT : Payout.WAITS)
+                : escrow.payout() == StakeEscrow.UNKNOWN_PAYOUT ? CompletableFuture.completedFuture(Payout.IN_DOUBT) : payOut(escrow, admin)).toList();
+        return CompletableFuture.allOf(payouts.toArray(CompletableFuture[]::new)).thenApply(ignored -> {
+            int paid = 0;
+            List<StakeEscrow> byHand = new ArrayList<>();
+            for (int i = 0; i < waiting.size(); i++) {
+                if (payouts.get(i).join() == Payout.PAID) paid++;
+                else if (payouts.get(i).join() == Payout.IN_DOUBT) closeByHand(waiting.get(i), admin).ifPresent(byHand::add);
+            }
+            return new Approved(paid, waiting.size() - paid - byHand.size(), byHand);
         });
     }
 
-    private synchronized void markSettled(List<StakeEscrow> pot) {
-        for (StakeEscrow escrow : pot) {
-            if (escrow.state() == StakeEscrow.State.SETTLING) {
-                escrow.settle(SYSTEM);
-                ledger.save(escrow);
-            }
-        }
+    /** The admin has paid by hand what the economy refuses: no money moves, and nothing is tried again. */
+    public List<StakeEscrow> adminClose(UUID roomId, String admin, boolean live) {
+        return open(roomId, live).stream().flatMap(escrow -> closeByHand(escrow, admin).stream()).toList();
     }
 
-    private CompletionStage<Void> refundSettling(List<StakeEscrow> pot, String reason) {
-        List<CompletableFuture<Boolean>> refunds = new ArrayList<>();
-        for (StakeEscrow escrow : pot) refunds.add(refundOne(escrow, reason).toCompletableFuture());
-        return CompletableFuture.allOf(refunds.toArray(CompletableFuture[]::new));
+    /** What waits for an admin; stakes of a room that is still there belong to its match. */
+    private synchronized List<StakeEscrow> open(UUID roomId, boolean live) {
+        return ledger.byRoom(roomId).stream().filter(e -> !moving.contains(e.escrowId())).filter(e -> e.state() == StakeEscrow.State.PENDING_ADMIN_REVIEW
+                || !live && e.mayBeHeld() && e.state() != StakeEscrow.State.SETTLING && !freezing.containsKey(e.escrowId())).toList();
     }
 
-    /** Admin approves the reviewed settlement; escrows become terminal SETTLED. */
-    public synchronized int adminApprove(UUID roomId, String admin) {
-        int approved = 0;
-        for (StakeEscrow escrow : ledger.byRoom(roomId)) {
-            if (escrow.state() == StakeEscrow.State.PENDING_ADMIN_REVIEW) {
-                escrow.settle(admin);
-                ledger.save(escrow);
-                approved++;
-            }
-        }
-        return approved;
+    /** Everything that waits for an admin, whatever the room. */
+    public List<StakeEscrow> waiting(java.util.function.Predicate<UUID> live) {
+        return ledger.all().stream().map(StakeEscrow::roomId).distinct().flatMap(room -> open(room, live.test(room)).stream()).toList();
+    }
+
+    /** @return the closed stake; none when its money is on its way or has arrived, or when it cannot be written: the next start would pay it again */
+    private synchronized Optional<StakeEscrow> closeByHand(StakeEscrow escrow, String admin) {
+        if (!escrow.mayBeHeld() || moving.contains(escrow.escrowId())
+                || ledger.find(escrow.roomId(), escrow.playerId()).orElse(null) != escrow) return Optional.empty();
+        StakeEscrow closed = escrow.copy();
+        if (!closed.settling()) closed.inDoubt(admin, "closed");
+        closed.settle(admin);
+        if (!saved(closed)) return Optional.empty();
+        logger.warning("Stake " + escrow.escrowId() + " in " + escrow.matchId() + " was closed by " + admin + " without a payment: stake "
+                + escrow.amount() + ", payout " + (escrow.payout() == StakeEscrow.UNKNOWN_PAYOUT ? "unknown" : escrow.payout()));
+        return Optional.of(closed);
     }
 
     // ── Cancel / refund ────────────────────────────────────────────────────────
@@ -265,7 +385,8 @@ public final class StakeEscrowService {
         synchronized (this) {
             escrow = ledger.find(session.id(), playerId).orElse(null);
         }
-        if (escrow == null || escrow.state().terminal()) return CompletableFuture.completedFuture(false);
+        // While the pot is shared out nobody takes his stake back, and what he won is not written off.
+        if (escrow == null || escrow.state().terminal() || escrow.settling()) return CompletableFuture.completedFuture(false);
         return refundOne(escrow, reason).thenApply(done -> done);
     }
 
@@ -279,8 +400,7 @@ public final class StakeEscrowService {
         synchronized (this) {
             targets = ledger.byRoom(roomId).stream()
                     .filter(e -> !e.state().terminal())
-                    .filter(e -> e.state() != StakeEscrow.State.SETTLING
-                            && e.state() != StakeEscrow.State.PENDING_ADMIN_REVIEW)
+                    .filter(e -> !e.settling())
                     .toList();
         }
         List<CompletableFuture<Boolean>> refunds = new ArrayList<>();
@@ -289,73 +409,88 @@ public final class StakeEscrowService {
     }
 
     private CompletionStage<Boolean> refundOne(StakeEscrow escrow, String reason) {
-        if (!escrow.fundsHeld()) {
-            synchronized (this) {
+        boolean asked;
+        synchronized (this) {
+            // The freeze may be finishing right now: look and write in one step, or a stake
+            // that has just been frozen is written off as "nothing held".
+            if (freezing.computeIfPresent(escrow.escrowId(), (id, before) -> reason) != null) return CompletableFuture.completedFuture(false);
+            if (escrow.settling()) return CompletableFuture.completedFuture(false);
+            if (!escrow.mayBeHeld()) {
                 if (!escrow.state().terminal()) {
                     escrow.refund(SYSTEM, reason);
-                    ledger.save(escrow);
+                    saved(escrow);
                 }
+                return CompletableFuture.completedFuture(true);
             }
-            return CompletableFuture.completedFuture(true);
+            asked = escrow.state() == StakeEscrow.State.CONFIRMED;
+            moving.add(escrow.escrowId());
         }
-        if (marketTax == null) {
-            logger.severe("Cannot refund held stake " + escrow.escrowId() + ": MarketTax unavailable");
-            return CompletableFuture.completedFuture(false);
-        }
-        return marketTax.refundStake(escrow.requestId(), escrow.escrowId(),
-                        refundOperationId(escrow, escrow.matchId()), "CSGO stake refund: " + reason)
-                .toCompletableFuture()
-                .thenApply(result -> {
-                    boolean refunded = result.outcome() == MarketTaxPort.StakeOutcome.REFUNDED
-                            || result.outcome() == MarketTaxPort.StakeOutcome.ALREADY_REFUNDED
-                            || result.outcome() == MarketTaxPort.StakeOutcome.NOT_FOUND;
-                    if (refunded) {
+        MarketTaxPort bank = marketTax;
+        return ask(() -> bank.refundStake(escrow.requestId(), escrow.escrowId(),
+                        refundOperationId(escrow, escrow.matchId()), "CSGO stake refund: " + reason))
+                .handle((result, error) -> {
+                    MarketTaxPort.StakeOutcome outcome = result == null ? null : result.outcome();
+                    // Only when nobody knows whether it was ever taken. Another economy, or a new ledger, does not know what was held either.
+                    boolean nothing = asked && outcome == MarketTaxPort.StakeOutcome.NOT_FOUND;
+                    if (nothing) logger.warning("Stake of " + escrow.amount() + " of " + escrow.playerId() + " in " + escrow.matchId()
+                            + " is void: the economy was asked for it when the match began, and knows of no such stake now.");
+                    if (nothing || outcome == MarketTaxPort.StakeOutcome.REFUNDED || outcome == MarketTaxPort.StakeOutcome.ALREADY_REFUNDED) {
                         synchronized (this) {
                             if (!escrow.state().terminal()) {
                                 escrow.refund(SYSTEM, reason);
-                                ledger.save(escrow);
+                                saved(escrow);
                             }
                         }
-                    } else {
-                        logger.severe("Stake refund rejected for " + escrow.escrowId()
-                                + ": " + result.outcome() + " " + result.message());
+                        return true;
                     }
-                    return refunded;
-                })
-                .exceptionally(error -> {
-                    logger.severe("Stake refund failed for " + escrow.escrowId() + ": " + error.getMessage());
+                    if (outcome == MarketTaxPort.StakeOutcome.IN_DOUBT) inDoubt(escrow, asked ? "freeze" : "refund");
+                    else logger.severe("Stake of " + escrow.amount() + " of " + escrow.playerId() + " in " + escrow.matchId() + " is not given back: "
+                            + (result == null ? String.valueOf(error) : outcome + " " + result.message()) + ". It is tried again at the next start or by /csgo admin stake "
+                            + escrow.roomId() + " approve");
                     return false;
-                });
+                }).whenComplete((back, error) -> moving.remove(escrow.escrowId()));
     }
 
     // ── Crash recovery ─────────────────────────────────────────────────────────
 
+    public void setMarketTax(MarketTaxPort marketTax) { this.marketTax = marketTax; }
+
     /**
      * Startup recovery: rooms and matches never survive a restart, so held
-     * pre-settlement stakes are refunded and offers are voided. Escrows under
-     * admin review (or mid-settlement) are preserved for the admin.
+     * pre-settlement stakes are refunded and offers are voided. What a winner
+     * has not got yet is paid now; what cannot be paid stays for the admin.
      */
     public void recoverAtStartup() {
-        for (StakeEscrow escrow : ledger.all()) {
+        List<StakeEscrow> all = ledger.all();
+        synchronized (this) {
+            // The server died while the shares were written down: the first payment comes after the last of them, so nobody has been paid.
+            java.util.Set<String> unwritten = new java.util.HashSet<>();
+            for (StakeEscrow escrow : all) if (escrow.state() == StakeEscrow.State.LOCKED) unwritten.add(escrow.requestId());
+            undoSettle(all.stream().filter(escrow -> unwritten.contains(escrow.requestId())).toList());
+        }
+        for (StakeEscrow escrow : all) {
             switch (escrow.state()) {
-                case OFFERING, PENDING_CONFIRMATION, CONFIRMED -> {
-                    synchronized (this) {
-                        escrow.refund(SYSTEM, "server-restart");
-                        ledger.save(escrow);
-                    }
+                case OFFERING, PENDING_CONFIRMATION, CONFIRMED, LOCKED -> refundOne(escrow, "server-restart");
+                case SETTLING, PENDING_ADMIN_REVIEW -> {
+                    if (escrow.payout() == StakeEscrow.UNKNOWN_PAYOUT) unknown(escrow);
+                    else payOut(escrow, SYSTEM).thenAccept(done -> {
+                        if (done == Payout.PAID && escrow.payout() > 0) logger.info("Stake payout of " + escrow.payout() + " for "
+                                + escrow.playerId() + " in " + escrow.matchId() + " is made now.");
+                    });
                 }
-                case LOCKED -> refundOne(escrow, "server-restart").toCompletableFuture()
-                        .thenAccept(done -> {
-                            if (!Boolean.TRUE.equals(done)) {
-                                logger.severe("Stake " + escrow.escrowId()
-                                        + " could not be refunded at startup; admin review required.");
-                            }
-                        });
-                case SETTLING, PENDING_ADMIN_REVIEW -> logger.warning("Stake " + escrow.escrowId()
-                        + " awaits admin review after restart (" + escrow.state() + ").");
                 default -> { }
             }
         }
+    }
+
+    /** From a version that did not note who gets how much, or money of which nobody knows where it is. */
+    private synchronized void unknown(StakeEscrow escrow) {
+        if (escrow.state() == StakeEscrow.State.SETTLING) {
+            escrow.toAdminReview(SYSTEM);
+            saved(escrow);
+        }
+        logger.warning("Stake of " + escrow.amount() + " of " + escrow.playerId() + " in " + escrow.matchId()
+                + ": nobody knows whether he has his money. " + LOOK + escrow.roomId() + " approve");
     }
 
     public List<StakeEscrow> escrowsOf(UUID roomId) { return ledger.byRoom(roomId); }

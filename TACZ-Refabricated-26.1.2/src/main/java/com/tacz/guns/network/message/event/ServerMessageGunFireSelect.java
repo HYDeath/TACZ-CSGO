@@ -55,6 +55,10 @@ public class ServerMessageGunFireSelect implements FabricPacket {
             return;
         }
         if (level.getEntity(message.shooterId) instanceof LivingEntity shooter) {
+            if (shooter == Minecraft.getInstance().player) {
+                // 自己换的射击模式，LocalPlayerFireSelect 当场已经发过这个事件，见 ServerMessageGunFire。
+                return;
+            }
             GunFireSelectEvent gunFireSelectEvent = new GunFireSelectEvent(shooter, message.gunItemStack, LogicalSide.CLIENT);
             GunFireSelectEvent.CALLBACK.invoker().post(gunFireSelectEvent);
         }

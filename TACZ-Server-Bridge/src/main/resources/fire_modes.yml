@@ -1,0 +1,203 @@
+# What the fire modes of a gun change, from the gun packs. Written by make_fire_modes.mjs: do not edit.
+# The plugin reads it from its own jar; it is not copied to the folder of the server.
+# rpm, damage, head, armor-ignore: added to the numbers of gun_ammo.yml and gun_damage.yml. heat: the most a hot barrel makes of
+# the rate. cycle: milliseconds from one burst to the next, shots and gap: rounds of a burst and milliseconds between them.
+# Guns that are not here fire the same in every mode.
+guns:
+  "bluearchive:azusa":
+    SEMI: {}
+    BURST: {cycle: 750, shots: 3, gap: 62}
+  "bluearchive:toki":
+    AUTO: {}
+    SEMI: {}
+    BURST: {cycle: 300, shots: 3, gap: 30}
+  "cs2_wt:g3sg1":
+    SEMI: {}
+    AUTO: {rpm: 350, damage: -2, head: -0.25, armor-ignore: -0.2}
+  "cs2_wt:glock_18":
+    SEMI: {}
+    BURST: {cycle: 350, shots: 3, gap: 80}
+  "cs2_wt:sawedoff":
+    BURST: {cycle: 845}
+    SEMI: {}
+  "cs2_wt:scar_20":
+    SEMI: {}
+    AUTO: {rpm: 350, damage: -2, head: -0.25, armor-ignore: -0.2}
+  "cs2guns:glock17_bushigemen":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock17_gammaduopule":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock17_gammaduopule_s":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock17_jianbian":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock17_nuke":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_bilibili":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_burnt":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_camouflage":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_cat":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_copper":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_cordon":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_creeper":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_crystal":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_dust":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_express":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_fog":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_gold":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_hz":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_ice":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_machinery":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_meat":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_poison":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_porcelain":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_silver":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "cs2guns:glock_17_wave":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "lradd:acr":
+    AUTO: {}
+    SEMI: {}
+    BURST: {cycle: 450, shots: 3, gap: 70}
+  "lradd:bam4":
+    SEMI: {}
+    BURST: {cycle: 750, shots: 3, gap: 62}
+  "lradd:m202":
+    SEMI: {}
+    BURST: {cycle: 600}
+  "lradd:txc":
+    SEMI: {}
+    BURST: {cycle: 1250, shots: 10, gap: 50}
+  "mcs2:cs_glock":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "mcs2:cs_glock_bunsen_burner":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "mcs2:cs_glock_candy_apple":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "mcs2:cs_glock_dragon_tattoo":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "mcs2:cs_glock_high_beam":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "mcs2:cs_glock_moonrise":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "mcs2:cs_glock_reactor":
+    SEMI: {}
+    BURST: {cycle: 680, shots: 3, gap: 76}
+  "tacz:b93r":
+    BURST: {cycle: 400, shots: 3, gap: 66}
+    SEMI: {head: 0.25}
+  "tacz:db_short":
+    BURST: {cycle: 500}
+    SEMI: {}
+  "tacz:fn_fal":
+    SEMI: {}
+    AUTO: {rpm: 300, damage: -2, head: -0.3, armor-ignore: -0.1}
+  "tacz:hk_g3":
+    SEMI: {}
+    AUTO: {rpm: 350, damage: -2, head: -0.25, armor-ignore: -0.2}
+  "tacz:hk_mk23":
+    SEMI: {}
+    BURST: {cycle: 200, head: -0.25}
+  "tacz:hk_mp5a5":
+    AUTO: {}
+    BURST: {cycle: 300, shots: 3, gap: 66}
+    SEMI: {}
+  "tacz:m16a4":
+    BURST: {cycle: 400, shots: 3, gap: 64}
+    SEMI: {}
+  "tacz:minigun":
+    AUTO: {heat: 1.2}
+    BURST: {cycle: 500, shots: 6, gap: 50}
+  "tacz:mk14":
+    SEMI: {}
+    AUTO: {rpm: 380, damage: -5, head: -0.25, armor-ignore: -0.2}
+  "tacz:p90":
+    AUTO: {}
+    BURST: {cycle: 600, shots: 5, gap: 50, damage: 0.5, head: -0.25}
+  "tacz:qbz_95":
+    AUTO: {}
+    SEMI: {}
+    BURST: {cycle: 450, shots: 3, gap: 70}
+  "tacz:scar_l":
+    AUTO: {}
+    BURST: {cycle: 450, shots: 3, gap: 75}
+    SEMI: {}
+  "tacz:spas_12":
+    SEMI: {}
+    BURST: {cycle: 300, damage: -8, armor-ignore: -0.1}
+  "tacz:spr15hb":
+    SEMI: {rpm: -400, damage: 1, head: 0.25}
+    BURST: {cycle: 500, shots: 2, gap: 80}
+  "tacz:type_81":
+    AUTO: {}
+    SEMI: {rpm: -330, damage: 2, head: 0.25}
+  "tacz:ump45":
+    AUTO: {}
+    BURST: {cycle: 350, shots: 2, gap: 85}
+  "tacz:vector45":
+    AUTO: {}
+    BURST: {cycle: 300, shots: 2, gap: 66}
+    SEMI: {}
+  "vvipx:m4a1heiqishi":
+    AUTO: {}
+    SEMI: {}
+    BURST: {cycle: 300, shots: 3, gap: 66}
+  "zyadd:mp5_tanyuan":
+    AUTO: {}
+    BURST: {cycle: 300, shots: 3, gap: 66}
+    SEMI: {}
+  "zyadd:ump45_fushe":
+    AUTO: {}
+    BURST: {cycle: 350, shots: 2, gap: 85}
+  "zyadd:ump45_jianbian":
+    AUTO: {}
+    BURST: {cycle: 350, shots: 2, gap: 85}

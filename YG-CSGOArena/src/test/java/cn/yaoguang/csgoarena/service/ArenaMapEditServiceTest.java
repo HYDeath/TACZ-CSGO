@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -22,5 +23,16 @@ class ArenaMapEditServiceTest {
         assertNull(edits.confirm(admin));
         assertFalse(edits.isEditing(admin));
         assertTrue(leases.lease("dust2").isEmpty());
+    }
+
+    @Test
+    void anAdminWhoDoesNotComeBackLeavesTheMapFree() {
+        MapLeaseRegistry leases = new MapLeaseRegistry();
+        ArenaMapEditService edits = new ArenaMapEditService(leases);
+        UUID admin = UUID.randomUUID();
+        edits.begin(admin, "dust2");
+        assertEquals("dust2", edits.forget(admin));
+        assertTrue(leases.lease("dust2").isEmpty());
+        assertNull(edits.forget(admin), "nothing is left to give back");
     }
 }

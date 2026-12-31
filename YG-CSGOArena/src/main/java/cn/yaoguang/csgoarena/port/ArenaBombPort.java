@@ -9,15 +9,17 @@ import java.util.UUID;
 /** Arena-owned C4 lifecycle used by protocol and visual adapters such as TACZ Bridge. */
 public interface ArenaBombPort {
     record PlantDecision(boolean allowed, String reason, UUID roomId, String roundId,
-                         UUID planterId, BombSite site, int fuseTicks, double beepRadius) {
+                         UUID planterId, BombSite site, int fuseTicks, double beepRadius,
+                         cn.yaoguang.csgoarena.domain.MatchRules rules) {
         public static PlantDecision deny(String reason) {
-            return new PlantDecision(false, reason, null, null, null, null, 0, 0.0);
+            return new PlantDecision(false, reason, null, null, null, null, 0, 0.0, null);
         }
     }
 
     record ActiveBomb(UUID roomId, String roundId, UUID planterId, BombSite site,
                       String world, double x, double y, double z, int fuseTicks,
-                      double beepRadius, long revision, Map<UUID, Team> participants) {
+                      double beepRadius, long revision, Map<UUID, Team> participants,
+                      cn.yaoguang.csgoarena.domain.MatchRules rules) {
         public ActiveBomb {
             participants = Map.copyOf(participants);
         }

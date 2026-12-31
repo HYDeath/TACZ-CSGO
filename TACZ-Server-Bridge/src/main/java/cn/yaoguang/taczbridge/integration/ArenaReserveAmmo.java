@@ -1,8 +1,5 @@
 package cn.yaoguang.taczbridge.integration;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
  * CSGO kit ammo. A gun that maps to a CS2 weapon gets the CS2 magazine size and
  * reserve ammo; any other gun keeps its pack magazine and two spare magazines.
@@ -38,26 +35,6 @@ public final class ArenaReserveAmmo {
 
     public static int spareRounds(int magazineSize) {
         return Math.max(0, magazineSize) * SPARE_MAGAZINES;
-    }
-
-    /**
-     * Exact reserve target per ammo id. Shared ammo sums across guns
-     * (Glock + Tec-9 both 9mm → both magazines × 2).
-     */
-    public static Map<String, Integer> reserveTargets(Iterable<GunNeed> guns) {
-        Map<String, Integer> targets = new HashMap<>();
-        if (guns == null) return targets;
-        for (GunNeed gun : guns) {
-            if (gun == null || !needed(gun.gunId(), gun.magazineSize())) continue;
-            if (gun.ammoId() == null || gun.ammoId().isBlank()) continue;
-            targets.merge(gun.ammoId(), Math.max(0, gun.reserveRounds()), Integer::sum);
-        }
-        return targets;
-    }
-
-    /** After a clear-and-grant pass the inventory count must equal {@code target}. */
-    public static int normalizedCount(int current, int target) {
-        return Math.max(0, target);
     }
 
     public static boolean isBackpackSlot(int slot) {

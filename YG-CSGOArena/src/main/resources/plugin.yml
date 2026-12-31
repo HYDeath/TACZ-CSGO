@@ -9,7 +9,7 @@ softdepend: [Residence, YG-MarketTax, Vault, CustomNameplates, PlaceholderAPI, D
 commands:
   csgo:
     description: CS:GO Arena 主命令
-    usage: /csgo [join|leave|gui|buy|help|admin]
+    usage: /csgo [join|leave|gui|buy|timeout|surrender|votekick|vote|warmup|help|admin]
     permission: csgo.use
 
 permissions:

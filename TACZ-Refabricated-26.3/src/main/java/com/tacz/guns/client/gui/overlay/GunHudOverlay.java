@@ -9,7 +9,6 @@ import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.IAmmoBox;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
 import com.tacz.guns.client.resource.pojo.display.gun.AmmoCountStyle;
@@ -46,7 +45,63 @@ public class GunHudOverlay {
 
     private static final int MAX_AMMO_COUNT = 9999;
 
+    // What the match HUD shows of the gun in hand, filled by read().
+    private static int matchAmmo;
+    private static int matchReserve;
+    private static boolean matchAmmoLow;
+    private static Identifier matchPicture;
+
+    /**
+     * The numbers of this overlay for the HUD of a match, which draws them in its own way.
+     *
+     * @return false when the gun has nothing to show, or the player switched the gun HUD off
+     */
+    public static boolean read(LocalPlayer player, ItemStack stack) {
+        if (!RenderConfig.GUN_HUD_ENABLE.get() || !(player instanceof IClientPlayerGunOperator)
+                || !(stack.getItem() instanceof IGun iGun)) {
+            return false;
+        }
+        GunData gunData = TimelessAPI.getClientGunIndex(iGun.getGunId(stack)).map(ClientGunIndex::getGunData).orElse(null);
+        GunDisplayInstance display = TimelessAPI.getGunDisplay(stack).orElse(null);
+        if (gunData == null || display == null) {
+            return false;
+        }
+        boolean useInventoryAmmo = iGun.useInventoryAmmo(stack);
+        handleCacheCount(player, stack, gunData, iGun, useInventoryAmmo);
+        int chambered = iGun.hasBulletInBarrel(stack) && gunData.getBolt() != Bolt.OPEN_BOLT ? 1 : 0;
+        matchAmmo = Math.min((useInventoryAmmo ? cacheInventoryAmmoCount : iGun.getCurrentAmmoCount(stack)) + chambered, MAX_AMMO_COUNT);
+        matchAmmo = com.tacz.guns.client.gameplay.LocalPlayerShoot.roundsLeft(player, iGun, stack, matchAmmo);
+        matchReserve = useInventoryAmmo ? 0 : gunData.getReloadData().isInfinite() ? Integer.MAX_VALUE : cacheInventoryAmmoCount;
+        matchAmmoLow = matchAmmo < cacheMaxAmmoCount * 0.25 && matchAmmo < 10;
+        Identifier empty = display.getHudEmptyTexture();
+        matchPicture = matchAmmo <= 0 && empty != null ? empty : display.getHUDTexture();
+        return true;
+    }
+
+    public static int ammo() { return matchAmmo; }
+
+    /** {@link Integer#MAX_VALUE} for a gun that never runs out. */
+    public static int reserve() { return matchReserve; }
+
+    public static boolean ammoLow() { return matchAmmoLow; }
+
+    /** The gun from the side, 39 x 13. */
+    public static Identifier picture() { return matchPicture; }
+
+    /** The sign for the fire mode, 10 x 10. */
+    public static Identifier modePicture(LocalPlayer player) {
+        return switch (IGun.getMainHandFireMode(player)) {
+            case AUTO -> AUTO;
+            case BURST -> BURST;
+            default -> SEMI;
+        };
+    }
+
     public static void render(GuiGraphicsExtractor graphics, float partialTick) {
+        // A match shows the same numbers in its own HUD.
+        if (com.tacz.guns.csgo.client.MatchHud.active()) {
+            return;
+        }
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
 
@@ -177,12 +232,7 @@ public class GunHudOverlay {
         graphics.blit(RenderPipelines.GUI_TEXTURED, hudTexture, width - 117, height - 44, (float)(0), (float)(0), 39, 13, 39, 13);
 
         // 渲染开火模式图标
-        FireMode fireMode = IGun.getMainHandFireMode(player);
-        Identifier fireModeTexture = switch (fireMode) {
-            case AUTO -> AUTO;
-            case BURST -> BURST;
-            default -> SEMI;
-        };
+        Identifier fireModeTexture = modePicture(player);
         graphics.blit(RenderPipelines.GUI_TEXTURED, fireModeTexture, (int) (width - 68.5 + mc.font.width(currentAmmoCountText) * 1.5), height - 38, (float)(0), (float)(0), 10, 10, 10, 10);
     }
 

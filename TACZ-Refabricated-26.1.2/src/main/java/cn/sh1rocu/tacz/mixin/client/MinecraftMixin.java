@@ -69,6 +69,9 @@ public abstract class MinecraftMixin {
                 // inventory key is hold-to-defuse while standing on a planted C4
             }
         }
+        com.tacz.guns.csgo.client.CsgoUseKey.takeKeys((Minecraft) (Object) this);
+        com.tacz.guns.csgo.client.CsgoWatchKeys.takeKeys((Minecraft) (Object) this);
+        com.tacz.guns.csgo.client.CsgoWeaponKeys.takeKeys((Minecraft) (Object) this);
         if (this.player != null
                 && com.tacz.guns.csgo.client.CsgoNametagHider.blockThirdPerson(this.player.isSpectator())) {
             while (this.options.keyTogglePerspective.consumeClick()) {

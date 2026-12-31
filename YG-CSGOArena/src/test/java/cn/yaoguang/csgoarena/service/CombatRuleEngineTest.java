@@ -1,8 +1,10 @@
 package cn.yaoguang.csgoarena.service;
 
 import cn.yaoguang.csgoarena.domain.MatchRules;
-import cn.yaoguang.csgoarena.domain.OvertimeFormat;
 import cn.yaoguang.csgoarena.domain.RewardDistribution;
+import cn.yaoguang.csgoarena.domain.RoomDefinition.GameMode;
+import cn.yaoguang.csgoarena.domain.RoomRule;
+import cn.yaoguang.csgoarena.domain.RoomRules;
 import cn.yaoguang.csgoarena.domain.Team;
 import cn.yaoguang.csgoarena.service.CombatContextService.CombatContext;
 import cn.yaoguang.csgoarena.service.CombatRuleEngine.DamageKind;
@@ -19,9 +21,12 @@ class CombatRuleEngineTest {
 
     private static MatchRules rules(boolean ff, boolean fireFf, boolean grenadeFf,
                                     boolean self, boolean collision) {
-        return new MatchRules(8, OvertimeFormat.MR3, 15 * 20, 115 * 20, 40 * 20,
-                ff, fireFf, grenadeFf, self, collision, true, true,
-                RewardDistribution.EQUAL, MatchRules.defaultActions());
+        return new MatchRules(GameMode.DEFUSAL, RoomRules.CS2
+                .with(RoomRule.FRIENDLY_FIRE_GUNS, ff ? 33 : 0)
+                .with(RoomRule.FRIENDLY_FIRE_OTHER, fireFf ? 40 : 0)
+                .with(RoomRule.FRIENDLY_FIRE_GRENADES, grenadeFf ? 85 : 0)
+                .with(RoomRule.SELF_DAMAGE, self ? 100 : 0),
+                collision, true, true, RewardDistribution.EQUAL, MatchRules.defaultActions());
     }
 
     private CombatContext ctx(Team team, boolean live, MatchRules rules) {
@@ -73,11 +78,13 @@ class CombatRuleEngineTest {
         var grenadeOnly = rules(false, false, true, true, true);
 
         assertEquals(Decision.ALLOW, sameTeam(gunOnly, DamageKind.GUN));
-        assertEquals(Decision.ALLOW, sameTeam(gunOnly, DamageKind.MELEE));
+        assertEquals(Decision.DENY, sameTeam(gunOnly, DamageKind.MELEE));
         assertEquals(Decision.DENY, sameTeam(gunOnly, DamageKind.FIRE));
         assertEquals(Decision.DENY, sameTeam(gunOnly, DamageKind.GRENADE));
 
+        // CS2 has one share for everything but bullets and grenades.
         assertEquals(Decision.ALLOW, sameTeam(fireOnly, DamageKind.FIRE));
+        assertEquals(Decision.ALLOW, sameTeam(fireOnly, DamageKind.MELEE));
         assertEquals(Decision.DENY, sameTeam(fireOnly, DamageKind.GUN));
 
         assertEquals(Decision.ALLOW, sameTeam(grenadeOnly, DamageKind.GRENADE));
@@ -111,6 +118,8 @@ class CombatRuleEngineTest {
         var live = ctx(Team.CT, true, r);
         assertEquals(Decision.DENY, CombatRuleEngine.decide(dead, live, false, DamageKind.MELEE));
         assertEquals(Decision.DENY, CombatRuleEngine.decide(dead, dead, true, DamageKind.GRENADE));
+        // but a grenade thrown before the death still hurts an enemy
+        assertEquals(Decision.ALLOW, CombatRuleEngine.decide(dead, live, false, DamageKind.GRENADE));
     }
 
     @Test

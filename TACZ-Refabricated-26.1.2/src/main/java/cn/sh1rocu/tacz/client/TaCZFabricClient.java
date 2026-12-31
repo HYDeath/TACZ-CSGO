@@ -4,7 +4,6 @@ import cn.sh1rocu.simplebedrockmodel.api.event.ViewportEvent;
 import cn.sh1rocu.simplebedrockmodel.api.event.RenderTickEvent;
 import cn.sh1rocu.tacz.api.event.*;
 import cn.sh1rocu.tacz.api.extension.IItem;
-import com.tacz.guns.client.bridge.BridgeAuthorityClient;
 import com.tacz.guns.client.bridge.BridgeBallisticTrailClient;
 import com.tacz.guns.client.bridge.BridgeBombClient;
 import com.tacz.guns.client.bridge.C4ExplosionClient;
@@ -36,7 +35,6 @@ import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
-import com.tacz.guns.csgo.client.CsgoBuyClientState;
 import com.tacz.guns.csgo.client.CsgoBuyKey;
 import com.tacz.guns.csgo.client.CsgoBuyScreen;
 import com.tacz.guns.csgo.client.CsgoLobbyKey;
@@ -74,6 +72,8 @@ public class TaCZFabricClient implements ClientModInitializer {
         com.tacz.guns.csgo.CsgoClientHooks.ARENA_SPEED =
                 com.tacz.guns.csgo.client.CsgoArenaWeaponSpeed::apply;
         ClientSetupEvent.init();
+        net.fabricmc.loader.api.FabricLoader.getInstance().getObjectShare().put(com.tacz.guns.csgo.client.hud.MatchTop.KEY,
+                (java.util.function.Supplier<int[]>) com.tacz.guns.csgo.client.MatchHud::top);
         // 内置 TacZ Mesh Loader：注册 model_type=mesh 枪模构造器、geo 解析缓存失效监听器，
         // 以及 ScreenRenderTracker / ShaderStateTracker 两个状态追踪基建。
         // 必须在任何枪 display 资源加载（ClientAssetsManager 的 reload listener 触发）之前
@@ -118,12 +118,11 @@ public class TaCZFabricClient implements ClientModInitializer {
 
     private void subscribeEvents() {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> CommonRegistry.onLoadComplete());
+        ClientLifecycleEvents.CLIENT_STARTED.register(SmokeVisualStore::start);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             com.tacz.guns.client.util.TaczHangWatchdog.beat();
             com.tacz.guns.client.util.ClientIndexReloadScheduler.tick();
-            SingleplayerDevHook.tick(client);
-            TaczDevPerf.tick(client);
-            TaczDevSelfCheck.tick(client);
+            TestCode.tickAll(client);
         });
 
         RenderTickEvent.EVENT.register(RefitTransform::tickInterpolation);
@@ -144,30 +143,7 @@ public class TaCZFabricClient implements ClientModInitializer {
         InputEvent.InteractionKeyMappingTriggered.EVENT.register(ClientPreventGunClick::onClickInput);
 
         ClientPlayConnectionEvents.DISCONNECT.register(CommonNetworkCacheEvent::onClientPlayerLoggingIn);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            BridgeAuthorityClient.clear();
-            BridgeBallisticTrailClient.clear("disconnect");
-        });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            BridgeBombClient.clear();
-            com.tacz.guns.client.bridge.BridgeCorpseClient.clear();
-        });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SmokeVisualStore.clear());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> cn.sh1rocu.tacz.compat.YsmActionBridge.clearAll());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            com.tacz.guns.client.bridge.Cs2FlashOverlay.clear();
-            com.tacz.guns.client.bridge.Cs2FlashDeafen.clear();
-        });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> CsgoBuyClientState.clear());
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> BridgeBallisticTrailClient.clear("join"));
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> BridgeBombClient.clear());
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> com.tacz.guns.client.bridge.BridgeCorpseClient.clear());
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> SmokeVisualStore.clear());
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            com.tacz.guns.client.bridge.Cs2FlashOverlay.clear();
-            com.tacz.guns.client.bridge.Cs2FlashDeafen.clear();
-        });
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> CsgoBuyClientState.clear());
+        LastServer.register();
         // Fallback: load local gunpack data when the server is not a TACZ Fabric server
         // (i.e. no s2c_sync_gunpack received → CommonNetworkCache stays empty → gun tabs hidden).
         ClientPlayConnectionEvents.JOIN.register(ClientGunPackFallback::onClientJoin);
@@ -192,6 +168,7 @@ public class TaCZFabricClient implements ClientModInitializer {
         TextureStitchEvent.POST.register(ReloadResourceEvent::onTextureStitchEventPost);
 
         RenderTickEvent.EVENT.register(RenderCrosshairEvent::onRenderTick);
+        RenderTickEvent.EVENT.register(com.tacz.guns.csgo.client.CsgoKillerView::frame);
 
         RenderLivingEvent.POST.register(RenderHeadShotAABB::onRenderEntity);
 
@@ -202,6 +179,7 @@ public class TaCZFabricClient implements ClientModInitializer {
         ItemTooltipCallback.EVENT.register(TooltipEvent::getTooltip);
 
         InputEvent.MouseButton.Post.EVENT.register(AimKey::onAimPress);
+        InputEvent.Key.EVENT.register(AimKey::onAimKeyPress);
         ClientTickEvents.END_CLIENT_TICK.register(AimKey::cancelAim);
         // 瞄准按住预输入也只挂 END，避免双触发
         ClientTickEvents.END_CLIENT_TICK.register(AimKey::onAimHoldingPreInput);
@@ -241,6 +219,8 @@ public class TaCZFabricClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(SoundPlayManager::onClientTick);
         ClientTickEvents.END_CLIENT_TICK.register(BridgeBallisticTrailClient::tick);
         ClientTickEvents.END_CLIENT_TICK.register(BridgeBombClient::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.csgo.client.CsgoMatchEndScreen::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> com.tacz.guns.client.bridge.BridgeCorpseClient.tick());
         ClientTickEvents.END_CLIENT_TICK.register(C4ExplosionClient::tick);
         ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.client.bridge.Cs2FlashDeafen::tick);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -251,26 +231,38 @@ public class TaCZFabricClient implements ClientModInitializer {
                 client.mouseHandler.grabMouse();
             }
         });
+        ClientTickEvents.END_CLIENT_TICK.register(ThrowableCompatClient::tick);
         ClientTickEvents.START_CLIENT_TICK.register(BombDefuseClient::startTick);
         ClientTickEvents.END_CLIENT_TICK.register(BombDefuseClient::endTick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.csgo.client.CsgoUseKey::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.csgo.client.CsgoWeaponKeys::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.csgo.client.CsgoSilencer::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.csgo.client.CsgoPings::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.csgo.client.CsgoRadio::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.csgo.client.CsgoRadar::tellMinimap);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.csgo.client.CsgoWatchKeys::tick);
         ClientTickEvents.START_CLIENT_TICK.register(BombPlantClient::endTick);
         ClientTickEvents.END_CLIENT_TICK.register(SmokeVisualStore::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(com.tacz.guns.client.bridge.FireVisualStore::tick);
         LevelRenderEvents.COLLECT_SUBMITS.register(BridgeBallisticTrailClient::collectSubmits);
         LevelRenderEvents.COLLECT_SUBMITS.register(BridgeBombClient::collectSubmits);
         LevelRenderEvents.COLLECT_SUBMITS.register(com.tacz.guns.client.bridge.BridgeCorpseClient::collectSubmits);
         LevelRenderEvents.COLLECT_SUBMITS.register(SmokeVisualStore::collectSubmits);
+        LevelRenderEvents.COLLECT_SUBMITS.register(com.tacz.guns.client.bridge.FireVisualStore::collectSubmits);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             com.tacz.guns.csgo.client.CsgoWalkKey.tick();
+            com.tacz.guns.csgo.client.CsgoVoteKeys.tick(client);
             com.tacz.guns.csgo.client.CsgoArenaWeaponSpeed.tick(client);
             CsgoBuyScreen.warmOnce();
             while (CsgoLobbyKey.OPEN_KEY.consumeClick()) {
-                if (client.player != null && client.level != null && com.tacz.guns.client.compat.TaczClientAccess.screen(client) == null) {
+                if (client.player != null && client.level != null && com.tacz.guns.client.compat.TaczClientAccess.screen(client) == null && CsgoLobbyKey.available()) {
                     com.tacz.guns.client.compat.TaczClientAccess.setScreen(client, new CsgoLobbyScreen());
                 }
             }
             com.tacz.guns.compat.lrtactical.MeleeCompatClient.tick();
             com.tacz.guns.client.gameplay.KnifeGunClient.tick();
-            com.tacz.guns.cs2data.Cs2MatchAmmo.inMatch = com.tacz.guns.csgo.client.CsgoNametagHider.matchActive();
+            com.tacz.guns.cs2data.Cs2Match.active = com.tacz.guns.csgo.client.CsgoNametagHider.matchActive();
+            com.tacz.guns.client.event.Cs2Spread.tick(client.player);
             while (CsgoBuyKey.BUY_KEY.consumeClick()) {
                 if (client.player == null || client.level == null) continue;
                 if (com.tacz.guns.client.compat.TaczClientAccess.screen(client) instanceof CsgoBuyScreen) {
@@ -279,17 +271,13 @@ public class TaCZFabricClient implements ClientModInitializer {
                 }
                 if (com.tacz.guns.client.compat.TaczClientAccess.screen(client) != null) continue;
                 if (client.player.isSpectator() || client.player.getHealth() <= 0) continue;
-                if (com.tacz.guns.csgo.client.CsgoMatchHudState.matchActive()) {
-                    String phase = com.tacz.guns.csgo.client.CsgoMatchHudState.phase();
-                    if (!"FREEZE".equals(phase) && !"LIVE".equals(phase)) continue;
-                    com.tacz.guns.network.NetworkHandler.sendToServer(
-                            new com.tacz.guns.network.message.ClientMessageCsgoAction(
-                                    "buy", "open", java.util.UUID.randomUUID()));
-                } else {
-                    com.tacz.guns.network.NetworkHandler.sendToServer(
-                            new com.tacz.guns.network.message.ClientMessageCsgoAction(
-                                    "buy", "", java.util.UUID.randomUUID()));
-                }
+                // Outside of a match the key is nothing of ours.
+                if (!com.tacz.guns.csgo.client.CsgoMatchHudState.matchActive()) continue;
+                String phase = com.tacz.guns.csgo.client.CsgoMatchHudState.phase();
+                if (!"FREEZE".equals(phase) && !"LIVE".equals(phase) && !"WARMUP".equals(phase)) continue;
+                com.tacz.guns.network.NetworkHandler.sendToServer(
+                        new com.tacz.guns.network.message.ClientMessageCsgoAction(
+                                "buy", "open", java.util.UUID.randomUUID()));
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(RecipeViewerReloadBridge::tick);

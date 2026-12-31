@@ -117,6 +117,11 @@ public abstract class GameRendererMixin {
                 ci.cancel();
             }
         } else {
+            // In a match only the gun moves with the steps: the crosshair stays where the shot goes.
+            if (com.tacz.guns.csgo.client.MatchHud.active()) {
+                ci.cancel();
+                return;
+            }
             RenderLevelBobEvent.BobView event = new RenderLevelBobEvent.BobView();
             RenderLevelBobEvent.VIEW.invoker().post(event);
             if (event.isCanceled()) {

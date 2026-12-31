@@ -21,6 +21,7 @@ import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.client.model.bedrock.BedrockCube;
 import com.tacz.guns.client.model.bedrock.BedrockCubeBox;
 import com.tacz.guns.compat.iris.IrisCompat;
+import com.tacz.guns.compat.iris.IrisScopeMaskShader;
 import com.tacz.guns.config.client.RenderConfig;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -493,6 +494,7 @@ public final class ScopeMaskRenderer {
                 // 走到这里 pass 已经关闭、绘制已提交 —— 掩码 target 里确实有东西了。
                 // 镜内画中画的合成阶段就等这一位。
                 maskDrawnThisFrame = true;
+                IrisScopeMaskShader.warnIfNothingClips();
                 // 【必须在 renderAtPhaseBoundary 的 finally 清空几何之前记下】
                 // 这一位是 executeSolid 之后那些绘制期判据的唯一事实来源，
                 // 见 viewmodelClipMaskThisFrame 的类内说明。

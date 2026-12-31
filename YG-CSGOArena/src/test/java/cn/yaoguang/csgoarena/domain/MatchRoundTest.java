@@ -21,6 +21,38 @@ class MatchRoundTest {
     }
 
     @Test
+    void theWarmupIsNoRound() {
+        Match match = new Match("match-1", UUID.randomUUID(), MatchRules.competitive(13));
+        Round warmup = match.startWarmup("warmup-1");
+        assertTrue(match.warmup());
+        assertEquals(RoundPhase.LIVE, warmup.phase());
+        assertFalse(match.canStartNextRound());
+        assertThrows(IllegalStateException.class, () -> match.startWarmup("warmup-2"));
+        warmup.end(Team.T, RoundEndReason.TEAM_ELIMINATED);
+        assertThrows(IllegalStateException.class, match::recordCurrentRound);
+        match.endWarmup();
+        assertFalse(match.warmup());
+        assertTrue(match.currentRound().isEmpty());
+        assertEquals(0, match.tScore() + match.ctScore() + match.completedRounds());
+        assertEquals(1, match.startNextRound("round-1").number());
+        assertThrows(IllegalStateException.class, () -> match.startWarmup("warmup-3"), "only before the first round");
+    }
+
+    @Test
+    void whatThePauseBetweenTheHalvesLeadsTo() {
+        Match match = new Match("match-1", UUID.randomUUID(), MatchRules.competitive(3));
+        complete(match, "r1", Team.T);
+        assertEquals(HalfStart.NONE, match.nextHalfStart());
+        complete(match, "r2", Team.CT);
+        assertEquals(HalfStart.SWAP_SIDES, match.nextHalfStart());
+        complete(match, "r3", Team.T);
+        assertEquals(HalfStart.NONE, match.nextHalfStart());
+        complete(match, "r4", Team.CT);
+        assertEquals(MatchPhase.OVERTIME, match.phase());
+        assertEquals(HalfStart.KEEP_SIDES, match.nextHalfStart());
+    }
+
+    @Test
     void roundRequiresFreezeLiveEndedOrder() {
         Round round = new Round("round-1", 1);
         assertThrows(IllegalStateException.class,
@@ -51,8 +83,12 @@ class MatchRoundTest {
         complete(match, "ot-3", Team.CT);
         assertTrue(match.sidesSwappedInOvertime());
         complete(match, "ot-4", Team.T);
+        assertTrue(match.winner().isEmpty());
         complete(match, "ot-5", Team.T);
         assertEquals(MatchState.FINISHED, match.state());
+        assertEquals(Team.T, match.winner().orElseThrow());
+        assertEquals(8, match.tScore());
+        assertEquals(5, match.ctScore());
     }
 
     @Test
@@ -63,6 +99,9 @@ class MatchRoundTest {
         assertEquals(MatchPhase.OVERTIME, match.phase());
         assertEquals(2, match.overtimeIndex());
         assertEquals(0, match.overtimeRoundInBlock());
+        assertEquals(7, match.tScore());
+        assertEquals(7, match.ctScore());
+        assertEquals(11, match.effectiveWinTarget());
         assertEquals(MatchState.RUNNING, match.state());
     }
 
@@ -106,6 +145,7 @@ class MatchRoundTest {
         assertEquals(4, match.overtimeTScore());
         assertEquals(1, match.overtimeCtScore());
         assertEquals(MatchState.FINISHED, match.state());
+        assertEquals(Team.T, match.winner().orElseThrow(), "the original team, not the side it played last");
     }
 
     @Test
@@ -121,11 +161,33 @@ class MatchRoundTest {
 
     @Test
     void targetWinsMustBeBetweenFiveAndSixteen() {
-        assertThrows(IllegalArgumentException.class, () -> MatchRules.competitive(4));
-        assertDoesNotThrow(() -> MatchRules.competitive(5));
+        assertThrows(IllegalArgumentException.class, () -> MatchRules.competitive(1));
+        assertDoesNotThrow(() -> MatchRules.competitive(2));
         assertDoesNotThrow(() -> MatchRules.competitive(15));
-        assertDoesNotThrow(() -> MatchRules.competitive(16));
-        assertThrows(IllegalArgumentException.class, () -> MatchRules.competitive(17));
+        assertDoesNotThrow(() -> MatchRules.competitive(30));
+        assertThrows(IllegalArgumentException.class, () -> MatchRules.competitive(31));
+    }
+
+    @Test
+    void theRoundThatEndsTheMatchIsKnownBefore() {
+        var random = new java.util.Random(7);
+        for (int run = 0; run < 2_000; run++) {
+            Match match = new Match("match-" + run, UUID.randomUUID(), MatchRules.competitive(2 + run % 12));
+            assertFalse(match.endsIfWonBy(Team.T));
+            for (int round = 1; match.state() != MatchState.FINISHED; round++) {
+                match.startNextRound("r" + round);
+                match.beginHalfIfDue();
+                Team winner = random.nextBoolean() ? Team.T : Team.CT;
+                boolean last = match.endsIfWonBy(winner);
+                boolean swap = match.lastRoundBeforeSwap();
+                match.currentRound().orElseThrow().startLive();
+                match.currentRound().orElseThrow().end(winner, RoundEndReason.TEAM_ELIMINATED);
+                match.recordCurrentRound();
+                assertEquals(match.state() == MatchState.FINISHED, last, "round " + round + " of match " + run);
+                if (!last) assertEquals(match.nextHalfStart() == HalfStart.SWAP_SIDES, swap, "round " + round + " of match " + run);
+            }
+            assertFalse(match.endsIfWonBy(Team.T));
+        }
     }
 
     private static void complete(Match match, String roundId, Team winner) {

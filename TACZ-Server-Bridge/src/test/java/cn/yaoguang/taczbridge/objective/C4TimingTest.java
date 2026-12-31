@@ -61,4 +61,21 @@ class C4TimingTest {
         assertTrue(!C4Timing.shouldExplode(40_999L, 40_000L));
         assertTrue(C4Timing.shouldExplode(41_000L, 40_000L));
     }
+
+    @Test
+    void aKitNeverMakesADefuseLonger() {
+        assertEquals(200, C4Timing.defuseTicks(false, 200, 100));
+        assertEquals(100, C4Timing.defuseTicks(true, 200, 100));
+        assertEquals(60, C4Timing.defuseTicks(false, 60, 100));
+        assertEquals(60, C4Timing.defuseTicks(true, 60, 100));
+        assertEquals(1, C4Timing.defuseTicks(true, 0, 0));
+    }
+
+    @Test
+    void plantAndDefuseRunOnRealTimeLikeTheFuse() {
+        assertEquals(0.0, C4Timing.actionProgress(0L, 200), 0.0001);
+        assertEquals(0.5, C4Timing.actionProgress(5_000_000_000L, 200), 0.0001);
+        assertEquals(1.0, C4Timing.actionProgress(10_000_000_000L, 200), 0.0001);
+        assertEquals(1.0, C4Timing.actionProgress(99_000_000_000L, 200), 0.0001);
+    }
 }

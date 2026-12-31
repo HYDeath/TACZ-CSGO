@@ -195,7 +195,7 @@ public final class FileReconnectTicketStore implements ReconnectPort, AutoClosea
         Ticket ticket = new Ticket(
                 UUID.fromString(require(props, "room-id")),
                 require(props, "match-id"),
-                require(props, "round-id"),
+                props.getProperty("round-id", ""), // a team deathmatch has no rounds
                 UUID.fromString(require(props, "player-id")),
                 Team.valueOf(require(props, "team")),
                 Boolean.parseBoolean(props.getProperty("alive", "false")),

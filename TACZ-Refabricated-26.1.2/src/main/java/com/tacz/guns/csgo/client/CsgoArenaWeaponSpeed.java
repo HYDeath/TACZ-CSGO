@@ -112,7 +112,7 @@ public final class CsgoArenaWeaponSpeed {
         }
         if (id.contains("c4") || id.contains(":bomb")
                 || id.contains("flash") || id.contains("smoke") || id.contains("grenade")
-                || id.contains("molotov") || id.contains("incgrenade") || id.contains("m67")
+                || id.contains("molotov") || id.contains("incendiary") || id.contains("incgrenade") || id.contains("decoy") || id.contains("m67")
                 || id.contains("rgn")) {
             return RUN_BOOST;
         }
@@ -163,7 +163,7 @@ public final class CsgoArenaWeaponSpeed {
             return 250;
         }
         if (id.contains("flash") || id.contains("smoke") || id.contains("grenade")
-                || id.contains("molotov") || id.contains("incgrenade") || id.contains("m67")
+                || id.contains("molotov") || id.contains("incendiary") || id.contains("incgrenade") || id.contains("decoy") || id.contains("m67")
                 || id.contains("rgn")) {
             return 245;
         }

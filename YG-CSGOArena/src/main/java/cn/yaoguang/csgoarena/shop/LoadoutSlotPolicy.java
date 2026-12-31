@@ -7,9 +7,9 @@ import java.util.Set;
 
 /**
  * World-pickup occupancy: each living player may hold at most one item in
- * each of PRIMARY / SECONDARY / MELEE / HE / FLASH / SMOKE / C4 / DEFUSE_KIT.
+ * each of PRIMARY / SECONDARY / MELEE / HE / FLASH / SMOKE / FIRE / DECOY / C4 / DEFUSE_KIT.
  *
- * <p>HE, flash and smoke are independent. C4 does not occupy a grenade slot.
+ * <p>The grenades are independent of each other. C4 does not occupy a grenade slot.
  * Shop replace-on-buy stays on {@link LoadoutReplacePolicy}.
  */
 public final class LoadoutSlotPolicy {
@@ -21,8 +21,11 @@ public final class LoadoutSlotPolicy {
         HE,
         FLASH,
         SMOKE,
+        FIRE,
+        DECOY,
         C4,
-        DEFUSE_KIT
+        DEFUSE_KIT,
+        ZEUS
     }
 
     private LoadoutSlotPolicy() {}
@@ -38,6 +41,7 @@ public final class LoadoutSlotPolicy {
      */
     public static OccupancySlot classify(String kitIdentity, String proxyType, boolean defuseKitItem) {
         if (defuseKitItem || isDefuseIdentity(kitIdentity)) return OccupancySlot.DEFUSE_KIT;
+        if (ShopCatalogPolicy.isZeus(kitIdentity)) return OccupancySlot.ZEUS;
         OccupancySlot grenade = occupancyOf(GrenadeKind.of(kitIdentity));
         if (grenade != null) return grenade;
         if ("throwable".equals(proxyType)) return OccupancySlot.HE;
@@ -58,6 +62,8 @@ public final class LoadoutSlotPolicy {
             case HE -> OccupancySlot.HE;
             case FLASH -> OccupancySlot.FLASH;
             case SMOKE -> OccupancySlot.SMOKE;
+            case FIRE -> OccupancySlot.FIRE;
+            case DECOY -> OccupancySlot.DECOY;
             case C4 -> OccupancySlot.C4;
             case NONE -> null;
         };
@@ -81,6 +87,12 @@ public final class LoadoutSlotPolicy {
         int incoming = Math.max(1, incomingAmount);
         return carriedOfKind + incoming <= kind.maxCarry()
                 && carriedTotal + incoming <= GrenadeKind.MAX_CARRIED_TOTAL;
+    }
+
+    /** How many more grenades of this kind the player can take. */
+    public static int grenadeRoom(GrenadeKind kind, int carriedOfKind, int carriedTotal) {
+        if (kind == null || !kind.isNade()) return Integer.MAX_VALUE;
+        return Math.max(0, Math.min(kind.maxCarry() - carriedOfKind, GrenadeKind.MAX_CARRIED_TOTAL - carriedTotal));
     }
 
     /** Unknown / non-kit incoming items are not gated. */

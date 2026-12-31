@@ -30,7 +30,7 @@ public final class Cs2FallDamageListener implements Listener {
         if (event.getCause() != EntityDamageEvent.DamageCause.FALL) return;
         if (!(event.getEntity() instanceof Player player)) return;
         if (!inLiveRound(player)) return;
-        double damage = Cs2FallDamage.applied(player.getFallDistance());
+        double damage = Cs2FallDamage.applied(player.getFallDistance()) * share(player);
         if (damage <= 0.0) {
             event.setCancelled(true);
             return;
@@ -55,7 +55,7 @@ public final class Cs2FallDamageListener implements Listener {
         if (!airborne.remove(id)) return;
         double distance = player.getFallDistance();
         if (Cs2FallDamage.vanillaFallEventFires(distance)) return;
-        double damage = Cs2FallDamage.applied(distance);
+        double damage = Cs2FallDamage.applied(distance) * share(player);
         if (damage <= 0.0) return;
         player.damage(damage);
         playHurt(player, damage);
@@ -64,6 +64,13 @@ public final class Cs2FallDamageListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         airborne.remove(event.getPlayer().getUniqueId());
+    }
+
+    /** What the room makes of the damage. */
+    private double share(Player player) {
+        return rooms.findByPlayer(player.getUniqueId())
+                .map(session -> session.def().rules().value(cn.yaoguang.csgoarena.domain.RoomRule.FALL_DAMAGE) / 100.0)
+                .orElse(1.0);
     }
 
     private static void playHurt(Player player, double damage) {
@@ -84,6 +91,8 @@ public final class Cs2FallDamageListener implements Listener {
         var participant = session.participant(player.getUniqueId()).orElse(null);
         return participant != null && !participant.disconnected()
                 && participant.team() != cn.yaoguang.csgoarena.domain.Team.SPECTATOR
-                && session.match().flatMap(match -> match.currentRound()).isPresent();
+                // A deathmatch has no rounds.
+                && (session.def().gameMode() == cn.yaoguang.csgoarena.domain.RoomDefinition.GameMode.TEAM_DEATHMATCH
+                || session.match().flatMap(match -> match.currentRound()).isPresent());
     }
 }

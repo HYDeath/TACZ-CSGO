@@ -17,6 +17,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
 
 import java.lang.reflect.Proxy;
+import java.util.function.UnaryOperator;
 
 @Environment(EnvType.CLIENT)
 public final class RenderHelper {
@@ -106,12 +107,16 @@ public final class RenderHelper {
         // 用 collector 代理在提交穿过时原地替换。判定放在这里（submit task
         // 执行期）而不是 extract 期：掩码清单登记发生在瞄具提交内部，
         // 只有此刻的 maskReadyForViewmodel 才反映本帧真实状态。
-        collector = wrapForScopeClip(collector, skinTexture);
+        boolean clip = ScopeBodyRenderTypes.maskReadyForViewmodel(true);
         // 瑶光：OpenYSM 角色手臂优先；配置强制原版手臂或 YSM 不可用时回落到原版皮肤手臂。
         boolean forceVanillaArms = com.tacz.guns.config.client.RenderConfig.FORCE_VANILLA_FIRST_PERSON_ARMS != null
                 && com.tacz.guns.config.client.RenderConfig.FORCE_VANILLA_FIRST_PERSON_ARMS.get();
-        if (!forceVanillaArms && com.tacz.guns.compat.ysm.YsmHandCompat.tryRenderArm(player, hand, matrixStack, collector, combinedLight)) {
+        if (!forceVanillaArms && com.tacz.guns.compat.ysm.YsmHandCompat.tryRenderArm(player, hand, matrixStack, collector, combinedLight,
+                clip ? ScopeBodyRenderTypes::ysmArmClipped : null)) {
             return;
+        }
+        if (clip) {
+            collector = wrapForScopeClip(collector, skinTexture);
         }
         // NEA normally raises this guard from ItemInHandRenderer#renderPlayerArm. TACZ calls
         // AvatarRenderer directly, so bridge the same guard to keep third-person smoothing and
@@ -174,23 +179,25 @@ public final class RenderHelper {
      * 动态代理自动覆盖全部方法面，反射开销无关紧要：每帧只有两次手臂提交
      * 穿过它，各自个位数方法调用。
      *
-     * <p>掩码未就绪（低倍镜/光影/配置关闭）时原样返回真 collector ——
+     * <p>掩码未就绪（低倍镜/光影/配置关闭）时调用方不套代理 ——
      * 与枪身/火光同一失败哲学，最坏回到「镜内见手臂」的现状。</p>
      */
     private static SubmitNodeCollector wrapForScopeClip(SubmitNodeCollector real, Identifier skinTexture) {
-        if (!ScopeBodyRenderTypes.maskReadyForViewmodel(true)) {
-            return real;
-        }
-        final RenderType vanillaArm = net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(skinTexture);
-        final RenderType clippedArm = ScopeBodyRenderTypes.armClipped(skinTexture);
+        RenderType vanillaArm = net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(skinTexture);
+        RenderType clippedArm = ScopeBodyRenderTypes.armClipped(skinTexture);
+        return replaceRenderType(real, type -> type == vanillaArm ? clippedArm : type);
+    }
+
+    /** 提交穿过时把渲染类型换掉的代理；其余一概照旧。 */
+    public static SubmitNodeCollector replaceRenderType(SubmitNodeCollector real, UnaryOperator<RenderType> replace) {
         return (SubmitNodeCollector) Proxy.newProxyInstance(
                 SubmitNodeCollector.class.getClassLoader(),
                 new Class<?>[]{SubmitNodeCollector.class},
                 (proxy, method, args) -> {
                     if (args != null) {
                         for (int i = 0; i < args.length; i++) {
-                            if (args[i] == vanillaArm) {
-                                args[i] = clippedArm;
+                            if (args[i] instanceof RenderType type) {
+                                args[i] = replace.apply(type);
                             }
                         }
                     }

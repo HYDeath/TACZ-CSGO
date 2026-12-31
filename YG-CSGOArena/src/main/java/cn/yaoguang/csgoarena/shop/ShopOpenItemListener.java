@@ -31,7 +31,8 @@ public final class ShopOpenItemListener implements Listener {
         this.buyMenu = buyMenu;
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    /** Also when the block that was clicked cannot be used, which is so for every block of a match; a click into the air counts as such, too. */
+    @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Action action = event.getAction();

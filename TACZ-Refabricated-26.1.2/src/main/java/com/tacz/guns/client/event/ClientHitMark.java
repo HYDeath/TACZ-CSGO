@@ -64,7 +64,8 @@ public class ClientHitMark {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && player.equals(attacker)) {
             RenderCrosshairEvent.markKillTimestamp();
-            KillAmountOverlay.markTimestamp();
+            // In a match the kill feed counts: it also knows knives, grenades and whose side somebody is on.
+            if (!com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) KillAmountOverlay.markTimestamp();
             TimelessAPI.getGunDisplay(event.getGunDisplayId(), event.getGunId()).ifPresent(index -> SoundPlayManager.playKillSound(player, index));
             if (event.isHeadShot()) {
                 RenderCrosshairEvent.markHeadShotTimestamp();

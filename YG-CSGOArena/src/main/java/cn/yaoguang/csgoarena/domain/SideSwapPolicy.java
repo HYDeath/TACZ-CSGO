@@ -1,30 +1,36 @@
 package cn.yaoguang.csgoarena.domain;
 
 /**
- * CS2 half / overtime side-switch timing.
+ * CS2 half and overtime timing.
  *
  * <p>Regulation is first-to-N (default 13). Each half is {@code N - 1} rounds,
- * so sides switch at the start of round {@code N} (after 12, start of 13).
- * Overtime MR3 switches at the start of each OT period and again after 3 rounds.
+ * so the teams change sides once {@code N - 1} rounds are played (after 12).
+ * An MR3 overtime starts on the side the teams already play and changes sides
+ * after its third round; money and equipment start over in both cases.
+ *
+ * <p>Everything counts <em>completed</em> rounds. A round an admin voided has a
+ * round number but no result, so round numbers cannot be used here.
  */
 public final class SideSwapPolicy {
+    /** Rounds of one overtime half (MR3). */
+    public static final int OVERTIME_HALF = 3;
+
     private SideSwapPolicy() {
     }
 
-    public static boolean regulationSwap(MatchPhase phase, int newRoundNumber, int regulationTargetWins) {
-        return phase == MatchPhase.REGULATION
-                && regulationTargetWins > 0
-                && newRoundNumber == regulationTargetWins;
-    }
-
-    public static boolean overtimeSwap(MatchPhase phase, int overtimeRoundInBlock) {
-        return overtimeSwap(phase, 1, overtimeRoundInBlock);
-    }
-
-    public static boolean overtimeSwap(MatchPhase phase, int overtimeIndex, int overtimeRoundInBlock) {
-        if (phase != MatchPhase.OVERTIME) return false;
-        if (overtimeRoundInBlock == 3) return true;
-        return overtimeRoundInBlock == 0 && overtimeIndex >= 1;
+    /** What the next round starts, given what has been played so far. */
+    public static HalfStart halfStart(MatchPhase phase, int completedRounds,
+                                      int regulationTargetWins, int overtimeRoundInBlock,
+                                      boolean changesSides) {
+        if (phase == MatchPhase.REGULATION) {
+            int half = regulationHalfLength(regulationTargetWins);
+            return changesSides && half > 0 && completedRounds == half ? HalfStart.SWAP_SIDES : HalfStart.NONE;
+        }
+        if (phase == MatchPhase.OVERTIME) {
+            if (overtimeRoundInBlock == 0) return HalfStart.KEEP_SIDES;
+            if (changesSides && overtimeRoundInBlock == OVERTIME_HALF) return HalfStart.SWAP_SIDES;
+        }
+        return HalfStart.NONE;
     }
 
     public static int regulationHalfLength(int regulationTargetWins) {

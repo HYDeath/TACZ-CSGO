@@ -33,9 +33,14 @@ public final class MetadataConfigLoader {
 
         File file = new File(plugin.getDataFolder(), resourceName);
         int bundledSchemaVersion = bundled.getInt("schema-version", 0);
+        boolean mayWrite = true;
+        if (file.exists() && bundledSchemaVersion > peekSchemaVersion(file)) {
+            // A newer table takes the place of the owner's numbers. Never without a copy of them.
+            mayWrite = keepCopy(plugin, file);
+        }
         if (!file.exists()) {
             plugin.saveResource(resourceName, false);
-        } else if (resourceName.equals("gun_damage.yml")
+        } else if (mayWrite && (resourceName.equals("gun_damage.yml") || resourceName.equals("gun_balance.yml"))
                 && bundledSchemaVersion > peekSchemaVersion(file)) {
             // 整份弹道表是一份快照。先覆盖磁盘文件再解析，避免旧文件里的重复键在加载时报警，
             // 也不用管理员手动删掉 plugins/YG-TACZServerBridge/gun_damage.yml。
@@ -48,7 +53,7 @@ public final class MetadataConfigLoader {
         int diskSchemaVersion = merged.getInt("schema-version", 0);
 
         int supplemented = 0;
-        if ((resourceName.equals("attachments.yml") || resourceName.equals("gun_ammo.yml")
+        if (mayWrite && (resourceName.equals("attachments.yml") || resourceName.equals("gun_ammo.yml")
                 || resourceName.equals("gun_damage.yml"))
                 && bundledSchemaVersion > diskSchemaVersion) {
             // Generated compatibility is one coherent snapshot. Mixing stale per-entry disk data with
@@ -70,20 +75,38 @@ public final class MetadataConfigLoader {
             }
         }
 
+        if (!mayWrite) return new Result(merged, supplemented, 0); // the old numbers, and nothing on the disk changes
         int migrated = migrate(resourceName, bundled, merged, diskSchemaVersion);
         if (supplemented > 0 || migrated > 0) merged.save(file);
         return new Result(merged, supplemented, migrated);
     }
 
+    /** Copies the file beside itself, with date and time in the name. False when that did not work. */
+    private static boolean keepCopy(Plugin plugin, File file) {
+        String name = file.getName() + "." + java.time.LocalDateTime.now().format(
+                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")) + ".old";
+        try {
+            Files.copy(file.toPath(), file.toPath().resolveSibling(name));
+            plugin.getLogger().warning("[TaczBridge] " + file.getName()
+                    + " is from an older version and gets replaced; your old file is kept as " + name + ".");
+            return true;
+        } catch (IOException e) {
+            plugin.getLogger().severe("[TaczBridge] " + file.getName() + " is from an older version, but no copy of it"
+                    + " could be made (" + e + "). It stays as it is.");
+            return false;
+        }
+    }
+
     /** Reads only the header so a file with duplicate keys is not parsed. */
     private static int peekSchemaVersion(File file) {
-        try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+        // Bytes that are no UTF-8 are read over, as Bukkit does: an editor may have saved the Chinese remarks as GBK.
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(Files.newInputStream(file.toPath()), StandardCharsets.UTF_8))) {
             String line;
             int checked = 0;
             while ((line = reader.readLine()) != null && checked++ < 40) {
                 String trimmed = line.trim();
                 if (!trimmed.startsWith("schema-version:")) continue;
-                String raw = trimmed.substring("schema-version:".length()).trim();
+                String raw = trimmed.substring("schema-version:".length()).replaceFirst("#.*", "").replaceAll("[\"']", "").trim();
                 try {
                     return Integer.parseInt(raw);
                 } catch (NumberFormatException ignored) {

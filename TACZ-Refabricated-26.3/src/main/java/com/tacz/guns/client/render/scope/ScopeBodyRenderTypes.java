@@ -114,6 +114,7 @@ public final class ScopeBodyRenderTypes {
         ScopePipelinePrewarm.touch(RETICLE_EMISSIVE_PIPELINE);
         ScopePipelinePrewarm.touch(EMISSIVE_PIPELINE);
         ScopePipelinePrewarm.touch(FLASH_TRANSLUCENT_CLIPPED_PIPELINE);
+        ScopePipelinePrewarm.touch(YSM_ARM_CLIPPED_PIPELINE);
         ScopePipelinePrewarm.touch(FLASH_SWIRL_CLIPPED_PIPELINE);
         ScopePipelinePrewarm.touch(FINAL_OCULAR_RING_PIPELINE);
     }
@@ -191,18 +192,26 @@ public final class ScopeBodyRenderTypes {
      * 可后补，不属于回归风险。
      */
     private static final RenderPipeline FLASH_TRANSLUCENT_CLIPPED_PIPELINE =
-            RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "pipeline/scope_flash_translucent_clipped"))
-                    .withVertexShader(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "core/scope_body"))
-                    .withFragmentShader(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "core/scope_body"))
-                    .withShaderDefine("ALPHA_CUTOUT", 0.1F)
-                    .withShaderDefine("PER_FACE_LIGHTING")
-                    .withShaderDefine("SCOPE_MASK")
-                    .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
-                    .withBindGroupLayout(MASK_SAMPLER_LAYOUT)
-                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                    .withCull(false)
-                    .build();
+            translucentClipped("scope_flash_translucent_clipped", false);
+
+    /** YSM 手臂用的同一条，只多一个背面剔除：YSM 平时用 {@code entityTranslucentCull} 画，不剔除会露出模型的里层。 */
+    private static final RenderPipeline YSM_ARM_CLIPPED_PIPELINE =
+            translucentClipped("scope_ysm_arm_clipped", true);
+
+    private static RenderPipeline translucentClipped(String name, boolean cull) {
+        return RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+                .withLocation(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "pipeline/" + name))
+                .withVertexShader(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "core/scope_body"))
+                .withFragmentShader(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "core/scope_body"))
+                .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+                .withShaderDefine("PER_FACE_LIGHTING")
+                .withShaderDefine("SCOPE_MASK")
+                .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+                .withBindGroupLayout(MASK_SAMPLER_LAYOUT)
+                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withCull(cull)
+                .build();
+    }
 
     /**
      * 枪口火光【辉光涡旋层】的掩码裁剪管线。
@@ -347,12 +356,13 @@ public final class ScopeBodyRenderTypes {
             return;
         }
         irisAssignmentAttempted = true;
-        IrisCompat.assignScopePipelineToHand(CLIPPED_PIPELINE, "scope_body_clipped");
-        IrisCompat.assignScopePipelineToHand(RETICLE_PIPELINE, "scope_reticle_clipped");
-        IrisCompat.assignScopePipelineToHand(RETICLE_EMISSIVE_PIPELINE, "scope_reticle_emissive_clipped");
-        IrisCompat.assignScopePipelineToHand(EMISSIVE_PIPELINE, "scope_reticle_emissive");
-        IrisCompat.assignScopePipelineToHand(FLASH_TRANSLUCENT_CLIPPED_PIPELINE, "scope_flash_translucent_clipped");
-        IrisCompat.assignScopePipelineToHand(FLASH_SWIRL_CLIPPED_PIPELINE, "scope_flash_swirl_clipped");
+        IrisCompat.assignScopePipelineToHand(CLIPPED_PIPELINE, RenderPipelines.ENTITY_SOLID, "scope_body_clipped");
+        IrisCompat.assignScopePipelineToHand(RETICLE_PIPELINE, RenderPipelines.ENTITY_SOLID, "scope_reticle_clipped");
+        IrisCompat.assignScopePipelineToHand(RETICLE_EMISSIVE_PIPELINE, RenderPipelines.ENTITY_SOLID, "scope_reticle_emissive_clipped");
+        IrisCompat.assignScopePipelineToHand(EMISSIVE_PIPELINE, RenderPipelines.ENTITY_SOLID, "scope_reticle_emissive");
+        IrisCompat.assignScopePipelineToHand(FLASH_TRANSLUCENT_CLIPPED_PIPELINE, RenderPipelines.ENTITY_SOLID, "scope_flash_translucent_clipped");
+        IrisCompat.assignScopePipelineToHand(YSM_ARM_CLIPPED_PIPELINE, RenderPipelines.ENTITY_SOLID, "scope_ysm_arm_clipped");
+        IrisCompat.assignScopePipelineToHand(FLASH_SWIRL_CLIPPED_PIPELINE, RenderPipelines.ENTITY_SOLID, "scope_flash_swirl_clipped");
     }
 
     /**
@@ -364,6 +374,7 @@ public final class ScopeBodyRenderTypes {
      */
     private static final Map<Identifier, RenderType> BODY_CACHE = new HashMap<>();
     private static final Map<Identifier, RenderType> ARM_CACHE = new HashMap<>();
+    private static final Map<Identifier, RenderType> YSM_ARM_CACHE = new HashMap<>();
     private static final Map<Identifier, RenderType> RETICLE_CACHE = new HashMap<>();
     private static final Map<Identifier, RenderType> RETICLE_EMISSIVE_CACHE = new HashMap<>();
     private static final Map<Identifier, RenderType> EMISSIVE_CACHE = new HashMap<>();
@@ -456,17 +467,28 @@ public final class ScopeBodyRenderTypes {
      * 特性坏掉最多回到「镜内见手臂」的现状，绝不画错模型。</p>
      */
     public static RenderType armClipped(Identifier skinTexture) {
+        return ARM_CACHE.computeIfAbsent(skinTexture, tex -> createArm("tacz_scope_arm_clipped", FLASH_TRANSLUCENT_CLIPPED_PIPELINE, tex));
+    }
+
+    /** YSM 手臂的「镜内 discard」版。开着光影时 YSM 画的是不剔除背面的那种，跟着它来，不然单面的袖口、飘带会缺一块。 */
+    public static RenderType ysmArmClipped(Identifier modelTexture, RenderType original) {
+        if (!original.pipeline().isCull()) {
+            return armClipped(modelTexture);
+        }
+        return YSM_ARM_CACHE.computeIfAbsent(modelTexture, tex -> createArm("tacz_scope_ysm_arm_clipped", YSM_ARM_CLIPPED_PIPELINE, tex));
+    }
+
+    private static RenderType createArm(String name, RenderPipeline pipeline, Identifier texture) {
         ensureIrisCompatibility();
-        return ARM_CACHE.computeIfAbsent(skinTexture,
-                tex -> RenderType.create("tacz_scope_arm_clipped",
-                        RenderSetup.builder(FLASH_TRANSLUCENT_CLIPPED_PIPELINE)
-                                .withTexture("Sampler0", tex)
-                                .withTexture(MASK_SAMPLER, ScopeMaskTextureHandle.ID)
-                                .useLightmap()
-                                .useOverlay()
-                                .affectsCrumbling()
-                                .sortOnUpload()
-                                .createRenderSetup()));
+        return RenderType.create(name,
+                RenderSetup.builder(pipeline)
+                        .withTexture("Sampler0", texture)
+                        .withTexture(MASK_SAMPLER, ScopeMaskTextureHandle.ID)
+                        .useLightmap()
+                        .useOverlay()
+                        .affectsCrumbling()
+                        .sortOnUpload()
+                        .createRenderSetup());
     }
 
     /**

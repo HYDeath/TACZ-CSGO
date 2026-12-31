@@ -23,6 +23,8 @@ public class RefitKey {
                 return;
             }
             if (isInGame()) {
+                // In a match the parts of a gun belong to it.
+                if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) return;
                 if (IGun.mainHandHoldGun(player) && com.tacz.guns.client.compat.TaczClientAccess.screen(Minecraft.getInstance()) == null) {
                     IGun iGun = IGun.getIGunOrNull(player.getMainHandItem());
                     if (iGun != null && iGun.hasAttachmentLock(player.getMainHandItem())) {

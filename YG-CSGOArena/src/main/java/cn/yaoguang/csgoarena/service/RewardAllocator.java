@@ -43,6 +43,11 @@ public final class RewardAllocator {
         return new Allocation(total, winnerPool, loserPool, Map.copyOf(payments), total - paid);
     }
 
+    /** Worth ten rounds when a team needs 100 kills; a shorter match is worth less, a longer one no more. */
+    public static long tdmPool(int killsToWin) {
+        return DEFAULT_ROUND_REWARD * 10L * Math.max(0, Math.min(100, killsToWin)) / 100L;
+    }
+
     /** Official treasury allocation for TDM; independent from rounds and player stakes. */
     public Allocation allocateTdm(long totalPool, Team winner,
                                   Map<UUID, cn.yaoguang.csgoarena.domain.TdmMatch.PlayerStats> stats,

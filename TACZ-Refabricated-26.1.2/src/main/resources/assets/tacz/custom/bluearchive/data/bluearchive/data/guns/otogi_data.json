@@ -2,7 +2,7 @@
   "ammo": "tacz:50bmg",
   "ammo_amount": 10,
   "bolt": "manual_action",
-  "rpm": 200,
+  "rpm": 120,
   "bullet": {
     "life": 1.1,
     "bullet_amount": 1,

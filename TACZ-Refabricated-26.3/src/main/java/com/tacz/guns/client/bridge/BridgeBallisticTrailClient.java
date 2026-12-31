@@ -45,6 +45,7 @@ public final class BridgeBallisticTrailClient {
                     formatVec(start), formatVec(end));
             return;
         }
+        if (!projectile) SmokeVisualStore.shot(sx, sy, sz, ex, ey, ez);
         Vec3 displacement = end.subtract(start);
         Vec3 velocity = initialVelocity;
         if (!isFinite(velocity) || velocity.lengthSqr() < 1.0e-8) {
@@ -111,7 +112,7 @@ public final class BridgeBallisticTrailClient {
             poseStack.translate(renderPosition.x - cameraPosition.x,
                     renderPosition.y - cameraPosition.y, renderPosition.z - cameraPosition.z);
             BulletVisualSubmitter.submitNativeTracer(trail.gunId, trail.gunDisplayId, trail.ammoId,
-                    shooter, renderPosition, trail.velocity, trail.age,
+                    shooter, trail.start, renderPosition, trail.velocity, trail.age,
                     Mth.rotLerp(partialTick, trail.previousYaw, trail.yaw),
                     Mth.rotLerp(partialTick, trail.previousPitch, trail.pitch),
                     trail.projectile, 1.0F, poseStack, context.submitNodeCollector(), 15728880);

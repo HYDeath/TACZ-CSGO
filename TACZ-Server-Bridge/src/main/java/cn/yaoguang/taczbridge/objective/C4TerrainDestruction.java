@@ -107,6 +107,11 @@ public final class C4TerrainDestruction {
         return residence.isOperational();
     }
 
+    /** Somebody owns the land here, or Residence cannot say. */
+    public boolean isClaimed(Location location) {
+        return residence.isClaimed(location);
+    }
+
     public Set<String> blockedWorlds() {
         return settings.blockedWorlds();
     }
@@ -346,7 +351,7 @@ public final class C4TerrainDestruction {
                     if (!materials.destructible(type)) continue;
                     // Block centre, so a claim that contains this block is seen even on its edge.
                     probe.set(x + 0.5, y + 0.5, z + 0.5);
-                    if (residence.isClaimed(probe)) continue;
+                    if (residence.isClaimed(probe) || plugin.getCombatGate().belongsToMap(block)) continue;
                     if (dropBudget.get() > 0) collectDrops(block, type, plain, special);
                     block.setType(Material.AIR, false);
                 }
@@ -368,7 +373,7 @@ public final class C4TerrainDestruction {
                     Block block = world.getBlockAt(x, y, z);
                     if (!materials.needsSettle(block.getType())) continue;
                     probe.set(x + 0.5, y + 0.5, z + 0.5);
-                    if (residence.isClaimed(probe)) continue;
+                    if (residence.isClaimed(probe) || plugin.getCombatGate().belongsToMap(block)) continue;
                     BlockState state = block.getState();
                     block.setType(Material.AIR, false);
                     state.update(true, true);

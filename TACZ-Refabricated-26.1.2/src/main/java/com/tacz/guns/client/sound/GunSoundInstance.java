@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 
@@ -45,6 +46,19 @@ public class GunSoundInstance extends AbstractSoundInstance {
             this.volume = volume * (1.0F - Math.min(1.0F, (float) Math.sqrt(player.distanceToSqr(x, y, z)) / soundDistance));
             this.volume *= this.volume;
         }
+    }
+
+    /** A sound in a place, already as loud as it is heard here. */
+    public GunSoundInstance(SoundEvent soundEvent, SoundSource source, float volume, float pitch, Vec3 place, Identifier registryName) {
+        super(soundEvent, source, RandomSource.create(943));
+        this.attenuation = Attenuation.NONE;
+        this.registryName = registryName;
+        this.canPlay = true;
+        this.volume = volume;
+        this.pitch = pitch;
+        this.x = place.x;
+        this.y = place.y;
+        this.z = place.z;
     }
 
     public void setStop() {

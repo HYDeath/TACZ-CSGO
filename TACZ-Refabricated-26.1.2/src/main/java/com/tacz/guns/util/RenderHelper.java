@@ -20,6 +20,7 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.util.function.UnaryOperator;
 
 @Environment(EnvType.CLIENT)
 public final class RenderHelper {
@@ -142,7 +143,8 @@ public final class RenderHelper {
         // 瑶光：OpenYSM 角色手臂优先；配置强制原版手臂或 YSM 不可用时回落到原版皮肤手臂。
         boolean forceVanillaArms = com.tacz.guns.config.client.RenderConfig.FORCE_VANILLA_FIRST_PERSON_ARMS != null
                 && com.tacz.guns.config.client.RenderConfig.FORCE_VANILLA_FIRST_PERSON_ARMS.get();
-        if (!forceVanillaArms && com.tacz.guns.compat.ysm.YsmHandCompat.tryRenderArm(player, hand, matrixStack, target, combinedLight)) {
+        if (!forceVanillaArms && com.tacz.guns.compat.ysm.YsmHandCompat.tryRenderArm(player, hand, matrixStack, collector, combinedLight,
+                clipToScopeExterior ? (texture, original) -> ScopeRenderTypes.flashTranslucentClipped(texture) : null)) {
             return;
         }
         com.tacz.guns.compat.firstperson.FirstPersonAnimationCompat.beginDirectArmRender();
@@ -204,24 +206,7 @@ public final class RenderHelper {
         try {
             final RenderType vanillaArm = RenderTypes.entityTranslucent(skinTexture);
             final RenderType clippedArm = ScopeRenderTypes.flashTranslucentClipped(skinTexture);
-            SubmitNodeCollector proxy = (SubmitNodeCollector) Proxy.newProxyInstance(
-                    SubmitNodeCollector.class.getClassLoader(),
-                    new Class<?>[]{SubmitNodeCollector.class},
-                    (p, method, args) -> {
-                        if (args != null) {
-                            for (int i = 0; i < args.length; i++) {
-                                if (args[i] == vanillaArm) {
-                                    args[i] = clippedArm;
-                                }
-                            }
-                        }
-                        try {
-                            return method.invoke(real, args);
-                        } catch (InvocationTargetException e) {
-                            // 把真实异常还原抛出，别让调用方看到一层反射包装。
-                            throw e.getCause() != null ? e.getCause() : e;
-                        }
-                    });
+            SubmitNodeCollector proxy = replaceRenderType(real, type -> type == vanillaArm ? clippedArm : type);
             if (!LOGGED_ARM_CLIPPED) {
                 LOGGED_ARM_CLIPPED = true;
                 GunMod.LOGGER.info("[TACZ Scope] In-scope arm clipping engaged: first-person arms now discard "
@@ -257,5 +242,27 @@ public final class RenderHelper {
     @Deprecated
     public static void renderFirstPersonArm(LocalPlayer player, HumanoidArm hand, PoseStack matrixStack, int combinedLight) {
         // Intentionally empty. All migrated callers use the collector overload above.
+    }
+
+    /** 提交穿过时把渲染类型换掉的代理；其余一概照旧。 */
+    public static SubmitNodeCollector replaceRenderType(SubmitNodeCollector real, UnaryOperator<RenderType> replace) {
+        return (SubmitNodeCollector) Proxy.newProxyInstance(
+                SubmitNodeCollector.class.getClassLoader(),
+                new Class<?>[]{SubmitNodeCollector.class},
+                (proxy, method, args) -> {
+                    if (args != null) {
+                        for (int i = 0; i < args.length; i++) {
+                            if (args[i] instanceof RenderType type) {
+                                args[i] = replace.apply(type);
+                            }
+                        }
+                    }
+                    try {
+                        return method.invoke(real, args);
+                    } catch (InvocationTargetException e) {
+                        // 把真实异常还原抛出，别让调用方看到一层反射包装。
+                        throw e.getCause() != null ? e.getCause() : e;
+                    }
+                });
     }
 }

@@ -47,26 +47,11 @@ public class GuiMixin {
         if (player == null) {
             return;
         }
-        if (!IGun.mainHandHoldGun(player)) {
+        if (!IGun.mainHandHoldGun(player) && !RenderCrosshairEvent.inMatch(player)) {
             return;
         }
         com.tacz.guns.client.util.TaczClientDiagnostics.infoEvery("crosshair", "cancel-vanilla", 2000,
                 "overlay called and vanilla crosshair cancelled");
         ci.cancel();
-    }
-
-    @Inject(method = "extractPlayerHealth", at = @At("HEAD"), cancellable = true)
-    private void tacz$hideCsgoVanillaHealth(CallbackInfo ci) {
-        if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) ci.cancel();
-    }
-
-    @Inject(method = "extractFood", at = @At("HEAD"), cancellable = true)
-    private void tacz$hideCsgoVanillaFood(CallbackInfo ci) {
-        if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) ci.cancel();
-    }
-
-    @Inject(method = "extractAirBubbles", at = @At("HEAD"), cancellable = true)
-    private void tacz$hideCsgoVanillaAir(CallbackInfo ci) {
-        if (com.tacz.guns.csgo.client.CsgoNametagHider.matchActive()) ci.cancel();
     }
 }

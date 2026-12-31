@@ -17,6 +17,7 @@ class ShopCatalogPolicyTest {
         assertTrue(ShopCatalogPolicy.isAllowed("lrtactical:m67", null));
         assertTrue(ShopCatalogPolicy.isAllowed("x27:zeusx27", ShopCatalogPolicy.DEFAULT_NAMESPACES));
         assertTrue(ShopCatalogPolicy.isAllowed("KEVLAR", null));
+        assertTrue(ShopCatalogPolicy.isAllowed("tacz:m249", ShopCatalogPolicy.DEFAULT_NAMESPACES));
         assertFalse(ShopCatalogPolicy.isAllowed("tacz:ump45", ShopCatalogPolicy.DEFAULT_NAMESPACES));
         assertFalse(ShopCatalogPolicy.isAllowed("bluearchive:midori", ShopCatalogPolicy.DEFAULT_NAMESPACES));
         assertFalse(ShopCatalogPolicy.isAllowed("ak47", ShopCatalogPolicy.DEFAULT_NAMESPACES));
@@ -84,7 +85,7 @@ class ShopCatalogPolicyTest {
         java.util.UUID room = java.util.UUID.randomUUID();
         assertFalse(service.isLiveBuyWindowOpen(room));
         assertEquals(0, service.buyWindowSecondsLeft(room));
-        service.startLiveBuyWindow(room);
+        service.startLiveBuyWindow(room, 20);
         assertTrue(service.isLiveBuyWindowOpen(room));
         assertTrue(service.buyWindowSecondsLeft(room) > 0);
         assertTrue(service.buyWindowSecondsLeft(room) <= 20);

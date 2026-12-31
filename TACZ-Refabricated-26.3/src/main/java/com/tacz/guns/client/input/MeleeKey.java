@@ -5,6 +5,7 @@ import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.compat.lrtactical.MeleeCompatClient;
 import com.tacz.guns.compat.lrtactical.MeleeCompatItem;
 import com.tacz.guns.compat.lrtactical.MeleeAction;
+import com.tacz.guns.cs2data.Cs2Match;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyMapping;
@@ -50,6 +51,10 @@ public class MeleeKey {
         }
         if (com.tacz.guns.api.item.builder.GunDurability.isMeleeGun(player.getMainHandItem())) {
             return com.tacz.guns.client.gameplay.KnifeGunClient.swing(com.tacz.guns.client.gameplay.KnifeGunClient.LIGHT);
+        }
+        // CS2 没有枪托攻击：服务端不会算这一下，却会白白打断换弹。
+        if (Cs2Match.active) {
+            return false;
         }
         IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
         if (operator.isAim()) {

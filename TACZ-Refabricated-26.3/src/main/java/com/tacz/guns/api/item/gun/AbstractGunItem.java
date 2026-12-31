@@ -132,10 +132,8 @@ public abstract class AbstractGunItem extends Item implements IGun, IAnimationIt
             return false;
         }
 
-        int currentAmmoCount = getCurrentAmmoCount(gunItem);
-        int maxAmmoCount = com.tacz.guns.cs2data.Cs2MatchAmmo.magazine(gunId,
-                AttachmentDataUtils.getAmmoCountWithAttachment(gunItem, gunIndex.getGunData()));
-        if (currentAmmoCount >= maxAmmoCount) {
+        if (com.tacz.guns.cs2data.Cs2Match.full(gunId, getCurrentAmmoCount(gunItem), hasBulletInBarrel(gunItem),
+                AttachmentDataUtils.getAmmoCountWithAttachment(gunItem, gunIndex.getGunData()))) {
             return false;
         }
         // 背包直读不进行换弹

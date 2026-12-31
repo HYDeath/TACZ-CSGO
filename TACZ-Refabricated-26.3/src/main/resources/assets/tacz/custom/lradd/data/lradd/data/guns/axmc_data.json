@@ -4,7 +4,7 @@
 
   "ammo_amount": 8,
   "bolt": "manual_action",
-  "rpm": 200,
+  "rpm": 66,
   "bullet": {
     // 寿命，单位秒
     "life": 1.2,

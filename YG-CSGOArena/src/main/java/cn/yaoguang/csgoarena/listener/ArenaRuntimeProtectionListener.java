@@ -26,7 +26,8 @@ public final class ArenaRuntimeProtectionListener implements Listener {
             plugin.getArenaListener().leaveRoom(event.getPlayer());
             return;
         }
-        if (!ArenaCommandPolicy.allowedDuringMatch(message)) {
+        if (!ArenaCommandPolicy.allowedDuringMatch(message,
+                cn.yaoguang.csgoarena.ArenaPermissions.isAdmin(event.getPlayer()))) {
             event.setCancelled(true);
             event.getPlayer().sendMessage("§c[Arena] 对局中只能使用 CSGO 退出/界面命令。");
         }

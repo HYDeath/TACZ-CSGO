@@ -25,12 +25,13 @@ class DomainSkeletonTest {
     }
 
     @Test void friendlyFireCanBeToggledOnExistingRules() {
-        MatchRules off = MatchRules.competitive(8);
-        assertFalse(off.friendlyFire());
-        assertTrue(off.grenadeFriendlyFire());
-        MatchRules on = off.withFriendlyFire(true);
+        MatchRules on = MatchRules.competitive(8);
         assertTrue(on.friendlyFire());
-        assertEquals(off.regulationTargetWins(), on.regulationTargetWins());
+        MatchRules off = on.withFriendlyFire(false);
+        assertFalse(off.friendlyFire());
+        assertTrue(off.on(RoomRule.FRIENDLY_FIRE_GRENADES));
+        assertEquals(on.regulationTargetWins(), off.regulationTargetWins());
+        assertEquals(on, off.withFriendlyFire(true));
     }
 
     @Test void bombOnlyDefusesAfterPlant() {

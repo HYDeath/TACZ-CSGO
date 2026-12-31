@@ -1,5 +1,6 @@
 package cn.yaoguang.taczbridge.cs2data;
 
+import cn.yaoguang.taczbridge.ballistics.Cs2BulletTrace;
 import cn.yaoguang.taczbridge.damage.GunDamageResolver;
 
 /** CS2 damage / armor formulas. Health is on the 100-HP internal scale. */
@@ -61,6 +62,25 @@ public final class Cs2DamagePipeline {
             remaining -= armorDamage;
         }
         return new ArmorResult(Math.max(0.0, newHealth), Math.max(0.0, remaining));
+    }
+
+    /**
+     * One trigger pull: armour is used up bullet by bullet, and every bullet
+     * takes whole hit points.
+     *
+     * @param factor share of the damage that counts, below 1 between teammates
+     */
+    public static ArmorResult applyBullets(java.util.List<Cs2BulletTrace.Hit> bullets, double factor,
+                                           boolean vest, boolean helmet, Cs2WeaponDefinition definition,
+                                           double armorValue) {
+        double health = 0.0;
+        double armor = armorValue;
+        for (Cs2BulletTrace.Hit bullet : bullets) {
+            ArmorResult one = applyArmor(bullet.damage() * factor, bullet.zone(), vest, helmet, definition, armor);
+            health += Math.floor(one.healthDamage() + 1.0e-6);
+            armor = one.remainingArmor();
+        }
+        return new ArmorResult(health, armor);
     }
 
     public static double toMinecraft20Hp(double csHealthDamage) {

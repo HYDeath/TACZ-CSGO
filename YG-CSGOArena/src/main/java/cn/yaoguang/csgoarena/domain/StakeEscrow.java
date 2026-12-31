@@ -10,7 +10,10 @@ import java.util.UUID;
  *
  * <pre>
  * NONE -> OFFERING -> PENDING_CONFIRMATION -> CONFIRMED -> LOCKED
- * LOCKED -> SETTLING -> PENDING_ADMIN_REVIEW -> SETTLED
+ * LOCKED -> SETTLING -> SETTLED
+ * SETTLING -> PENDING_ADMIN_REVIEW (the win could not be paid out) -> SETTLED
+ * SETTLING -> LOCKED (the settlement could not be written down for everybody, no money has moved)
+ * CONFIRMED | LOCKED -> PENDING_ADMIN_REVIEW (nobody knows whether the money has moved) -> SETTLED
  * cancel path (any non-terminal state) -> REFUNDED
  * </pre>
  *
@@ -36,6 +39,10 @@ public final class StakeEscrow {
     private State state;
     private long stakeVersion;
     private String matchId;
+    private long payout = UNKNOWN_PAYOUT;
+
+    /** Nobody knows what this player still has to get: only a person can find out. */
+    public static final long UNKNOWN_PAYOUT = -1L;
 
     public StakeEscrow(String escrowId, UUID roomId, UUID playerId, long amount, String itemSnapshot) {
         this(escrowId, roomId, playerId, amount, itemSnapshot, State.NONE, 0L, "", new ArrayList<>());
@@ -66,6 +73,19 @@ public final class StakeEscrow {
     public long stakeVersion() { return stakeVersion; }
     public String matchId() { return matchId; }
     public List<String> audit() { return List.copyOf(audit); }
+    /** What the player gets out of the pot, 0 when he lost, {@link #UNKNOWN_PAYOUT} before the settlement. */
+    public long payout() { return payout; }
+
+    public void payout(long payout) { this.payout = payout; }
+
+    public StakeEscrow copy() {
+        StakeEscrow copy = new StakeEscrow(escrowId, roomId, playerId, amount, itemSnapshot, state, stakeVersion, matchId, audit);
+        copy.payout = payout;
+        return copy;
+    }
+
+    /** The money of the match is being shared out: nothing goes back to anybody any more. */
+    public boolean settling() { return state == State.SETTLING || state == State.PENDING_ADMIN_REVIEW; }
 
     /** Deterministic idempotency key for a MarketTax operation of this escrow. */
     public String operationId(String phase) { return "csgo-stake-" + escrowId + "-" + phase; }
@@ -83,6 +103,18 @@ public final class StakeEscrow {
         transition(State.PENDING_CONFIRMATION, State.CONFIRMED, actor, "confirm");
     }
 
+    /** The money is asked for next. Whoever finds this after a crash knows under which match it may be held. */
+    public void freezing(String matchId, String actor) {
+        transition(State.CONFIRMED, State.CONFIRMED, actor, "freeze:" + matchId);
+        this.matchId = matchId;
+    }
+
+    /** The economy has said no: nothing is held. */
+    public void notFrozen(String actor) {
+        transition(State.CONFIRMED, State.CONFIRMED, actor, "not-frozen");
+        this.matchId = "";
+    }
+
     public void lock(String matchId, String actor) {
         Objects.requireNonNull(matchId, "matchId");
         if (matchId.isBlank()) throw new IllegalArgumentException("matchId must not be blank");
@@ -90,10 +122,29 @@ public final class StakeEscrow {
         this.matchId = matchId;
     }
 
-    public void beginSettle(String actor) { transition(State.LOCKED, State.SETTLING, actor, "settling"); }
+    /** @param payout what this player gets out of the pot; it is kept, so that a payment that fails can be made later */
+    public void beginSettle(String actor, long payout) {
+        transition(State.LOCKED, State.SETTLING, actor, "settling:" + payout);
+        this.payout = payout;
+    }
 
     public void toAdminReview(String actor) {
         transition(State.SETTLING, State.PENDING_ADMIN_REVIEW, actor, "await-admin-review");
+    }
+
+    /** Only before the first payment of the match: the stake can be given back again. */
+    public void undoSettle(String actor) {
+        transition(State.SETTLING, State.LOCKED, actor, "settlement-undone");
+        this.payout = UNKNOWN_PAYOUT;
+    }
+
+    /** The economy cannot tell whether it took this stake, or whether it gave it back. */
+    public void inDoubt(String actor, String note) {
+        if (state.terminal() || settling()) throw new IllegalStateException("escrow already " + state);
+        record(actor, "in-doubt:" + note + " (from " + state + ")");
+        state = State.PENDING_ADMIN_REVIEW;
+        payout = UNKNOWN_PAYOUT;
+        stakeVersion++;
     }
 
     public void settle(String actor) {
@@ -117,6 +168,18 @@ public final class StakeEscrow {
     /** True when external funds are held and a MarketTax refund is required on cancel. */
     public boolean fundsHeld() {
         return state == State.LOCKED || state == State.SETTLING || state == State.PENDING_ADMIN_REVIEW;
+    }
+
+    /** The economy was asked for the money, or has it: only the economy can say that there is nothing to give back. */
+    public boolean mayBeHeld() { return fundsHeld() || state == State.CONFIRMED && !matchId.isBlank(); }
+
+    /** What nobody knows about this stake: "freeze", "refund", or "" for the share of an older version. */
+    public String doubt() {
+        for (int i = audit.size() - 1; i >= 0; i--) {
+            int at = audit.get(i).indexOf("|in-doubt:");
+            if (at >= 0) return audit.get(i).substring(at + 10).split(" ")[0];
+        }
+        return "";
     }
 
     private void transition(State expected, State next, String actor, String note) {

@@ -450,6 +450,8 @@ public interface GunItemDataAccessor extends IGun {
 
     @Override
     default float getAimingZoom(ItemStack gunItem) {
+        float cs2 = com.tacz.guns.cs2data.Cs2Match.zoom(getGunId(gunItem), getScopeZoomNumber(gunItem));
+        if (cs2 > 0.0f) return cs2;
         if (isBridgeRebuiltGun(gunItem)
                 && DefaultAssets.isEmptyAttachmentId(getAttachmentId(gunItem, AttachmentType.SCOPE))
                 && packDeclaresBuiltInScope(gunItem)) {

@@ -3,13 +3,15 @@ package cn.yaoguang.csgoarena.shop;
 import java.util.Locale;
 
 /**
- * One occupancy / buy-limit family for CSGO nades. HE, flash and smoke are
- * independent (two flashbangs may be carried); C4 is never a shop nade slot.
+ * One occupancy / buy-limit family for CSGO nades. They are independent of each other (two flashbangs may be
+ * carried); a molotov and an incendiary grenade are the same family. C4 is never a shop nade slot.
  */
 public enum GrenadeKind {
     HE,
     FLASH,
     SMOKE,
+    FIRE,
+    DECOY,
     C4,
     NONE;
 
@@ -17,7 +19,7 @@ public enum GrenadeKind {
     public static final int MAX_CARRIED_TOTAL = 4;
 
     public boolean isNade() {
-        return this == HE || this == FLASH || this == SMOKE;
+        return this != C4 && this != NONE;
     }
 
     /** CS2: two flashbangs, one of every other grenade. */
@@ -32,8 +34,9 @@ public enum GrenadeKind {
         if (lower.contains("c4") || lower.endsWith(":bomb") || lower.contains("bomb")) return C4;
         if (lower.contains("flash") || lower.contains("stun")) return FLASH;
         if (lower.contains("smoke")) return SMOKE;
+        if (lower.contains("molotov") || lower.contains("incendiary") || lower.contains("incgrenade")) return FIRE;
+        if (lower.contains("decoy")) return DECOY;
         if (lower.contains("m67") || lower.contains("hegrenade") || lower.contains("explode")
-                || lower.contains("molotov") || lower.contains("incgrenade")
                 || lower.contains("grenade")) {
             return HE;
         }

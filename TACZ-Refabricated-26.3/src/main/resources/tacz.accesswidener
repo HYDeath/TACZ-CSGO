@@ -8,6 +8,8 @@ accessible method net/minecraft/client/renderer/rendertype/RenderType create (Lj
 # Scope depth backup/restore wraps delegated RenderType draws at the real command-encoder boundary.
 accessible method net/minecraft/client/renderer/rendertype/RenderType <init> (Ljava/lang/String;Lnet/minecraft/client/renderer/rendertype/RenderSetup;)V
 accessible field net/minecraft/world/entity/LivingEntity jumping Z
+# ServerMessageActionTimeline: others with a pulled pin.
+accessible method net/minecraft/world/entity/LivingEntity setLivingEntityFlag (IZ)V
 accessible method net/minecraft/client/resources/model/cuboid/ItemTransforms$Deserializer <init> ()V
 accessible method net/minecraft/client/resources/model/cuboid/ItemTransform$Deserializer <init> ()V
 # LRTactical 近战暴击判定：Player#canCriticalAttack 在 26.2 是【包级私有】
@@ -16,3 +18,14 @@ accessible method net/minecraft/client/resources/model/cuboid/ItemTransform$Dese
 #  && !isMobilityRestricted && !isPassenger && target instanceof LivingEntity && !isSprinting），
 # 直接复用可保证与原版【完全一致】而非行为近似，故开放访问而不是手写一遍条件。
 accessible method net/minecraft/world/entity/player/Player canCriticalAttack (Lnet/minecraft/world/entity/Entity;)Z
+# BedrockCubeWriter#writeDirect：整个立方体的顶点一次写进缓冲内存。
+accessible field com/mojang/blaze3d/vertex/BufferBuilder buffer Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;
+accessible field com/mojang/blaze3d/vertex/BufferBuilder vertexPointer J
+accessible field com/mojang/blaze3d/vertex/BufferBuilder vertices I
+accessible field com/mojang/blaze3d/vertex/BufferBuilder vertexSize I
+accessible field com/mojang/blaze3d/vertex/BufferBuilder entityFormat Z
+accessible field com/mojang/blaze3d/vertex/BufferBuilder primitiveTopology Lcom/mojang/renderpearl/api/pipeline/PrimitiveTopology;
+accessible method com/mojang/blaze3d/vertex/BufferBuilder ensureBuilding ()V
+accessible method com/mojang/blaze3d/vertex/BufferBuilder endLastVertex ()V
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
+accessible field net/minecraft/client/particle/Particle hasPhysics Z

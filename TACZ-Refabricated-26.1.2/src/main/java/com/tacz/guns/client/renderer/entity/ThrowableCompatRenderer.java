@@ -49,7 +49,7 @@ public final class ThrowableCompatRenderer extends EntityRenderer<ThrowableCompa
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState cameraState) {
         if (state.throwableId == null || state.level == null) return;
         ItemStack stack = ModItems.LRTACTICAL_THROWABLE.createStack(state.throwableId);
-        BedrockAnimatedModel model = modelRenderer.getModel(stack);
+        BedrockAnimatedModel model = ThrowableItemRenderer.stillModel(stack);
         Identifier texture = modelRenderer.getTextureLocation(stack);
         if (model == null || texture == null) return;
 

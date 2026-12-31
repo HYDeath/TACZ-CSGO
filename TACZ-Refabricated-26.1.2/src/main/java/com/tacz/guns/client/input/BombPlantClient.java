@@ -22,11 +22,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Hold left-click with C4 to plant. Movement stays free until the server
+ * Hold left-click, in a match also the use key, with C4 to plant. Movement stays free until the server
  * actually starts the plant, so a player can walk onto site while holding.
  */
 @Environment(EnvType.CLIENT)
 public final class BombPlantClient {
+    /** The server says nothing when it refuses this one. */
+    private static final int WITH_USE_KEY = 1;
+
     private static boolean holding;
     private static boolean serverPlanting;
     private static int retryTicks;
@@ -49,11 +52,13 @@ public final class BombPlantClient {
     public static void endTick(Minecraft client) {
         LocalPlayer player = client.player;
         boolean can = InputExtraCheck.isInGame() && canHoldPlant(client, player);
-        boolean down = can && client.options.keyAttack.isDown();
+        boolean attack = can && client.options.keyAttack.isDown();
+        // The use key plants, too, unless it takes up what lies there.
+        boolean down = attack || can && com.tacz.guns.csgo.client.CsgoUseKey.plants(client);
         if (down && !holding) {
             holding = true;
             retryTicks = 0;
-            NetworkHandler.sendToServer(new ClientMessageBombPlant(0));
+            NetworkHandler.sendToServer(new ClientMessageBombPlant(attack ? 0 : WITH_USE_KEY));
         } else if (holding && !down) {
             holding = false;
             serverPlanting = false;
@@ -63,7 +68,7 @@ public final class BombPlantClient {
             retryTicks++;
             if (retryTicks >= 5) {
                 retryTicks = 0;
-                NetworkHandler.sendToServer(new ClientMessageBombPlant(0));
+                NetworkHandler.sendToServer(new ClientMessageBombPlant(attack ? 0 : WITH_USE_KEY));
             }
         }
         if (shouldRootMovement()) {
@@ -87,7 +92,7 @@ public final class BombPlantClient {
         if (client == null || com.tacz.guns.client.compat.TaczClientAccess.screen(client) != null || player == null) return false;
         if (player.isSpectator() || player.getHealth() <= 0.0f) return false;
         if (CsgoMatchHudState.freezeLocked()) return false;
-        return holdingC4(player);
+        return holdingC4(player) && com.tacz.guns.csgo.client.MatchDraw.ready(player);
     }
 
     private static boolean holdingC4(LocalPlayer player) {

@@ -4,8 +4,8 @@ import cn.sh1rocu.tacz.api.mixin.ForcePoseInjection;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.csgo.client.CsgoNametagHider;
+import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessagePlayerCrawl;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Pose;
@@ -32,7 +32,7 @@ public class LocalPlayerCrawl {
         if (!isCrawl) {
             this.isCrawling = false;
             this.setCrawlPose();
-            ClientPlayNetworking.send(new ClientMessagePlayerCrawl(false));
+            NetworkHandler.sendToServer(new ClientMessagePlayerCrawl(false));
             return;
         }
         // 持枪才能按键趴下
@@ -56,7 +56,7 @@ public class LocalPlayerCrawl {
             this.isCrawling = true;
             this.crawCooldownTicks = COOLDOWN_TICKS;
             this.setCrawlPose();
-            ClientPlayNetworking.send(new ClientMessagePlayerCrawl(true));
+            NetworkHandler.sendToServer(new ClientMessagePlayerCrawl(true));
         });
     }
 

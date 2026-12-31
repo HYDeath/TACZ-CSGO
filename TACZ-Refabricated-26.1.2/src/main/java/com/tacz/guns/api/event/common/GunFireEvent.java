@@ -15,6 +15,7 @@ public class GunFireEvent extends BaseEvent implements KubeJSGunEventPoster<GunF
     private final LivingEntity shooter;
     private final ItemStack gunItemStack;
     private final LogicalSide logicalSide;
+    private final long fireTime;
 
     public static final Event<Callback> CALLBACK = EventFactory.createArrayBacked(Callback.class, callbacks -> event -> {
         for (Callback callback : callbacks) {
@@ -27,9 +28,15 @@ public class GunFireEvent extends BaseEvent implements KubeJSGunEventPoster<GunF
     }
 
     public GunFireEvent(LivingEntity shooter, ItemStack gunItemStack, LogicalSide side) {
+        this(shooter, gunItemStack, side, System.currentTimeMillis());
+    }
+
+    /** @param fireTime 见 {@link #getFireTime()} */
+    public GunFireEvent(LivingEntity shooter, ItemStack gunItemStack, LogicalSide side, long fireTime) {
         this.shooter = shooter;
         this.gunItemStack = gunItemStack;
         this.logicalSide = side;
+        this.fireTime = fireTime;
         postEventToKubeJS(this);
     }
 
@@ -43,5 +50,10 @@ public class GunFireEvent extends BaseEvent implements KubeJSGunEventPoster<GunF
 
     public LogicalSide getLogicalSide() {
         return logicalSide;
+    }
+
+    /** 这一发该在什么时刻击发（{@link System#currentTimeMillis()}）。客户端要等到下一帧才处理事件，所以可能比现在早。 */
+    public long getFireTime() {
+        return fireTime;
     }
 }

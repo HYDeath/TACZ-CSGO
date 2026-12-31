@@ -23,7 +23,7 @@ public final class YamlRoomTemplateRepository implements RoomTemplateRepository 
             String path = "arenas." + id;
             String world = yaml.getString(path + ".world");
             if (world == null || world.isBlank()) continue;
-            result.add(new RoomDefinition(id,
+            RoomDefinition definition = new RoomDefinition(id,
                     yaml.getString(path + ".display-name", id),
                     world,
                     yaml.getInt(path + ".min-players", 2),
@@ -35,7 +35,10 @@ public final class YamlRoomTemplateRepository implements RoomTemplateRepository 
                     yaml.getLong(path + ".stake-amount", 0L),
                     yaml.getString(path + ".bounds", ""),
                     yaml.getString(path + ".buyzones.t", ""),
-                    yaml.getString(path + ".buyzones.ct", "")));
+                    yaml.getString(path + ".buyzones.ct", ""));
+            String rules = yaml.getString(path + ".rules");
+            result.add(rules == null ? definition : definition.withRules(
+                    definition.rules().withRoom(cn.yaoguang.csgoarena.domain.RoomRules.decode(rules))));
         }
         return List.copyOf(result);
     }
@@ -55,6 +58,7 @@ public final class YamlRoomTemplateRepository implements RoomTemplateRepository 
         yaml.set(path + ".max-players", definition.maxPlayers());
         yaml.set(path + ".target-wins", definition.roundsToWin());
         yaml.set(path + ".mode", definition.gameMode().name());
+        yaml.set(path + ".rules", definition.rules().room().encode());
         yaml.set(path + ".allow-mid-join", definition.allowMidJoin());
         yaml.set(path + ".allow-spectate", definition.allowSpectate());
         yaml.set(path + ".stake-amount", definition.stakeAmount());

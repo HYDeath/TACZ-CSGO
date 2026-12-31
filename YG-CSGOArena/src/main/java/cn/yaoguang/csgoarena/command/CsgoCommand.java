@@ -28,6 +28,11 @@ import java.util.*;
  *  /csgo leave               — 离开当前房间
  *  /csgo gui                 — 打开玩家图形界面
  *  /csgo buy                 — 冻结阶段打开购买菜单（仅战局内）
+ *  /csgo warmup              — 房主提前结束热身
+ *  /csgo timeout             — 让本队投票请求暂停
+ *  /csgo surrender           — 有队友离开后，让本队投票认输
+ *  /csgo votekick <玩家>     — 让本队投票把一个队友请出比赛
+ *  /csgo vote <yes|no>       — 给本队的投票投票
  *  /csgo help [page]         — 查看玩家教程
  *  /csgo help reload         — 热重载教程 (csgo.admin)
  *  /csgo admin gui           — 管理图形界面 (csgo.admin)
@@ -74,10 +79,30 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
                 else player.sendMessage("§c[Arena] TACZ 图形界面尚未就绪（Bridge 未加载）。");
                 yield true;
             }
+            case "rules"  -> {
+                player.getScheduler().run(plugin, t -> plugin.getRoomRulesGui().open(player), null);
+                yield true;
+            }
             case "buy"    -> {
                 var buy = plugin.getBuyMenuGui();
                 if (buy == null) player.sendMessage("§c[Arena] 购买菜单尚未就绪（TACZ Bridge 未加载）。");
                 else buy.open(player);
+                yield true;
+            }
+            case "warmup" -> { plugin.getMatchCalls().endWarmup(player); yield true; }
+            case "timeout" -> { plugin.getMatchCalls().timeout(player); yield true; }
+            case "surrender" -> { plugin.getMatchCalls().surrender(player); yield true; }
+            case "votekick" -> {
+                Player target = args.length < 2 ? null : plugin.getServer().getPlayerExact(args[1]);
+                if (args.length < 2) player.sendMessage("§c用法: /csgo votekick <玩家>");
+                else if (target == null) player.sendMessage("§c[Arena] 找不到这个玩家。");
+                else plugin.getMatchCalls().kick(player, target.getUniqueId());
+                yield true;
+            }
+            case "vote"   -> {
+                String answer = args.length < 2 ? "" : args[1].toLowerCase(Locale.ROOT);
+                if (answer.equals("yes") || answer.equals("no")) plugin.getMatchCalls().vote(player, answer.equals("yes"));
+                else player.sendMessage("§c用法: /csgo vote <yes|no>");
                 yield true;
             }
             case "help"   -> handleHelp(player, args);
@@ -108,6 +133,7 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
         }
         player.sendMessage("§e[Arena] 玩法、房间、队伍、购买和管理员操作已迁移到 TACZ 图形界面。");
         player.sendMessage("§7玩家：按 §fM §7打开竞技大厅；比赛冻结阶段按 §fB §7打开购买界面。");
+        player.sendMessage("§7M 键被别的模组占用时，大厅用 §f/csgo gui §7打开，或在按键设置里换一个键；进了房间以后 M 键就是大厅。");
         if (ArenaPermissions.isAdmin(player)) {
             player.sendMessage("§7管理员：按 TACZ 管理员快捷键打开 Dashboard；命令入口仍可用 §f/csgo admin§7。");
         }
@@ -128,10 +154,15 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
         String action = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "status";
         switch (action) {
             case "confirm" -> plugin.getServer().getGlobalRegionScheduler().run(plugin, t -> {
+                if (session.rulesUnread()) {
+                    player.sendMessage("§e[Arena] 房间规则" + (session.rulesChanging() ? "正在修改" : "刚改过") + "，请看过 §f/csgo rules §e再确认押注。");
+                    return;
+                }
                 stakes.ensurePending(session, player.getUniqueId());
                 player.sendMessage(stakes.confirm(session, player.getUniqueId())
                         ? "§a[Arena] 已确认押注 §6" + session.def().stakeAmount() + "§a，开赛时冻结。"
-                        : "§c[Arena] 当前状态无法确认押注。");
+                        : stakes.find(session, player.getUniqueId()).filter(cn.yaoguang.csgoarena.domain.StakeEscrow::mayBeHeld).isPresent()
+                        ? "§c[Arena] 你在这个房间的上一笔押注还没结清，要等管理员核对。" : "§c[Arena] 当前状态无法确认押注。");
             });
             case "cancel" -> plugin.getServer().getGlobalRegionScheduler().run(plugin, t -> {
                 if (session.state() != cn.yaoguang.csgoarena.domain.RoomState.LOBBY) {
@@ -140,39 +171,88 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
                 }
                 stakes.cancel(session, player.getUniqueId(), "player-cancel").toCompletableFuture()
                         .thenAccept(done -> player.sendMessage(Boolean.TRUE.equals(done)
-                                ? "§e[Arena] 押注已撤销。" : "§c[Arena] 没有可撤销的押注。"));
+                                ? "§e[Arena] 押注已撤销。" : stakes.find(session, player.getUniqueId()).filter(cn.yaoguang.csgoarena.domain.StakeEscrow::mayBeHeld).isPresent()
+                                ? "§c[Arena] 你的押注还没退成，已记下，请联系管理员。" : "§c[Arena] 没有可撤销的押注。"));
             });
             default -> {
                 var escrow = stakes.find(session, player.getUniqueId()).orElse(null);
                 player.sendMessage("§e[Arena] 房间押注 §6" + session.def().stakeAmount()
-                        + " §e你的状态: §f" + (escrow == null ? "未发起" : escrow.state()));
+                        + " §e你的状态: §f" + (escrow == null ? "未发起" : stakeState(escrow.state())));
             }
         }
         return true;
     }
 
-    /** {@code /csgo admin stake <房间ID> list|approve} — settlement review. */
+    /** {@code /csgo admin stake [<房间ID> list|approve|close]} — stakes that wait for an admin; without a room all of them. */
     private boolean handleAdminStake(Player player, String[] args) {
         var stakes = plugin.getStakeEscrows();
         if (stakes == null) { player.sendMessage("§c[Arena] 押注服务不可用。"); return true; }
-        if (args.length < 4) { player.sendMessage("§c用法: /csgo admin stake <房间ID> <list|approve>"); return true; }
-        UUID roomId = resolveRoomId(player, args[2]);
+        if (args.length < 4) {
+            var waiting = stakes.waiting(this::playing);
+            player.sendMessage(waiting.isEmpty() ? "§7[Arena] 没有等待审核的押注。" : "§e[Arena] 等待审核的押注（点一下填好指令，approve 补发，close 只关闭不付钱）：");
+            waiting.forEach(e -> player.sendMessage(net.kyori.adventure.text.Component.text("- 房间 " + e.roomId().toString().substring(0, 8) + "：" + stakeLine(e), net.kyori.adventure.text.format.NamedTextColor.GRAY)
+                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.suggestCommand("/csgo admin stake " + e.roomId().toString().substring(0, 8) + " approve"))));
+            player.sendMessage("§7用法: /csgo admin stake <房间ID> <list|approve|close>");
+            return true;
+        }
+        // The rooms of earlier starts are gone, only their stakes know them; the list shows the first signs of the id.
+        String start = args[2].toLowerCase(java.util.Locale.ROOT);
+        UUID roomId = stakes.waiting(this::playing).stream().map(cn.yaoguang.csgoarena.domain.StakeEscrow::roomId)
+                .filter(id -> start.length() >= 4 && id.toString().startsWith(start)).findFirst().orElseGet(() -> resolveRoomId(player, args[2]));
         if (roomId == null) return true;
         if (args[3].equalsIgnoreCase("approve")) {
+            plugin.getServer().getGlobalRegionScheduler().run(plugin, t ->
+                    stakes.adminApprove(roomId, player.getName(), playing(roomId)).thenAccept(done -> {
+                        if (done.paid() > 0) player.sendMessage("§a[Arena] 已补发 " + done.paid() + " 笔押注。");
+                        if (done.waiting() > 0) player.sendMessage("§c[Arena] 还有 " + done.waiting() + " 笔付不出去，请先检查经济插件。手动补过的，用 /csgo admin stake "
+                                + args[2] + " close 关闭。");
+                        done.byHand().forEach(e -> player.sendMessage("§e[Arena] 没有自动付，这笔已经关闭：§f" + stakeLine(e)));
+                        if (done.paid() + done.waiting() + done.byHand().size() == 0) player.sendMessage("§7[Arena] 没有等待审核的押注。");
+                    }));
+        } else if (args[3].equalsIgnoreCase("close")) {
             plugin.getServer().getGlobalRegionScheduler().run(plugin, t -> {
-                int approved = stakes.adminApprove(roomId, player.getName());
-                player.sendMessage(approved > 0
-                        ? "§a[Arena] 已审核通过 " + approved + " 笔押注结算。"
-                        : "§7[Arena] 没有等待审核的押注。");
+                var closed = stakes.adminClose(roomId, player.getName(), playing(roomId));
+                closed.forEach(e -> player.sendMessage("§e[Arena] 已关闭，没有付钱：§f" + stakeLine(e)));
+                if (closed.isEmpty()) player.sendMessage(stakes.held(roomId) && !playing(roomId) ? "§c[Arena] 关不掉：写不进硬盘，请看服务器后台。" : "§7[Arena] 没有等待审核的押注。");
             });
         } else {
             var escrows = stakes.escrowsOf(roomId);
             if (escrows.isEmpty()) { player.sendMessage("§7[Arena] 该房间没有进行中的押注。"); return true; }
             player.sendMessage("§e[Arena] 押注状态：");
-            escrows.forEach(e -> player.sendMessage("§7- §f" + e.playerId() + " §6" + e.amount()
-                    + " §7v" + e.stakeVersion() + " §e" + e.state()));
+            escrows.forEach(e -> player.sendMessage("§7- §f" + stakeLine(e)));
         }
         return true;
+    }
+
+    /** A match is on in this room, or is about to begin: what is held belongs to it. */
+    private boolean playing(UUID roomId) {
+        return rooms.find(roomId).filter(s -> s.state() != cn.yaoguang.csgoarena.domain.RoomState.LOBBY).isPresent();
+    }
+
+    /** Who, how much, and what the admin has to do when nobody knows where the money is. */
+    private String stakeLine(cn.yaoguang.csgoarena.domain.StakeEscrow e) {
+        String who = displayName(e.playerId(), e.playerId().toString()) + " 押 " + e.amount();
+        if (e.payout() > 0) return who + "，应得 " + e.payout() + "。没到账就手动补";
+        if (e.state() != cn.yaoguang.csgoarena.domain.StakeEscrow.State.PENDING_ADMIN_REVIEW
+                && e.state() != cn.yaoguang.csgoarena.domain.StakeEscrow.State.SETTLED) return who + "，" + stakeState(e.state());
+        return who + switch (e.doubt()) {
+            case "freeze" -> "：开赛时不知道扣了没有，扣了才补 " + e.amount();
+            case "refund" -> "：应退 " + e.amount() + "，没退到就手动补";
+            case "closed" -> "：还没退 " + e.amount();
+            default -> "：旧版本留下的，没记该得多少。赢了才补，输了不用补";
+        };
+    }
+
+    private static String stakeState(cn.yaoguang.csgoarena.domain.StakeEscrow.State state) {
+        return switch (state) {
+            case NONE, OFFERING, PENDING_CONFIRMATION -> "还没确认";
+            case CONFIRMED -> "已确认，开赛时冻结";
+            case LOCKED -> "已冻结";
+            case SETTLING -> "正在结算";
+            case PENDING_ADMIN_REVIEW -> "等管理员核对";
+            case SETTLED -> "已结算";
+            case REFUNDED -> "已退还";
+        };
     }
 
     // ── Admin recovery tools ──────────────────────────────────────────────────
@@ -397,6 +477,12 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
                         plugin.getAdminGui().sendTutorialPage(player, pg));
                 yield true;
             }
+            case "rules"  -> {
+                var map = args.length < 3 ? null : plugin.publishedMap(args[2]).orElse(null);
+                if (map == null) player.sendMessage("§c[Arena] 用法: /csgo admin rules <已发布的地图ID>");
+                else player.getScheduler().run(plugin, t -> plugin.getRoomRulesGui().openMap(player, map), null);
+                yield true;
+            }
             case "start"  -> adminRoomAction(player, args, 2, id -> {
                     String reason = plugin.getCoordinator().startMatchReason(id);
                     return reason == null ? "§a[Arena] 比赛已开始。" : "§c[Arena] " + reason;
@@ -421,7 +507,7 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
             case "create"  -> handleCreate(player, args);
             case "delete"  -> handleDelete(player, args);
             case "edit"    -> handleEdit(player, args);
-            case "reload"  -> { player.sendMessage("§a[Arena] 已重载 " + plugin.reloadConfiguredRooms() + " 个房间。"); yield true; }
+            case "reload"  -> { plugin.reloadConfig(); player.sendMessage("§a[Arena] 已重载 " + plugin.reloadConfiguredRooms() + " 个房间。"); yield true; }
             case "rooms"  -> { listRooms(player); yield true; }
             default       -> { sendAdminUsage(player); yield true; }
         };
@@ -514,7 +600,13 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
             player.sendMessage("§c[Arena] 你正在比赛房间中，不能编辑地图点位。");
             return true;
         }
-        plugin.saveMapPoint(args[2], point, player.getWorld().getName(),
+        String map = mapOf(args[2]);
+        String refusal = plugin.pointRefusal(map, point, player.getLocation());
+        if (refusal != null) {
+            player.sendMessage("§c[Arena] " + refusal);
+            return true;
+        }
+        plugin.saveMapPoint(map, point, player.getWorld().getName(),
                 player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ(),
                 player.getLocation().getYaw(), player.getLocation().getPitch());
         player.sendMessage("§a[Arena] 已保存 " + point + " 点位。");
@@ -614,6 +706,7 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
             }
             default -> sendDraftUsage(player);
         }
+        if (Set.of("point", "spawn", "bounds", "timings", "limits").contains(action)) drafts.persist(draft);
         return true;
     }
 
@@ -636,12 +729,18 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
         }
         UUID roomId = resolveRoomId(player, args[2]);
         if (roomId == null) return true;
-        double radius = 5.0;
+        // The C4 can be planted that far from the point at least, whatever is saved.
+        double radius = cn.yaoguang.csgoarena.domain.RoomDraft.SITE_RADIUS;
         if (args.length >= 5) {
-            try { radius = Math.max(1.0, Math.min(32.0, Double.parseDouble(args[4]))); }
+            try { radius = Math.max(radius, Math.min(32.0, Double.parseDouble(args[4]))); }
             catch (NumberFormatException e) { player.sendMessage("§c半径必须是数字。"); return true; }
         }
         String arenaId = rooms.find(roomId).map(s -> s.def().mapTemplateId()).orElse(args[2]);
+        String refusal = plugin.pointRefusal(arenaId, args[3].toUpperCase(Locale.ROOT), player.getLocation());
+        if (refusal != null) {
+            player.sendMessage("§c[Arena] " + refusal);
+            return true;
+        }
         plugin.saveBombSite(arenaId, player.getWorld().getName(), args[3].toUpperCase(Locale.ROOT),
                 player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ(), radius);
         player.sendMessage("§a[Arena] 已保存 " + args[3].toUpperCase(Locale.ROOT) + " 包点，半径 " + radius + " 格。");
@@ -668,12 +767,12 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
     }
 
     private static void sendUsage(Player p) {
-        p.sendMessage("§e[Arena] §7按 §fM §7打开竞技大厅，冻结阶段按 §fB §7打开购买界面。");
-        p.sendMessage("§7使用 §f/csgo help §7查看完整玩法提示。");
+        p.sendMessage("§e[Arena] §7按 §fM §7或输入 §f/csgo gui §7打开竞技大厅，冻结阶段按 §fB §7打开购买界面。");
+        p.sendMessage("§7使用 §f/csgo rules §7查看房间规则（房主可以修改），§f/csgo help §7查看完整玩法提示。");
     }
 
     private static void sendAdminUsage(Player p) {
-        p.sendMessage("§e/csgo admin§7 gui|help|create|delete|reload|start|pause|resume|close|rooms");
+        p.sendMessage("§e/csgo admin§7 gui|help|rules|create|delete|reload|start|pause|resume|close|rooms");
         p.sendMessage("§7            point|setsite|draft|edit|stake|restore|restores|backup");
     }
 
@@ -687,14 +786,15 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         if (!(sender instanceof Player player)) return List.of();
         if (args.length == 1) {
-            var opts = new ArrayList<>(List.of("join", "leave", "gui", "buy", "help"));
+            var opts = new ArrayList<>(List.of("join", "leave", "gui", "rules", "buy", "timeout", "surrender", "votekick", "vote", "warmup", "help"));
             if (ArenaPermissions.isAdmin(player)) opts.add("admin");
             return filter(opts, args[0]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("admin") && ArenaPermissions.isAdmin(player))
-            return filter(List.of("gui", "help", "start", "pause", "resume", "close", "rooms",
+            return filter(List.of("gui", "help", "rules", "start", "pause", "resume", "close", "rooms",
                     "setsite", "point", "create", "delete", "reload", "draft", "stake",
                     "restore", "restores", "backup", "edit"), args[1]);
+        if (args.length == 2 && args[0].equalsIgnoreCase("votekick")) return filter(teamMates(player), args[1]);
         if (args.length == 2 && args[0].equalsIgnoreCase("join"))
             return filter(roomIds(), args[1]);
         if (args.length == 3 && args[0].equalsIgnoreCase("admin")
@@ -710,7 +810,7 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
         if (args.length == 3 && args[0].equalsIgnoreCase("join"))
             return filter(List.of("T", "CT"), args[2]);
         if (args.length == 3 && args[0].equalsIgnoreCase("admin")
-                && List.of("start","pause","resume","close","setsite","point","delete").contains(args[1].toLowerCase())
+                && List.of("start","pause","resume","close","setsite","point","delete","rules").contains(args[1].toLowerCase())
                 && ArenaPermissions.isAdmin(player))
             return filter(roomIds(), args[2]);
         if (args.length == 4 && args[0].equalsIgnoreCase("admin") && ArenaPermissions.isAdmin(player)
@@ -726,6 +826,14 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
         return List.of();
     }
 
+    private List<String> teamMates(Player player) {
+        return rooms.findByPlayer(player.getUniqueId()).map(session -> {
+            var side = session.participant(player.getUniqueId()).map(p -> p.team()).orElse(null);
+            return session.participants().values().stream().filter(p -> p.team() == side && !p.playerId().equals(player.getUniqueId()))
+                    .map(p -> plugin.getServer().getPlayer(p.playerId())).filter(Objects::nonNull).map(Player::getName).toList();
+        }).orElse(List.of());
+    }
+
     // ── Utilities ─────────────────────────────────────────────────────────────
 
     private UUID resolveRoomId(Player player, String input) {
@@ -737,6 +845,13 @@ public final class CsgoCommand implements CommandExecutor, TabCompleter {
                 .map(RoomSession::id)
                 .findFirst()
                 .orElseGet(() -> { player.sendMessage("§c[Arena] 找不到房间: " + input); return null; });
+    }
+
+    /** The map behind the name of a room or of a map: the points belong to the map. */
+    private String mapOf(String name) {
+        return rooms.allRooms().stream().map(RoomSession::def).filter(def -> def.id().equalsIgnoreCase(name)).findFirst()
+                .or(() -> plugin.getRoomTemplates() == null ? Optional.empty() : plugin.getRoomTemplates().find(name))
+                .map(def -> def.mapTemplateId()).orElse(name);
     }
 
     private List<String> roomIds() {

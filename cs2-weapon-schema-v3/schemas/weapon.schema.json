@@ -368,9 +368,9 @@
     "accuracy": {
       "type": "object",
       "additionalProperties": false,
-      "description": "CS2 表内 inaccuracy，单位是 spreadsheet×10000，不是角度。Java 先乘 global.conversion.inaccuracy_to_engine_scale 再参与方向扰动。",
+      "description": "CS2 表内 inaccuracy，等于 vdata 数值×1000，不是角度。stand/crouch 已含 spread；move/jump/ladder/land 是该状态的总值（已含 stand 与 spread）；fire、jump_initial、jump_apex 是单独的数值。Java 先乘 global.conversion.inaccuracy_to_engine_scale 再参与方向扰动。",
       "properties": {
-        "unit": { "const": "cs2_spreadsheet_x10000" },
+        "unit": { "const": "cs2_spreadsheet_x1000" },
         "crouch": { "$ref": "#/$defs/firingModeFloat" },
         "stand": { "$ref": "#/$defs/firingModeFloat" },
         "move": { "$ref": "#/$defs/firingModeFloat" },

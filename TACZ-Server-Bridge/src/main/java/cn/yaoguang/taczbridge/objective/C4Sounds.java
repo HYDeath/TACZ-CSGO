@@ -8,6 +8,12 @@ import org.bukkit.entity.Player;
 public final class C4Sounds {
     public static final String PLANT = "tacz:csgo.c4_plant";
     public static final String FUSE = "tacz:csgo.c4_fuse";
+    /** The fuse track is recorded for this fuse: its explosion comes right after it. */
+    public static final long FUSE_TRACK_MILLIS = 40_000L;
+    /** Cut out of the track: one beep, the tone when one second is left, and the end from the last beeps before the blast on. */
+    public static final String BEEP = "tacz:csgo.c4_beep";
+    public static final String LAST = "tacz:csgo.c4_last";
+    public static final String EXPLODE = "tacz:csgo.c4_explode";
     public static final String DEFUSE = "tacz:csgo.c4_defuse";
     public static final String T_WIN = "tacz:csgo.terrorists_win";
     public static final String CT_WIN = "tacz:csgo.counter_terrorists_win";
@@ -41,11 +47,11 @@ public final class C4Sounds {
         return Double.isFinite(distanceBlocks) && distanceBlocks >= 0.0 && distanceBlocks <= FUSE_RANGE_BLOCKS;
     }
 
-    /** Plays the planted C4 drip within {@link #FUSE_RANGE_BLOCKS}. */
-    public static void playFuse(Player listener, Location at) {
+    /** Plays a sound of the planted C4 within {@link #FUSE_RANGE_BLOCKS}. */
+    public static void playFuse(Player listener, Location at, String key, float pitch) {
         if (listener == null || !listener.isOnline() || at == null) return;
         if (!hearFuse(distanceBlocks(listener, at))) return;
-        play(listener, at, FUSE, FUSE_VOLUME);
+        listener.playSound(at, key, SoundCategory.MASTER, FUSE_VOLUME, pitch);
     }
 
     /** Plays PLANT/DEFUSE with the 7-block fade. FUSE must not use this. */

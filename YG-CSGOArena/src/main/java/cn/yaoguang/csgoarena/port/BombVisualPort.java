@@ -24,6 +24,10 @@ public interface BombVisualPort {
                                String world, double x, double y, double z, float yaw,
                                java.util.Collection<UUID> recipients) {}
 
+    /** New round or end of the match: no smoke and no grenade of the last round is left. */
+    default void clearGrenades(java.util.function.Predicate<org.bukkit.Location> inside,
+                               java.util.Collection<UUID> players) {}
+
     default void clearCorpses(UUID roomId, String roundId,
                               java.util.Collection<UUID> recipients) {}
 }

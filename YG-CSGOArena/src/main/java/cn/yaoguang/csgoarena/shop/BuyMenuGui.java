@@ -91,6 +91,11 @@ public final class BuyMenuGui implements Listener {
 
         Team team = getTeam(session, player);
         if (team == null || team == Team.SPECTATOR) return;
+        if (plugin instanceof cn.yaoguang.csgoarena.CsgoArenaPlugin arena && arena.getArenaClientPort() != null
+                && arena.getArenaClientPort().hasMatchClient(player)) {
+            arena.getArenaClientPort().openScreen(player, "buy", "");
+            return;
+        }
 
         GuiState state = open.computeIfAbsent(player.getUniqueId(), k -> new GuiState());
         render(player, session, team, state);
@@ -167,7 +172,7 @@ public final class BuyMenuGui implements Listener {
                         "§7刀具免费",
                         "§e冻结阶段结束后商店关闭")));
 
-        List<ShopEntry> entries = shop.forTeam(state.tab, team);
+        List<ShopEntry> entries = shop.forTeam(state.tab, team, session.def().rules());
         for (int i = 0; i < entries.size() && i < 45; i++) {
             ShopEntry e = entries.get(i);
             boolean canAfford = balance >= e.price();
@@ -175,7 +180,7 @@ public final class BuyMenuGui implements Listener {
             String nameColor = e.category() == WeaponCategory.KNIFE ? "§f" : (canAfford ? "§f" : "§7");
             inv.setItem(CONTENT_START + i, item(entryMaterial(state.tab, canAfford || e.price() == 0),
                     nameColor + e.displayName(),
-                    buildEntryLore(e, balance, canAfford, restricted)));
+                    withRefund(buildEntryLore(e, balance, canAfford, restricted), player, e)));
         }
 
         player.openInventory(inv);
@@ -223,11 +228,11 @@ public final class BuyMenuGui implements Listener {
             Team team = getTeam(session, player);
             if (team == null) return;
 
-            List<ShopEntry> entries = shop.forTeam(state.tab, team);
+            List<ShopEntry> entries = shop.forTeam(state.tab, team, session.def().rules());
             if (idx >= entries.size()) return;
 
             ShopEntry entry = entries.get(idx);
-            var round = session.match().flatMap(m -> m.currentRound()).orElse(null);
+            var round = ArenaBuyService.buyRound(session).orElse(null);
             if (round == null) return;
             var service = plugin instanceof cn.yaoguang.csgoarena.CsgoArenaPlugin arena
                     ? arena.getArenaBuyService() : null;
@@ -235,23 +240,38 @@ public final class BuyMenuGui implements Listener {
                 player.sendMessage("§c[商店] 购买服务尚未就绪。");
                 return;
             }
-            BuyResult result = service.buy(player, round.id(), entry.gunId(), 1, UUID.randomUUID());
-            if (!result.success()) {
-                player.sendMessage("§c[商店] 购买失败: §f" + failureText(result.failure()));
+            if (event.isRightClick()) {
+                BuyResult back = service.sell(player, entry.gunId());
+                player.sendMessage(back.success()
+                        ? "§a[商店] 已退回 §f" + entry.displayName() + " §a(§e+$" + back.refunded() + "§a) → 余额 §e$" + back.balance()
+                        : "§c[商店] 不能退货：只能退本回合买的、没用过的装备。");
+                if (back.success()) {
+                    switching.add(player.getUniqueId());
+                    player.getScheduler().run(plugin, t -> render(player, session, team, state),
+                            () -> switching.remove(player.getUniqueId()));
+                }
                 return;
             }
+            service.whenEquipped(player, () -> {
+                BuyResult result = service.buy(player, round.id(), entry.gunId(), 1, UUID.randomUUID());
+                if (!result.success()) {
+                    player.sendMessage("§c[商店] 购买失败: §f" + failureText(result.failure()));
+                    return;
+                }
 
-            int newBal = result.balance();
-            if (entry.category() == WeaponCategory.KNIFE) {
-                player.sendMessage("§a[商店] 已换成 §f" + entry.displayName() + " §7(免费)");
-            } else {
-                player.sendMessage("§a[商店] 已购买 §f" + entry.displayName()
-                        + " §a(§e-$" + result.charged() + "§a) → 余额 §e$" + newBal);
-            }
+                int newBal = result.balance();
+                if (entry.category() == WeaponCategory.KNIFE) {
+                    player.sendMessage("§a[商店] 已换成 §f" + entry.displayName() + " §7(免费)");
+                } else {
+                    player.sendMessage("§a[商店] 已购买 §f" + entry.displayName()
+                            + " §a(§e-$" + result.charged() + "§a) → 余额 §e$" + newBal);
+                }
+                if (open.get(player.getUniqueId()) != state) return; // closed while it waited
 
-            switching.add(player.getUniqueId());
-            player.getScheduler().run(plugin, t -> render(player, session, team, state),
-                    () -> switching.remove(player.getUniqueId()));
+                switching.add(player.getUniqueId());
+                player.getScheduler().run(plugin, t -> render(player, session, team, state),
+                        () -> switching.remove(player.getUniqueId()));
+            });
         }
     }
 
@@ -276,6 +296,13 @@ public final class BuyMenuGui implements Listener {
             case DELIVERY_FAILED -> "发放失败";
             default -> code.name();
         };
+    }
+
+    private List<String> withRefund(List<String> lore, Player player, ShopEntry entry) {
+        var service = plugin instanceof cn.yaoguang.csgoarena.CsgoArenaPlugin arena ? arena.getArenaBuyService() : null;
+        int refund = service == null ? -1 : service.refundFor(player, entry.gunId());
+        if (refund > 0) lore.add("§e右键退货 §7(§e+$" + refund + "§7)");
+        return lore;
     }
 
     private static Team getTeam(RoomSession session, Player player) {
@@ -308,7 +335,7 @@ public final class BuyMenuGui implements Listener {
             }
         }
         if (e.teamOnly() != null) {
-            lore.add("§7专属: " + (e.teamOnly() == Team.T ? "§cT (恐怖分子)" : "§9CT (反恐精英)"));
+            lore.add("§7专属: " + (e.teamOnly() == Team.T ? "§c潜伏者" : "§9保卫者"));
         }
         lore.add("");
         if (restricted) {

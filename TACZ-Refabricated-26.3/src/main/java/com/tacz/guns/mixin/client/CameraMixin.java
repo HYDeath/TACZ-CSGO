@@ -33,7 +33,8 @@ public abstract class CameraMixin {
         return (float) event.getFOV();
     }
 
-    @Inject(method = "update", at = @At("TAIL"))
+    // Before the frustum is made: with the view turned only afterwards, chunks and players at the edge would be missing.
+    @Inject(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getViewRotationMatrix(Lorg/joml/Matrix4f;)Lorg/joml/Matrix4f;"))
     private void tacz$applyCameraAnimations(DeltaTracker deltaTracker, CallbackInfo ci) {
         Camera self = (Camera) (Object) this;
         float partialTick = self.getCameraEntityPartialTicks(deltaTracker);

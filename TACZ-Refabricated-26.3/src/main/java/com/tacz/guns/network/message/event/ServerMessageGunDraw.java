@@ -58,6 +58,10 @@ public class ServerMessageGunDraw implements FabricPacket {
             return;
         }
         if (level.getEntity(message.entityId) instanceof LivingEntity livingEntity) {
+            // 自己切枪，LocalPlayerDraw 当场已经处理过。这条消息晚到，再处理一次会打断切枪之后刚开始的动作。
+            if (livingEntity instanceof LocalPlayer) {
+                return;
+            }
             // A draw ends any previous fire/reload/melee body action.
             cn.sh1rocu.tacz.compat.YsmActionBridge.clear(livingEntity);
             GunDrawEvent gunDrawEvent = new GunDrawEvent(livingEntity, message.previousGunItem, message.currentGunItem, LogicalSide.CLIENT);

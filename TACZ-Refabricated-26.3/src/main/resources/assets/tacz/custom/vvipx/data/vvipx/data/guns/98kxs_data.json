@@ -2,7 +2,7 @@
   "ammo": "tacz:762x39",
   "ammo_amount": 5,
   "bolt": "manual_action",
-  "rpm": 445,
+  "rpm": 69,
   "bullet": {
     "life": 6,
     "bullet_amount": 1,

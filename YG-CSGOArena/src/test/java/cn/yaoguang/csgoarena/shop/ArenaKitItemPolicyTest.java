@@ -32,4 +32,11 @@ class ArenaKitItemPolicyTest {
         assertTrue(ArenaKitItemPolicy.mustDestroyOutsideMatch(true, false));
         assertFalse(ArenaKitItemPolicy.mustDestroyOutsideMatch(true, true));
     }
+
+    @Test
+    void nothingOfTheOwnInventoryMovesWhileItIsSaved() {
+        assertTrue(ArenaKitItemPolicy.mustStayPut(true, false));
+        assertFalse(ArenaKitItemPolicy.mustStayPut(true, true), "the kit is there to be dropped and taken up");
+        assertFalse(ArenaKitItemPolicy.mustStayPut(false, false), "nothing is saved, so everything is his to throw away");
+    }
 }

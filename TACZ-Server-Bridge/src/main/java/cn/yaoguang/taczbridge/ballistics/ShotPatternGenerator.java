@@ -78,6 +78,34 @@ public final class ShotPatternGenerator {
         return new Result(pelletOffsets);
     }
 
+    /**
+     * CS2 shot: one random offset within the inaccuracy for the whole shot, plus
+     * one within the spread for every pellet. Both are uniform in angle and in
+     * distance, so most bullets land near the middle.
+     *
+     * @param inaccuracy  without the spread, in spreadsheet units
+     * @param recoilInAim the bullet is already turned by the pattern of the gun
+     */
+    public static Result generateCs2(String gunId, int pellets, double inaccuracy, double spread,
+                                     BallisticSessionStore.Shot shot, boolean recoilInAim) {
+        Random random = new Random(shot.seed());
+        int count = Math.max(1, Math.min(32, pellets));
+        // Recoil does not depend on movement; an older client already turns the view.
+        Offset center = recoilInAim || shot.shotIndex() == 0 ? new Offset(0.0, 0.0)
+                : csCenter(inferWeaponClass(gunId, pellets), shot, random, stillRecoilMultiplier(0.0));
+        center = center.add(uniform(random, inaccuracy));
+        Offset[] result = new Offset[count];
+        for (int i = 0; i < count; i++) result[i] = center.add(uniform(random, spread));
+        return new Result(result);
+    }
+
+    private static Offset uniform(Random random, double spreadsheet) {
+        double angle = random.nextDouble() * Math.PI * 2.0;
+        double radius = random.nextDouble() * Math.max(0.0, spreadsheet)
+                * cn.yaoguang.taczbridge.cs2data.Cs2Accuracy.SPREADSHEET_TO_ENGINE;
+        return new Offset(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    }
+
     public static double fireWeight(WeaponClass weaponClass) {
         return weaponClass == WeaponClass.SMG ? 0.25 : FIRE_WEIGHT;
     }
@@ -91,7 +119,7 @@ public final class ShotPatternGenerator {
         return 0.50 + 0.65 * clamp(movementScale, 0.0, 1.0);
     }
 
-    /** Survival-only hip-fire floor. Arena CS2 guns use {@link #clampArenaHipFireDegrees}. */
+    /** Hip-fire floor of guns without CS2 data. */
     public static double applyHipFireFloor(double coneDegrees, WeaponClass weaponClass) {
         double floor = switch (weaponClass) {
             case RIFLE, MACHINE_GUN -> 3.0;
@@ -99,17 +127,6 @@ public final class ShotPatternGenerator {
             default -> 0.0;
         };
         return Math.max(coneDegrees, floor);
-    }
-
-    /** CS2 engine cone: stand ~0.04°, full-run AK ~1.08°. Caps stop lottery onto nearby blocks. */
-    public static double clampArenaHipFireDegrees(double degrees, WeaponClass weaponClass) {
-        double cap = switch (weaponClass) {
-            case RIFLE, MACHINE_GUN -> 2.0;
-            case SMG, PISTOL -> 2.5;
-            case SNIPER -> 3.5;
-            default -> 2.0;
-        };
-        return clamp(degrees, 0.03, cap);
     }
 
     public static double fireRaw(WeaponClass weaponClass, int shotIndex, double fireSpreadsheet) {

@@ -13,6 +13,8 @@ public final class DropTossPolicy {
     static final double PLAYER_UP = 0.28;
     static final double GROUND_FORWARD = 0.22;
     static final double GROUND_UP = 0.16;
+    /** Blocks per tick; a run is about 0.32, the start of a jump 0.42. */
+    static final double MOST_CARRIED = 0.8;
 
     private DropTossPolicy() {
     }
@@ -40,6 +42,16 @@ public final class DropTossPolicy {
                 GROUND_UP,
                 fz * GROUND_FORWARD
         };
+    }
+
+    /** The throw comes on top of the movement of whoever throws: from a run or a jump it goes further. */
+    public static double[] carried(double[] toss, double moveX, double moveY, double moveZ) {
+        return new double[]{toss[0] + limited(moveX), toss[1] + limited(moveY), toss[2] + limited(moveZ)};
+    }
+
+    /** A teleport or a long fall is no throw. */
+    private static double limited(double move) {
+        return Double.isFinite(move) ? Math.max(-MOST_CARRIED, Math.min(MOST_CARRIED, move)) : 0.0;
     }
 
     static double[] normalize(double x, double y, double z) {

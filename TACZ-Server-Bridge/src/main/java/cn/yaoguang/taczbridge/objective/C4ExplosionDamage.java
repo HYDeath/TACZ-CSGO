@@ -23,8 +23,17 @@ public final class C4ExplosionDamage {
     }
 
     public static double raw(double distance) {
-        if (!Double.isFinite(distance) || distance >= RADIUS) return 0.0;
-        return BASE_DAMAGE * (1.0 - Math.max(0.0, distance) / RADIUS);
+        return raw(distance, RADIUS);
+    }
+
+    public static double raw(double distance, double radius) {
+        if (!Double.isFinite(distance) || distance >= radius) return 0.0;
+        return BASE_DAMAGE * (1.0 - Math.max(0.0, distance) / radius);
+    }
+
+    /** Where the damage ends when it is to kill a player with 100 health up to {@code lethal} blocks. */
+    public static double radiusForLethal(double lethal) {
+        return lethal / (1.0 - 100.0 / BASE_DAMAGE);
     }
 
     public static double afterWalls(double rawDamage, double transmission) {

@@ -6,7 +6,10 @@ import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.GunTabType;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
+import com.tacz.guns.client.render.FastPaths;
+import com.tacz.guns.client.event.Cs2Spread;
 import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
+import com.tacz.guns.cs2data.Cs2Match;
 import com.tacz.guns.cs2data.Cs2WeaponDefinition;
 import com.tacz.guns.cs2data.Cs2WeaponRegistry;
 import net.fabricmc.api.EnvType;
@@ -28,8 +31,11 @@ import java.util.Locale;
 public final class CsgoSniperScopeOverlay {
     private static final float AIM_PROGRESS_THRESHOLD = 0.55f;
     private static final float LENS_RADIUS_FACTOR = 0.40f;
-    private static final int BLACKOUT = 0xFF000000;
-    private static final int CROSS = 0xFF000000;
+    /** Four bands of black over one another, the innermost the darkest. How it looks is ours. */
+    private static final int BLUR_STEPS = 4;
+    private static final int BLUR = 0x30000000;
+    /** 黑边和十字线同一个颜色。 */
+    static final int BLACKOUT = 0xFF000000;
 
     private CsgoSniperScopeOverlay() {
     }
@@ -47,6 +53,7 @@ public final class CsgoSniperScopeOverlay {
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.options.getCameraType().isFirstPerson()) {
                 render(graphics, width, height);
+                blur(graphics, minecraft, player);
             }
         }
         return true;
@@ -91,6 +98,10 @@ public final class CsgoSniperScopeOverlay {
         if (scope == null) {
             return false;
         }
+        Cs2WeaponDefinition cs2 = Cs2Match.weapon(gun.getGunId(stack));
+        if (cs2 != null && cs2.zooms != null) {
+            return cs2.hidesGunWhenZoomed;
+        }
         if (scope.isFullscreenOverlayScope()) {
             return true;
         }
@@ -108,6 +119,9 @@ public final class CsgoSniperScopeOverlay {
         }
         if (isSniperClass(gun.getGunId(stack))) {
             return true;
+        }
+        if (Cs2Match.weapon(gun.getGunId(stack)) != null) {
+            return false;
         }
         ClientAttachmentIndex scope = installedScope(gun, stack);
         return scope != null && scope.isFullscreenOverlayScope();
@@ -128,28 +142,61 @@ public final class CsgoSniperScopeOverlay {
                 && "sniper".equalsIgnoreCase(definition.category);
     }
 
+    /** In a match the lines of the cross get broad and faint by as much as the bullet may miss. */
+    private static void blur(GuiGraphicsExtractor graphics, Minecraft minecraft, LocalPlayer player) {
+        int width = minecraft.getWindow().getWidth();
+        int height = minecraft.getWindow().getHeight();
+        double wider = Cs2Spread.wider(player, height);
+        if (!(wider >= 1.0)) return;
+        int gui = Math.max(1, minecraft.getWindow().getGuiScale());
+        // The middle of the solid lines, which are one unit thick
+        int x = Math.round(minecraft.getWindow().getGuiScaledWidth() / 2f) * gui + gui / 2;
+        int y = Math.round(minecraft.getWindow().getGuiScaledHeight() / 2f) * gui + gui / 2;
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(1.0f / gui, 1.0f / gui);
+        for (int part = 1; part <= BLUR_STEPS; part++) {
+            int half = gui / 2 + (int) Math.round(wider * part / BLUR_STEPS);
+            graphics.fill(0, y - half, width, y + half + 1, BLUR);
+            graphics.fill(x - half, 0, x + half + 1, height, BLUR);
+        }
+        graphics.pose().popMatrix();
+    }
+
     public static void render(GuiGraphicsExtractor graphics, int width, int height) {
+        if (FastPaths.scopeBlackout) {
+            ScopeBlackoutRenderState.add(graphics, width, height);
+        } else {
+            shape(width, height, (x0, y0, x1, y1) -> graphics.fill(x0, y0, x1, y1, BLACKOUT));
+        }
+    }
+
+    interface Rectangle {
+        void add(int x0, int y0, int x1, int y1);
+    }
+
+    /** 圆孔外的黑边（一行一行）和十字线，按先后顺序给出；两种画法共用。 */
+    static void shape(int width, int height, Rectangle out) {
         int cx = Math.round(width / 2f);
         int cy = Math.round(height / 2f);
         int radius = Math.max(8, Math.round(Math.min(width, height) * LENS_RADIUS_FACTOR));
         int top = Math.max(0, cy - radius);
         int bottom = Math.min(height, cy + radius + 1);
-        graphics.fill(0, 0, width, top, BLACKOUT);
-        graphics.fill(0, bottom, width, height, BLACKOUT);
+        out.add(0, 0, width, top);
+        out.add(0, bottom, width, height);
         int radiusSq = radius * radius;
         for (int y = top; y < bottom; y++) {
             int dy = y - cy;
             int inside = radiusSq - dy * dy;
             if (inside <= 0) {
-                graphics.fill(0, y, width, y + 1, BLACKOUT);
+                out.add(0, y, width, y + 1);
                 continue;
             }
             int dx = (int) Math.floor(Math.sqrt(inside));
-            graphics.fill(0, y, cx - dx, y + 1, BLACKOUT);
-            graphics.fill(cx + dx + 1, y, width, y + 1, BLACKOUT);
+            out.add(0, y, cx - dx, y + 1);
+            out.add(cx + dx + 1, y, width, y + 1);
         }
-        graphics.fill(0, cy, width, cy + 1, CROSS);
-        graphics.fill(cx, 0, cx + 1, height, CROSS);
+        out.add(0, cy, width, cy + 1);
+        out.add(cx, 0, cx + 1, height);
     }
 
     /** 枪上实际生效的镜：玩家装的优先，其次是枪包内置镜（Bridge 代理枪没有内置镜）。 */

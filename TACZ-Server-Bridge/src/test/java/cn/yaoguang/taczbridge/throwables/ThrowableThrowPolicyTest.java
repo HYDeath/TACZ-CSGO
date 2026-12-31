@@ -24,4 +24,12 @@ class ThrowableThrowPolicyTest {
         assertFalse(ThrowableThrowPolicy.heldMatches("lrtactical:m67", "cs2guns:ak47_red", 1));
         assertFalse(ThrowableThrowPolicy.heldMatches("lrtactical:m67", null, 1));
     }
+
+    @Test
+    void throwerInAnotherWorldOnlyHearsOfTheEnd() {
+        assertTrue(ThrowableThrowPolicy.showsThrower(true, true));
+        assertFalse(ThrowableThrowPolicy.showsThrower(true, false));
+        assertTrue(ThrowableThrowPolicy.showsThrower(false, true));
+        assertTrue(ThrowableThrowPolicy.showsThrower(false, false));
+    }
 }

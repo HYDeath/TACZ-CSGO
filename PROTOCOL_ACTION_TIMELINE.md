@@ -17,7 +17,7 @@ u8      version     = 1
 VarInt  entityId    acting entity
 VarLong sequence    server-wide, strictly increasing; START and END of one action share it
 u8      phase       0 START, 1 END
-u8      action      0 FIRE, 1 RELOAD, 2 MELEE, 3 MELEE_LEFT, 4 MELEE_RIGHT, 5 AIM, 6 DRAW
+u8      action      0 FIRE, 1 RELOAD, 2 MELEE, 3 MELEE_LEFT, 4 MELEE_RIGHT, 5 AIM, 6 DRAW, 7 PIN
 VarInt  elapsedMs   server time from the action start to this packet (no shared clock needed)
 VarInt  durationMs  nominal length for START (0 = open-ended: AIM); 0 for END
 u8      flags       bit0 interruptible, bit1 empty reload, bit2 shell (per-round) reload
@@ -47,6 +47,7 @@ Actions 5 and 6 were added on 2026-11-14 without a version bump: they use the sa
   - **MELEE** — gun bayonet/stock melee, 900 ms.
   - **MELEE_LEFT / MELEE_RIGHT** — LR Tactical knife attacks, duration = the server cooldown (at least 250 ms). Observers previously received nothing for these. Gun-pack knives (`swingKnifeGun`) send the same: 700 ms light, 1050 ms heavy. No END.
   - **AIM** — a state, not a body action, so it runs alongside FIRE/RELOAD. START (duration 0, open-ended) when `c2s_player_aim` turns aim on with a TACZ gun held. END COMPLETED when it turns off. END CANCELLED on draw (weapon switch) or when an aim packet arrives without a gun. The client only reports changes, so the Bridge only sends changes too.
+  - **PIN** — a state: a match grenade held with the pin out (`tacz:c2s_csgo_pin`, one boolean). START when it comes out and again every half second with the same sequence, for observers who have come into view; END when it is thrown, put away or its player is dead. The client shows it as "uses the item in the hand", so the plain player model and the YSM models raise the arm. Added 2026-12-29.
   - **DRAW** — START on `c2s_player_draw_gun` when the newly held item is a TACZ gun, 400 ms (TACZ's default draw time; the Bridge has no per-gun draw data). No END.
 
 ## Client rules (TACZ)

@@ -4,9 +4,11 @@ import com.tacz.guns.GunMod;
 import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
+import com.tacz.guns.api.item.nbt.AttachmentItemDataAccessor;
 import cn.sh1rocu.tacz.api.network.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import cn.sh1rocu.tacz.api.network.PacketType;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -78,6 +80,9 @@ public class ClientMessageLaserColor implements FabricPacket {
     }
 
     public void handle(ServerPlayer player, PacketSender responseSender) {
+        if (gunSlotIndex < 0) {
+            return;
+        }
         Inventory inventory = player.getInventory();
         ItemStack gunItem = inventory.getItem(gunSlotIndex);
         IGun iGun = IGun.getIGunOrNull(gunItem);
@@ -85,9 +90,10 @@ public class ClientMessageLaserColor implements FabricPacket {
             for (var entry : colorMap.entrySet()) {
                 AttachmentType type = entry.getKey();
                 int color = entry.getValue();
-                ItemStack attachment = iGun.getAttachment(gunItem, type);
-                if (attachment.getItem() instanceof IAttachment iAttachment) {
-                    iAttachment.setLaserColor(attachment, color);
+                CompoundTag attachment = iGun.getAttachmentTag(gunItem, type);
+                if (attachment != null) {
+                    AttachmentItemDataAccessor.setLaserColorToTag(attachment, color);
+                    iGun.setAttachmentTag(gunItem, type, attachment);
                 }
             }
             if (applyGunColor) {

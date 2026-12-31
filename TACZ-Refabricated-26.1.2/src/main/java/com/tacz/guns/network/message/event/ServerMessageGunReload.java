@@ -4,7 +4,6 @@ import cn.sh1rocu.tacz.compat.YsmActionBridge;
 import cn.sh1rocu.tacz.util.BufUtil;
 import cn.sh1rocu.tacz.api.LogicalSide;
 import com.tacz.guns.GunMod;
-import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.event.common.GunReloadEvent;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -57,10 +56,8 @@ public class ServerMessageGunReload implements FabricPacket {
             return;
         }
         if (level.getEntity(message.shooterId) instanceof LivingEntity shooter) {
-            // 本地玩家已在发送 C2S 前乐观投递同一事件；S2C 仅作权威确认，避免重播动画。
-            if (shooter instanceof LocalPlayer localPlayer
-                    && IClientPlayerGunOperator.fromLocalPlayer(localPlayer)
-                    .getDataHolder().isReloadRequestLatched()) {
+            // 自己换弹，LocalPlayerReload 当场已经处理过。消息晚到时换弹可能已经取消，再处理一次，F5 里会白做一遍换弹。
+            if (shooter instanceof LocalPlayer) {
                 return;
             }
             ItemStack gunItem = message.gunItemStack.isEmpty()

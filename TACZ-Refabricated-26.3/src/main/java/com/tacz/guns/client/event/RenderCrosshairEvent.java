@@ -10,6 +10,9 @@ import com.tacz.guns.api.client.animation.statemachine.AnimationStateContext;
 import com.tacz.guns.api.client.animation.statemachine.AnimationStateMachine;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.csgo.client.CsgoMatchDetails;
+import com.tacz.guns.csgo.client.CsgoCrosshairScreen;
+import com.tacz.guns.csgo.client.hud.Crosshair;
 import com.tacz.guns.csgo.client.CsgoNametagHider;
 import com.tacz.guns.client.gui.GunRefitScreen;
 import com.tacz.guns.client.gameplay.ClientAimCapability;
@@ -48,13 +51,15 @@ public class RenderCrosshairEvent {
             return;
         }
         if (!IGun.mainHandHoldGun(player)) {
+            // In a match the cross is the same for a grenade and the C4.
+            if (inMatch(player)) renderCrosshair(guiGraphics, window);
             return;
         }
 
-        // 击中显示
-        renderHitMarker(guiGraphics, window);
+        // 击中显示：比赛里要房间开了才有，隔着烟和墙打中也会告诉人
+        if (!CsgoNametagHider.matchActive() || CsgoMatchDetails.hitMarker()) renderHitMarker(guiGraphics, window);
         // 换弹进行时取消准心渲染
-        if (IClientPlayerGunOperator.fromLocalPlayer(player).getDataHolder().isReloadBlockingActions()) {
+        if (!inMatch(player) && IClientPlayerGunOperator.fromLocalPlayer(player).getDataHolder().isReloadBlockingActions()) {
             return;
         }
         // 打开枪械改装界面的时候，取消准心渲染
@@ -69,6 +74,12 @@ public class RenderCrosshairEvent {
 
         if (CsgoSniperScopeOverlay.handleHud(guiGraphics, window.getGuiScaledWidth(),
                 window.getGuiScaledHeight(), player, stack)) {
+            return;
+        }
+
+        // In a match it stays during a reload and an inspection; only a sight takes its place.
+        if (inMatch(player)) {
+            if (!CsgoSniperScopeOverlay.clientAiming(player)) renderCrosshair(guiGraphics, window);
             return;
         }
 
@@ -91,6 +102,11 @@ public class RenderCrosshairEvent {
         });
     }
 
+    /** Whether the player fights in a match, where every item has the same crosshair. */
+    public static boolean inMatch(LocalPlayer player) {
+        return CsgoNametagHider.matchActive() && !player.isSpectator() && !player.isDeadOrDying();
+    }
+
     public static void onRenderTick(RenderTickEvent event) {
         // 奇迹的是，RenderGameOverlayEvent.PreLayer 事件中，screen 还未被赋值...
         isRefitScreen = com.tacz.guns.client.compat.TaczClientAccess.screen(Minecraft.getInstance()) instanceof GunRefitScreen;
@@ -103,7 +119,7 @@ public class RenderCrosshairEvent {
         if (!options.getCameraType().isFirstPerson() && !shoulderSurfingForceShow) {
             return;
         }
-        if (false /* hideGui removed in 26.3 */) {
+        if (com.tacz.guns.client.compat.TaczClientAccess.hideGui(Minecraft.getInstance())) {
             return;
         }
         MultiPlayerGameMode gameMode = Minecraft.getInstance().gameMode;
@@ -119,7 +135,7 @@ public class RenderCrosshairEvent {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && CsgoNametagHider.matchActive()
                 && !CsgoSniperScopeOverlay.clientAiming(player)) {
-            renderArenaBloom(graphics, width, height, player);
+            renderArenaBloom(graphics, player);
             return;
         }
 
@@ -131,18 +147,21 @@ public class RenderCrosshairEvent {
         graphics.blit(RenderPipelines.GUI_TEXTURED, location, (int) x, (int) y, (float)(0), (float)(0), 16, 16, 16, 16, color);
     }
 
-    private static void renderArenaBloom(GuiGraphicsExtractor graphics, int width, int height, LocalPlayer player) {
+    private static void renderArenaBloom(GuiGraphicsExtractor graphics, LocalPlayer player) {
         double speed = Math.hypot(player.getDeltaMovement().x, player.getDeltaMovement().z);
-        int gap = CsgoArenaCrosshair.gap(speed, !player.onGround());
-        int arm = CsgoArenaCrosshair.ARM;
-        int cx = width / 2;
-        int cy = height / 2;
-        int color = 0xE6FFFFFF;
-        graphics.fill(cx - gap - arm, cy, cx - gap, cy + 1, color);
-        graphics.fill(cx + gap + 1, cy, cx + gap + 1 + arm, cy + 1, color);
-        graphics.fill(cx, cy - gap - arm, cx + 1, cy - gap, color);
-        graphics.fill(cx, cy + gap + 1, cx + 1, cy + gap + 1 + arm, color);
-        graphics.fill(cx, cy, cx + 1, cy + 1, color);
+        Window window = Minecraft.getInstance().getWindow();
+        int gui = Math.max(1, window.getGuiScale());
+        int cx = window.getWidth() / 2;
+        int cy = window.getHeight() / 2;
+        if (RenderConfig.CS2_CROSSHAIR_FOLLOWS_RECOIL.get()) {
+            cx += Cs2ViewRecoil.crosshairX(window.getHeight());
+            cy += Cs2ViewRecoil.crosshairY(window.getHeight());
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(1.0f / gui, 1.0f / gui);
+        double spread = Cs2Spread.wider(player, window.getHeight());
+        CsgoCrosshairScreen.look().draw(graphics::fill, cx, cy, gui, Double.isNaN(spread) ? Crosshair.opened(speed, !player.onGround()) : spread / gui);
+        graphics.pose().popMatrix();
     }
 
     private static void renderHitMarker(GuiGraphicsExtractor graphics, Window window) {

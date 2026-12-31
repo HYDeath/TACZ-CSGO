@@ -18,6 +18,7 @@ public final class GunIdMapper {
     private final Set<String> allowedNamespaces;
     private final Set<String> excludedNamespaces;
     private final Map<String, String> exact;
+    private final Set<String> matchOnly;
     private final Map<String, String> exactPaths;
     private final List<PrefixRule> prefixes;
     private final List<NeedleRule> needles;
@@ -26,9 +27,15 @@ public final class GunIdMapper {
         this.allowedNamespaces = strings(root.get("allowed_namespaces"));
         this.excludedNamespaces = strings(root.get("excluded_namespaces"));
         this.exact = stringMap(object(root, "exact"));
+        this.matchOnly = strings(root.get("match_only"));
         this.exactPaths = stringMap(object(root, "exact_paths"));
         this.prefixes = prefixRules(root.getAsJsonArray("path_prefixes"));
         this.needles = needleRules(root.getAsJsonArray("needles"));
+    }
+
+    /** Guns of other packs that stand for a CS2 gun in a match and are what their pack makes them everywhere else. */
+    public boolean matchOnly(@Nullable String gunId) {
+        return gunId != null && matchOnly.contains(gunId.trim().toLowerCase(Locale.ROOT));
     }
 
     public @Nullable String weaponId(@Nullable String gunId) {

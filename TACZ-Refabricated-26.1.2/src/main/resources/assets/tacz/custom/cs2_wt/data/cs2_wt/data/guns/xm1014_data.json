@@ -7,7 +7,7 @@
     12
   ],
   "bolt": "closed_bolt",
-  "rpm": 200,
+  "rpm": 171,
   "bullet": {
     "life": 0.6,
     "bullet_amount": 8,

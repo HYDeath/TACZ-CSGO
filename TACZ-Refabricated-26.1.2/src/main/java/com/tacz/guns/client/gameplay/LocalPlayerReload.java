@@ -8,6 +8,8 @@ import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.event.common.GunReloadEvent;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.gun.AbstractGunItem;
+import com.tacz.guns.cs2data.Cs2Match;
+import com.tacz.guns.cs2data.Cs2WeaponDefinition;
 import com.tacz.guns.client.animation.statemachine.GunAnimationConstant;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientGunIndex;
@@ -57,7 +59,7 @@ public class LocalPlayerReload {
         // 问题2：换弹无冷却 —— 无 MOD 服务端不会同步 reloadState，client 状态锁在 ~250ms
         // 后就释放，按住换弹键会每 tick 重新触发 reload()，形成"无限换弹"。这里用客户端
         // 权威换弹窗口做重入闸门：本次换弹尚未结束（窗口内）时，一律拒绝再次换弹。
-        if (data.isClientReloading() || data.isReloadRequestLatched()) {
+        if (data.isClientReloading() || data.isReloadRequestLatched() || com.tacz.guns.csgo.client.CsgoSilencer.busy()) {
             return;
         }
         // 拉栓进行中禁止换弹：bolt 动画/声音未结束时按换弹键会导致拉栓与换弹动画互抢，
@@ -124,10 +126,10 @@ public class LocalPlayerReload {
         }
         // 显示资源缺失不能阻止服务端权威换弹，只跳过本地声音/动画。
         TimelessAPI.getGunDisplay(mainHandItem)
-                .ifPresent(display -> this.doReload(gunItem, display, gunData, mainHandItem));
+                .ifPresent(display -> this.doReload(gunItem, display, gunData, mainHandItem, reloadMillis));
     }
 
-    private void doReload(IGun iGun, GunDisplayInstance display, GunData gunData, ItemStack mainHandItem) {
+    private void doReload(IGun iGun, GunDisplayInstance display, GunData gunData, ItemStack mainHandItem, long reloadMillis) {
         var animationStateMachine = display.getAnimationStateMachine();
         if (animationStateMachine != null) {
             Bolt boltType = gunData.getBolt();
@@ -140,6 +142,10 @@ public class LocalPlayerReload {
             // 触发 reload，停止播放声音
             SoundPlayManager.stopPlayGunSound();
             SoundPlayManager.playReloadSound(player, display, noAmmo);
+            // 比赛里换弹时间按 CS2 走，动画跟着变快或变慢，动作做完的时候正好能开枪。
+            Cs2WeaponDefinition cs2 = Cs2Match.weapon(iGun.getGunId(mainHandItem));
+            animationStateMachine.getAnimationController().setDurations(cs2 == null ? null
+                    : animation -> cs2.reloadAnimationSeconds(animation, reloadMillis / 1000.0));
             animationStateMachine.trigger(GunAnimationConstant.INPUT_RELOAD);
         }
     }
@@ -173,6 +179,11 @@ public class LocalPlayerReload {
     }
 
     static long estimateReloadMillis(IGun iGun, GunData gunData, ItemStack mainHandItem) {
+        Cs2WeaponDefinition cs2 = Cs2Match.weapon(iGun.getGunId(mainHandItem));
+        if (cs2 != null && cs2.reloadSeconds > 0.0) {
+            int loaded = iGun.getCurrentAmmoCount(mainHandItem) + (iGun.hasBulletInBarrel(mainHandItem) ? 1 : 0);
+            return cs2.reloadMillis(loaded);
+        }
         GunReloadData reloadData = gunData.getReloadData();
         boolean noAmmo;
         if (gunData.getBolt() == Bolt.OPEN_BOLT) {

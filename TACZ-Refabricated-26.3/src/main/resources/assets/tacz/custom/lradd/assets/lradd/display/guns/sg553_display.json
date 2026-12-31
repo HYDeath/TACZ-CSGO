@@ -53,7 +53,7 @@
         "reload_empty": "lradd:item/sg553_reload_empty",
         "reload_tactical": "lradd:item/sg553_reload_tactical",
         "inspect": "lradd:item/sg553_inspect",
-        "inspect_empty": "lradd:item/sg553_inspect_empty",
+        "inspect_empty": "lradd:item/sg553_inspect",
         "draw": "lradd:item/sg553_draw",
         "put_away": "lradd:item/sg553_put_away",
         "shoot_3p": "lradd:item/sg553_fire_3p",

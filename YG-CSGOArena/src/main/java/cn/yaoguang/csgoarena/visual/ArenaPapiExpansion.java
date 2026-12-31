@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Backend PAPI values forwarded by TAB-Bridge to Velocity TAB.
+ * What a match gives to the player list is in {@link TabValues}.
  * Velocity {@code scoreboard-teams.invisible-nametags: "%csgo_in_match%=yes"}.
  */
 public final class ArenaPapiExpansion extends PlaceholderExpansion {
@@ -44,6 +45,6 @@ public final class ArenaPapiExpansion extends PlaceholderExpansion {
             return plugin.getNametags() != null && plugin.getNametags().hidden(player.getUniqueId())
                     ? "yes" : "no";
         }
-        return null;
+        return plugin.getTabValues() == null ? null : plugin.getTabValues().value(player.getUniqueId(), params);
     }
 }

@@ -22,6 +22,8 @@ public final class YsmHandAlignMath {
     public static final float EMPTY_HAND_Y = 1.8f;
     public static final float STEVE_ARM_X = 5.0f;
     public static final float STEVE_ARM_Y = 2.0f;
+    /** The vanilla arm box reaches from 2 pixels above its pivot to 10 below. */
+    public static final float STEVE_SHOULDER_TO_HAND = 10.0f;
 
     private YsmHandAlignMath() {
     }
@@ -39,6 +41,11 @@ public final class YsmHandAlignMath {
 
     public static float[] shoulderAlignBlocks(float pivotPx, float pivotPy, float pivotPz) {
         return new float[]{-pivotPx / 16.0f, -pivotPy / 16.0f, -pivotPz / 16.0f};
+    }
+
+    /** Height, in the model's own pixels, that must sit on the gun's shoulder point so that the hand ends where the vanilla hand does. */
+    public static float shoulderForHandEnd(float handEndY) {
+        return handEndY + STEVE_SHOULDER_TO_HAND;
     }
 
     /**

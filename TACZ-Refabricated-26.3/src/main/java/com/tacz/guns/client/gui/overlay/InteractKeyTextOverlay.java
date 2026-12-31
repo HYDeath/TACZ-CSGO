@@ -7,6 +7,8 @@ import com.tacz.guns.block.AbstractGunSmithTableBlock;
 import com.tacz.guns.client.input.InteractKey;
 import com.tacz.guns.config.client.RenderConfig;
 import com.tacz.guns.config.util.InteractKeyConfigRead;
+import com.tacz.guns.csgo.client.CsgoMapUse;
+import com.tacz.guns.csgo.client.MatchHud;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -98,7 +100,7 @@ public class InteractKeyTextOverlay {
         BlockState block = player.level().getBlockState(blockPos);
         // 瑶光：Bridge 服务端的代理工作台（服务端方块不是 TACZ 工作台，但右键会打开工作台）
         boolean proxyWorkbench = InteractKey.isProxyWorkbench(player, blockPos);
-        if (!InteractKeyConfigRead.canInteractBlock(block) && !proxyWorkbench) {
+        if (!CsgoMapUse.usable(block) || !InteractKeyConfigRead.canInteractBlock(block) && !proxyWorkbench) {
             return;
         }
         boolean mainHandHoldGun = IGun.mainHandHoldGun(player);
@@ -106,8 +108,9 @@ public class InteractKeyTextOverlay {
         boolean willFilterByHand = RenderConfig.AUTO_SELECT_GUN_SMITH_TABLE_FILTER.get() && hasGunSmithTableFilterItem;
         if (mainHandHoldGun) {
             // 持枪：用 TACZ 的交互键
+            // In a match the use key of the match opens a door, too.
             renderText(graphics, width, height, mc.font,
-                    InteractKey.INTERACT_KEY.getTranslatedKeyMessage().getString(), willFilterByHand);
+                    (MatchHud.active() ? mc.options.keyInventory : InteractKey.INTERACT_KEY).getTranslatedKeyMessage().getString(), willFilterByHand);
         } else if (hasGunSmithTableFilterItem || proxyWorkbench) {
             // 未持枪但手里有枪/配件/弹药：走原版使用键（右键开工作台）
             renderText(graphics, width, height, mc.font,
@@ -121,7 +124,7 @@ public class InteractKeyTextOverlay {
             return;
         }
         Entity entity = entityHitResult.getEntity();
-        if (InteractKeyConfigRead.canInteractEntity(entity)) {
+        if (CsgoMapUse.usableEntities() && InteractKeyConfigRead.canInteractEntity(entity)) {
             renderText(graphics, width, height, mc.font,
                     InteractKey.INTERACT_KEY.getTranslatedKeyMessage().getString(), false);
         }
@@ -139,6 +142,11 @@ public class InteractKeyTextOverlay {
     private static void renderText(GuiGraphicsExtractor graphics, int width, int height,
                                    Font font, String keyName, boolean willFilterByHand) {
         Component title = Component.translatable("gui.tacz.interact_key.text.desc", StringUtils.capitalize(keyName));
+        // 对局里和其他对局文字一样大，不随 GUI 缩放变化。
+        if (com.tacz.guns.csgo.client.MatchHud.active()) {
+            com.tacz.guns.csgo.client.MatchHud.interactText(graphics, title);
+            return;
+        }
         // 颜色补 alpha：TextColor#getValue 给的是六位色，26.2 会把 alpha=0 的整段丢弃。
         graphics.text(font, title,
                 (int) ((width - font.width(title)) / 2.0f), (int) (height / 2.0f - 25),

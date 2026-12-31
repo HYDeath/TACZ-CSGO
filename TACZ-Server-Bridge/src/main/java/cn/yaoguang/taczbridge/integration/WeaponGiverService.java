@@ -1,5 +1,6 @@
 package cn.yaoguang.taczbridge.integration;
 
+import cn.yaoguang.taczbridge.damage.ZeusDamageRule;
 import cn.yaoguang.csgoarena.port.WeaponGiverPort;
 import cn.yaoguang.csgoarena.shop.HotbarSlots;
 import cn.yaoguang.taczbridge.TaczBridgePlugin;
@@ -7,6 +8,7 @@ import cn.yaoguang.taczbridge.item.AttachmentMetadataStore;
 import cn.yaoguang.taczbridge.item.GunAmmoStore;
 import cn.yaoguang.taczbridge.item.ProxyGunFactory;
 import cn.yaoguang.taczbridge.item.ProxyItemReader;
+import cn.yaoguang.taczbridge.item.Silencer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -46,9 +48,10 @@ public final class WeaponGiverService implements WeaponGiverPort {
 
     private MutationResult giveCreatedGun(Player player, String gunId, int hotbarSlot) {
         GunAmmoStore.Profile profile = plugin.getAmmoStore().get(gunId);
-        int ammo = ArenaReserveAmmo.magazine(plugin.getCs2Weapons().resolveGun(gunId),
+        int ammo = ZeusDamageRule.isZeus(gunId) ? 1 : ArenaReserveAmmo.magazine(plugin.getCs2Weapons().resolveGun(gunId),
                 (profile != null) ? profile.capacity() : 30);
-        String fireMode = profile == null ? "AUTO" : profile.defaultFireMode();
+        var cs2 = plugin.getCs2Weapons().resolveGun(gunId);
+        String fireMode = cs2 != null ? cs2.matchFireMode("") : profile == null ? "AUTO" : profile.defaultFireMode();
         float cmd = (float) plugin.getGunRegistry().getCustomModelData(gunId);
         ItemStack item = createArenaGun(gunId, ammo, fireMode, cmd);
         if (item == null) {
@@ -64,18 +67,21 @@ public final class WeaponGiverService implements WeaponGiverPort {
 
     /**
      * Arena shop/loadout guns only. Snipers get their pack scope in NBT so the
-     * client can zoom after the paper proxy is rebuilt.
+     * client can zoom after the paper proxy is rebuilt; the USP-S and the M4A1-S come with their silencer.
      */
     private ItemStack createArenaGun(String gunId, int ammo, String fireMode, float cmd) {
+        MatchMagazine.Load load = MatchMagazine.load(ammo, plugin.getAmmoStore().get(gunId).isOpenBolt());
         String scopeId = CsgoSniperScopePolicy.scopeId(gunId, plugin.getAttachmentMetadata());
-        if (scopeId == null) {
-            return ProxyGunFactory.create(gunId, ammo, fireMode, false, cmd);
+        var weapon = plugin.getCs2Weapons().resolveGun(gunId);
+        String silencer = weapon == null || !weapon.usesSecondaryWhenSilenced() ? null : Silencer.part(gunId, plugin.getAttachmentMetadata());
+        if (scopeId == null && silencer == null) {
+            return ProxyGunFactory.create(gunId, load.ammo(), fireMode, load.chambered(), cmd);
         }
-        Map<AttachmentMetadataStore.Type, ProxyItemReader.AttachmentState> attachments = Map.of(
-                AttachmentMetadataStore.Type.SCOPE,
-                new ProxyItemReader.AttachmentState(scopeId, ProxyGunFactory.attachmentItemSnbt(scopeId)));
+        Map<AttachmentMetadataStore.Type, ProxyItemReader.AttachmentState> attachments = new java.util.EnumMap<>(AttachmentMetadataStore.Type.class);
+        if (scopeId != null) attachments.put(AttachmentMetadataStore.Type.SCOPE, new ProxyItemReader.AttachmentState(scopeId, ProxyGunFactory.attachmentItemSnbt(scopeId)));
+        if (silencer != null) attachments.put(AttachmentMetadataStore.Type.MUZZLE, new ProxyItemReader.AttachmentState(silencer, ProxyGunFactory.attachmentItemSnbt(silencer)));
         ProxyItemReader.ProxyState state = new ProxyItemReader.ProxyState(
-                gunId, UUID.randomUUID().toString(), ammo, fireMode, false, null, false, attachments);
+                gunId, UUID.randomUUID().toString(), load.ammo(), fireMode, load.chambered(), null, false, attachments);
         return ProxyGunFactory.create(ProxyGunFactory.withBuiltins(state), cmd, 1);
     }
 
@@ -88,14 +94,7 @@ public final class WeaponGiverService implements WeaponGiverPort {
         if (!ArenaReserveAmmo.needed(gunId, magazineSize)) return;
         String ammoId = plugin.getAmmoStore().getAmmoId(gunId);
         if (ammoId == null || ammoId.isBlank()) return;
-        int remaining = ArenaReserveAmmo.reserve(plugin.getCs2Weapons().resolveGun(gunId), magazineSize);
-        while (remaining > 0) {
-            int stack = Math.min(64, remaining);
-            ItemStack reserve = ProxyGunFactory.createAmmo(ammoId, stack);
-            if (reserve == null) return;
-            if (add(player, reserve) != MutationResult.SUCCESS) return;
-            remaining -= stack;
-        }
+        grantReserve(player, gunId, ammoId, ArenaReserveAmmo.reserve(plugin.getCs2Weapons().resolveGun(gunId), magazineSize));
     }
 
     /**
@@ -121,12 +120,78 @@ public final class WeaponGiverService implements WeaponGiverPort {
                 changed = true;
             }
         }
-        Map<String, Integer> reserveTarget = ArenaReserveAmmo.reserveTargets(guns);
         if (clearKitAmmo(player)) changed = true;
-        for (var entry : reserveTarget.entrySet()) {
-            if (grantReserve(player, entry.getKey(), entry.getValue())) changed = true;
+        for (ArenaReserveAmmo.GunNeed gun : guns) {
+            if (grantReserve(player, gun.gunId(), gun.ammoId(), gun.reserveRounds())) changed = true;
         }
         if (changed) player.updateInventory();
+    }
+
+    @Override
+    public int takeReserve(Player player, ItemStack gun) {
+        ArenaReserveAmmo.GunNeed own = needOf(gun);
+        if (player == null || own == null) return 0;
+        var inv = player.getInventory();
+        int taken = 0;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (!own.gunId().equals(ProxyItemReader.readAmmoGun(item))) continue;
+            taken += item.getAmount();
+            inv.setItem(i, null);
+        }
+        return taken;
+    }
+
+    @Override
+    public void noteWeaponSwitch(Player player, ItemStack next) {
+        plugin.getShootHandler().cancelReload(player.getUniqueId());
+        plugin.getShootHandler().noteWeaponSwitch(player, next);
+    }
+
+    @Override
+    public org.bukkit.util.Vector movement(Player player) {
+        return plugin.getMovementTracker() == null ? new org.bukkit.util.Vector() : plugin.getMovementTracker().velocity(player);
+    }
+
+    /** Rounds in the inventory that are the reserve of this gun. */
+    private static int reserveOf(Player player, String gunId) {
+        var inv = player.getInventory();
+        int carried = 0;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack item = inv.getItem(i);
+            if (gunId.equals(ProxyItemReader.readAmmoGun(item))) carried += item.getAmount();
+        }
+        return carried;
+    }
+
+    @Override
+    public void giveReserve(Player player, ItemStack gun, int rounds) {
+        ArenaReserveAmmo.GunNeed need = needOf(gun);
+        if (player != null && need != null) grantReserve(player, need.gunId(), need.ammoId(), rounds);
+    }
+
+    @Override
+    public boolean isUnused(Player player, ItemStack gun) {
+        ProxyItemReader.ProxyState state = ProxyItemReader.readState(gun);
+        if (state == null) return true;
+        int loaded = state.ammo() + (state.bulletInBarrel() ? 1 : 0);
+        if (ZeusDamageRule.isZeus(state.gunId())) return loaded >= 1;
+        ArenaReserveAmmo.GunNeed need = needOf(gun);
+        if (need == null) return true;
+        // Reloading fills the magazine again, but the reserve shows that it was fired.
+        return loaded >= need.magazineSize() && reserveOf(player, need.gunId()) >= need.reserveRounds();
+    }
+
+    /** Magazine, ammo type and reserve of a match gun; null for anything without ammo. */
+    private ArenaReserveAmmo.@Nullable GunNeed needOf(@Nullable ItemStack item) {
+        if (item == null || !ProxyGunFactory.TYPE_GUN.equals(ProxyItemReader.readProxyType(item))) return null;
+        String gunId = ProxyItemReader.readGunId(item);
+        GunAmmoStore.Profile profile = plugin.getAmmoStore().get(gunId);
+        var cs2 = plugin.getCs2Weapons().resolveGun(gunId);
+        int magazine = ArenaReserveAmmo.magazine(cs2, profile != null ? profile.capacity() : 30);
+        String ammoId = plugin.getAmmoStore().getAmmoId(gunId);
+        if (!ArenaReserveAmmo.needed(gunId, magazine) || ammoId == null || ammoId.isBlank()) return null;
+        return new ArenaReserveAmmo.GunNeed(gunId, ammoId, magazine, ArenaReserveAmmo.reserve(cs2, magazine));
     }
 
     @Override
@@ -172,16 +237,20 @@ public final class WeaponGiverService implements WeaponGiverPort {
         GunAmmoStore.Profile profile = plugin.getAmmoStore().get(gunId);
         var cs2 = plugin.getCs2Weapons().resolveGun(gunId);
         int capacity = ArenaReserveAmmo.magazine(cs2, profile != null ? profile.capacity() : 30);
-        if (!ArenaReserveAmmo.needed(gunId, capacity)) return null;
+        boolean zeus = ZeusDamageRule.isZeus(gunId);
+        if (!zeus && !ArenaReserveAmmo.needed(gunId, capacity)) return null;
         String ammoId = plugin.getAmmoStore().getAmmoId(gunId);
-        if (ammoId != null && !ammoId.isBlank()) {
+        if (!zeus && ammoId != null && !ammoId.isBlank()) {
             guns.add(new ArenaReserveAmmo.GunNeed(gunId, ammoId, capacity,
                     ArenaReserveAmmo.reserve(cs2, capacity)));
         }
+        MatchMagazine.Load load = zeus ? new MatchMagazine.Load(1, false)
+                : MatchMagazine.load(capacity, profile != null && profile.isOpenBolt());
         float cmd = plugin.getGunRegistry().getCustomModelData(gunId);
         ProxyItemReader.ProxyState updated = new ProxyItemReader.ProxyState(
-                state.gunId(), state.instanceId(), capacity, state.fireMode(),
-                true, state.displayId(), state.attachmentLock(), state.attachments(),
+                state.gunId(), state.instanceId(), load.ammo(),
+                cs2 != null ? cs2.matchFireMode(state.fireMode()) : state.fireMode(),
+                load.chambered(), state.displayId(), state.attachmentLock(), state.attachments(),
                 state.enchantments(), state.durability(), state.maxDurability());
         ItemStack rebuilt = ProxyGunFactory.create(updated, cmd, Math.max(1, item.getAmount()), item);
         if (rebuilt == null) return null;
@@ -203,12 +272,12 @@ public final class WeaponGiverService implements WeaponGiverPort {
         return changed;
     }
 
-    private boolean grantReserve(Player player, String ammoId, int targetRounds) {
+    private boolean grantReserve(Player player, String gunId, String ammoId, int targetRounds) {
         int remaining = Math.max(0, targetRounds);
         boolean granted = false;
         while (remaining > 0) {
             int stack = Math.min(64, remaining);
-            ItemStack reserve = ProxyGunFactory.createAmmo(ammoId, stack);
+            ItemStack reserve = ProxyGunFactory.createAmmo(ammoId, stack, gunId);
             if (reserve == null) return granted;
             if (add(player, reserve) != MutationResult.SUCCESS) return granted;
             remaining -= stack;
@@ -230,7 +299,7 @@ public final class WeaponGiverService implements WeaponGiverPort {
 
     @Override
     public MutationResult giveThrowable(Player player, String throwableId) {
-        return giveThrowable(player, throwableId, HotbarSlots.forId(throwableId));
+        return giveThrowable(player, throwableId, HotbarSlots.placeFor(player.getInventory(), throwableId, this::readKitIdentity));
     }
 
     @Override

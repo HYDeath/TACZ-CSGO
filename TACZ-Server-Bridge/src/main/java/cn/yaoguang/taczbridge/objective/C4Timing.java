@@ -44,6 +44,16 @@ public final class C4Timing {
         return elapsedMillis >= Math.max(0L, fuseMillis) + 1_000L;
     }
 
+    /** A kit is bought to be faster: it never makes a defuse longer, whatever the two times are set to. */
+    public static int defuseTicks(boolean kit, int bareTicks, int kitTicks) {
+        return Math.max(1, kit ? Math.min(kitTicks, bareTicks) : bareTicks);
+    }
+
+    /** Progress 0..1 of a plant or a defuse that takes {@code ticks} at full server speed. */
+    public static double actionProgress(long elapsedNanos, int ticks) {
+        return clamp(elapsedNanos / (Math.max(1, ticks) * 50_000_000.0));
+    }
+
     private static double clamp(double value) {
         return Math.max(0.0, Math.min(1.0, value));
     }

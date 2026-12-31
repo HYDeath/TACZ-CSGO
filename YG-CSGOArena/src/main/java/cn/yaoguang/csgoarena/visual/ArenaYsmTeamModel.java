@@ -42,13 +42,15 @@ public final class ArenaYsmTeamModel {
         return settings.enabled();
     }
 
-    public void apply(Player player, Team team) {
+    public void apply(RoomSession session, Player player, Team team) {
         if (!settings.enabled() || player == null || !player.isOnline()) return;
-        ArenaYsmTeamModelPolicy.Appearance appearance = ArenaYsmTeamModelPolicy.appearanceOf(team, settings);
-        if (appearance == null || !appearance.usable()) return;
-        byte[] payload = ArenaYsmTeamModelPolicy.forcePacket(
-                player.getUniqueId(), appearance.modelId(), appearance.textureId());
-        send(player, payload);
+        // Looked up when it is sent: the match may be decided in between, and nobody takes the model off again then.
+        player.getScheduler().run(plugin, task -> {
+            ArenaYsmTeamModelPolicy.Appearance appearance = ArenaYsmTeamModelPolicy.appearanceIn(session, team, settings);
+            if (appearance == null || !appearance.usable() || !player.isOnline()) return;
+            player.sendPluginMessage(plugin, ArenaYsmTeamModelPolicy.CHANNEL, ArenaYsmTeamModelPolicy.forcePacket(
+                    player.getUniqueId(), appearance.modelId(), appearance.textureId()));
+        }, null);
     }
 
     public void restore(Player player) {
@@ -61,7 +63,7 @@ public final class ArenaYsmTeamModel {
         session.participants().forEach((id, participant) -> {
             if (participant.disconnected() || participant.team() == Team.SPECTATOR) return;
             Player player = plugin.getServer().getPlayer(id);
-            if (player != null && player.isOnline()) apply(player, participant.team());
+            if (player != null && player.isOnline()) apply(session, player, participant.team());
         });
     }
 

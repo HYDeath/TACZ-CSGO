@@ -51,6 +51,14 @@ class FileReconnectTicketStoreTest {
     }
 
     @Test
+    void aTicketOfADeathmatchSurvivesARestart() {
+        Ticket saved = new Ticket(roomId, "match-1", "", playerId, Team.T, true,
+                7, "n1", now, now.plusSeconds(30), null);
+        store.save(saved);
+        assertEquals(saved, new FileReconnectTicketStore(dir, LOG).peek(playerId, now).orElseThrow());
+    }
+
+    @Test
     void claimIsOneShot() {
         store.save(ticket("n1", 7, now.plusSeconds(30)));
         assertEquals(ClaimStatus.CLAIMED, store.claim(playerId, "match-1", 7, "n1", now).status());

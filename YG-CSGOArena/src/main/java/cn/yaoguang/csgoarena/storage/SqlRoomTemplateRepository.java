@@ -1,6 +1,7 @@
 package cn.yaoguang.csgoarena.storage;
 
 import cn.yaoguang.csgoarena.domain.RoomDefinition;
+import cn.yaoguang.csgoarena.domain.RoomRules;
 
 import javax.sql.DataSource;
 import java.io.File;
@@ -17,6 +18,7 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
     private final DataSource dataSource;
     private final StorageConfig.Type type;
     private final ConcurrentHashMap<String, List<PointRecord>> pointCache = new ConcurrentHashMap<>();
+    private volatile List<RoomDefinition> definitions;
 
     public SqlRoomTemplateRepository(StorageConfig config, File dataFolder) {
         this(new DatabaseManager(config, dataFolder), config.type());
@@ -29,7 +31,14 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
         refreshPointCache();
     }
 
+    /** Rooms are opened on the game thread: read from memory, the database only after a change. */
     @Override public List<RoomDefinition> loadAll() {
+        List<RoomDefinition> known = definitions;
+        if (known == null) definitions = known = readAll();
+        return known;
+    }
+
+    private List<RoomDefinition> readAll() {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement("select * from room_templates order by id");
              ResultSet rs = ps.executeQuery()) {
@@ -40,11 +49,7 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
     }
 
     @Override public Optional<RoomDefinition> find(String id) {
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement ps = c.prepareStatement("select * from room_templates where lower(id)=lower(?)")) {
-            ps.setString(1, id);
-            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? Optional.of(read(rs)) : Optional.empty(); }
-        } catch (SQLException e) { throw failure("find room template", e); }
+        return loadAll().stream().filter(definition -> definition.id().equalsIgnoreCase(id)).findFirst();
     }
 
     @Override public void save(RoomDefinition definition) {
@@ -52,18 +57,22 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
             write(ps, definition);
             ps.executeUpdate();
         } catch (SQLException e) { throw failure("save room template", e); }
+        definitions = null;
     }
 
     private String saveSql() {
-        return type == StorageConfig.Type.SQLITE
-                ? "insert into room_templates(id,display_name,map_template_id,min_players,max_players,target_wins,mode,allow_mid_join,allow_spectate,stake_amount,bounds_spec,t_buyzone_spec,ct_buyzone_spec,freeze_ticks,round_ticks,bomb_ticks) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) on conflict(id) do update set display_name=excluded.display_name,map_template_id=excluded.map_template_id,min_players=excluded.min_players,max_players=excluded.max_players,target_wins=excluded.target_wins,mode=excluded.mode,allow_mid_join=excluded.allow_mid_join,allow_spectate=excluded.allow_spectate,stake_amount=excluded.stake_amount,bounds_spec=excluded.bounds_spec,t_buyzone_spec=excluded.t_buyzone_spec,ct_buyzone_spec=excluded.ct_buyzone_spec,freeze_ticks=excluded.freeze_ticks,round_ticks=excluded.round_ticks,bomb_ticks=excluded.bomb_ticks"
-                : "insert into room_templates(id,display_name,map_template_id,min_players,max_players,target_wins,mode,allow_mid_join,allow_spectate,stake_amount,bounds_spec,t_buyzone_spec,ct_buyzone_spec,freeze_ticks,round_ticks,bomb_ticks) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) as new on duplicate key update display_name=new.display_name,map_template_id=new.map_template_id,min_players=new.min_players,max_players=new.max_players,target_wins=new.target_wins,mode=new.mode,allow_mid_join=new.allow_mid_join,allow_spectate=new.allow_spectate,stake_amount=new.stake_amount,bounds_spec=new.bounds_spec,t_buyzone_spec=new.t_buyzone_spec,ct_buyzone_spec=new.ct_buyzone_spec,freeze_ticks=new.freeze_ticks,round_ticks=new.round_ticks,bomb_ticks=new.bomb_ticks";
+        return upsert("room_templates", "id", "display_name,map_template_id,min_players,max_players,target_wins,mode,allow_mid_join,allow_spectate,stake_amount,"
+                + "bounds_spec,t_buyzone_spec,ct_buyzone_spec,freeze_ticks,round_ticks,bomb_ticks,custom_rules");
     }
 
-    private String insertPointSql() {
-        return type == StorageConfig.Type.SQLITE
-                ? "insert into arena_points(arena_id,point,world,x,y,z,yaw,pitch,radius) values(?,?,?,?,?,?,?,?,?) on conflict(arena_id,point) do update set world=excluded.world,x=excluded.x,y=excluded.y,z=excluded.z,yaw=excluded.yaw,pitch=excluded.pitch,radius=excluded.radius"
-                : "insert into arena_points(arena_id,point,world,x,y,z,yaw,pitch,radius) values(?,?,?,?,?,?,?,?,?) as new on duplicate key update world=new.world,x=new.x,y=new.y,z=new.z,yaw=new.yaw,pitch=new.pitch,radius=new.radius";
+    private String insertPointSql() { return upsert("arena_points", "arena_id,point", "world,x,y,z,yaw,pitch,radius"); }
+
+    /** MariaDB does not know the "as new" of newer MySQL versions; values() is understood by both. */
+    private String upsert(String table, String keys, String columns) {
+        boolean sqlite = type == StorageConfig.Type.SQLITE;
+        String insert = "insert into " + table + "(" + keys + "," + columns + ") values(" + (keys + "," + columns).replaceAll("[^,]+", "?") + ")";
+        return insert + (sqlite ? " on conflict(" + keys + ") do update set " : " on duplicate key update ")
+                + columns.replaceAll("[^,]+", sqlite ? "$0=excluded.$0" : "$0=values($0)");
     }
 
     /**
@@ -100,6 +109,7 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
                     ins.executeBatch();
                 }
                 c.commit();
+                definitions = null;
                 refreshArenaPoints(c, definition.mapTemplateId());
             } catch (SQLException | RuntimeException failure) {
                 c.rollback();
@@ -124,6 +134,7 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
                     templates.executeUpdate();
                 }
                 c.commit();
+                definitions = null;
                 pointCache.remove(key(id));
             } catch (SQLException failure) {
                 c.rollback();
@@ -136,10 +147,7 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
 
     public void savePoint(String arenaId, String point, String world,
                           double x, double y, double z, float yaw, float pitch, double radius) {
-        String sql = type == StorageConfig.Type.SQLITE
-                ? "insert into arena_points(arena_id,point,world,x,y,z,yaw,pitch,radius) values(?,?,?,?,?,?,?,?,?) on conflict(arena_id,point) do update set world=excluded.world,x=excluded.x,y=excluded.y,z=excluded.z,yaw=excluded.yaw,pitch=excluded.pitch,radius=excluded.radius"
-                : "insert into arena_points(arena_id,point,world,x,y,z,yaw,pitch,radius) values(?,?,?,?,?,?,?,?,?) as new on duplicate key update world=new.world,x=new.x,y=new.y,z=new.z,yaw=new.yaw,pitch=new.pitch,radius=new.radius";
-        try (Connection c = dataSource.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+        try (Connection c = dataSource.getConnection(); PreparedStatement ps = c.prepareStatement(insertPointSql())) {
             ps.setString(1, arenaId); ps.setString(2, point); ps.setString(3, world);
             ps.setDouble(4, x); ps.setDouble(5, y); ps.setDouble(6, z);
             ps.setFloat(7, yaw); ps.setFloat(8, pitch); ps.setDouble(9, radius);
@@ -197,6 +205,9 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
                 rs.getFloat("yaw"), rs.getFloat("pitch"), rs.getDouble("radius"));
     }
 
+    /** Tells "nothing is set" from a row that an older version wrote. */
+    private static final String RULES_MARK = "v1:";
+
     private static RoomDefinition read(ResultSet rs) throws SQLException {
         RoomDefinition base = new RoomDefinition(rs.getString("id"), emptyToId(rs.getString("display_name"), rs.getString("id")),
                 rs.getString("map_template_id"), rs.getInt("min_players"), rs.getInt("max_players"),
@@ -208,11 +219,13 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
         int bomb = rs.getInt("bomb_ticks");
         // 0 marks a legacy row: keep the mode defaults so migration never
         // silently changes how an old map plays.
+        String rules = rs.getString("custom_rules");
+        if (rules != null && rules.startsWith(RULES_MARK)) {
+            return base.withRules(base.rules().withRoom(RoomRules.decode(rules.substring(RULES_MARK.length()))));
+        }
+        // A row from before the custom rules: a value that is not the standard one was somebody's choice.
         if (freeze <= 0 || round <= 0 || bomb <= 0) return base;
-        return new RoomDefinition(base.id(), base.displayName(), base.mapTemplateId(),
-                base.minPlayers(), base.maxPlayers(), base.rules().withTimings(freeze, round, bomb),
-                base.gameMode(), base.allowMidJoin(), base.allowSpectate(), base.stakeAmount(),
-                base.officialRewardFallback(), base.boundsSpec(), base.tBuyzoneSpec(), base.ctBuyzoneSpec());
+        return base.withRules(base.rules().withTimings(freeze, round, bomb));
     }
 
     private static void write(PreparedStatement ps, RoomDefinition d) throws SQLException {
@@ -223,6 +236,7 @@ public final class SqlRoomTemplateRepository implements RoomTemplateRepository, 
         ps.setString(12, d.tBuyzoneSpec()); ps.setString(13, d.ctBuyzoneSpec());
         ps.setInt(14, d.rules().freezeTicks()); ps.setInt(15, d.rules().roundTicks());
         ps.setInt(16, d.rules().bombTicks());
+        ps.setString(17, RULES_MARK + d.rules().room().encode());
     }
 
     private static String key(String value) { return value.toLowerCase(Locale.ROOT); }

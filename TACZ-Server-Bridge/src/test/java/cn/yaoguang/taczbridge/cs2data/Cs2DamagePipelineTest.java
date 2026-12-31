@@ -119,6 +119,21 @@ class Cs2DamagePipelineTest {
         assertTrue(armoredBody(mag7, 100.0) >= 100.0);
     }
 
+    @Test
+    void everyPelletMeetsArmourOnItsOwn() {
+        var chest = new cn.yaoguang.taczbridge.ballistics.Cs2BulletTrace.Hit(
+                null, 36.0, GunDamageResolver.HitZone.CHEST, 5.0, false);
+        var leg = new cn.yaoguang.taczbridge.ballistics.Cs2BulletTrace.Hit(
+                null, 27.0, GunDamageResolver.HitZone.LIMB, 5.0, false);
+        Cs2DamagePipeline.ArmorResult both = Cs2DamagePipeline.applyBullets(
+                java.util.List.of(chest, leg), 1.0, true, false, AK, 100.0);
+        assertEquals(27.0 + 27.0, both.healthDamage(), 1.0e-9);
+        assertTrue(both.remainingArmor() < 100.0);
+        Cs2DamagePipeline.ArmorResult mate = Cs2DamagePipeline.applyBullets(
+                java.util.List.of(chest), 0.33, false, false, AK, 0.0);
+        assertEquals(11.0, mate.healthDamage(), 1.0e-9);
+    }
+
     private static double pointBlankBody(Cs2WeaponDefinition definition) {
         double pellet = Cs2DamagePipeline.rangeDamage(definition, 0.0)
                 * Cs2DamagePipeline.hitboxMultiplier(definition, GunDamageResolver.HitZone.CHEST);

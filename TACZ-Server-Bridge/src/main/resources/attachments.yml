@@ -873,10 +873,19 @@ guns:
     compatible: []
     extended-mag-capacities: [11, 12, 13]
     builtin: {SCOPE: "cs2_wt:scope_awp"}
+  "cs2_wt:cz75":
+    types: []
+    compatible: []
+    extended-mag-capacities: [19, 23, 27]
   "cs2_wt:deagle":
     types: []
     compatible: []
     extended-mag-capacities: [8, 10, 12]
+  "cs2_wt:g3sg1":
+    types: []
+    compatible: []
+    extended-mag-capacities: [22, 25, 30]
+    builtin: {SCOPE: "cs2_wt:g3s"}
   "cs2_wt:galilar":
     types: []
     compatible: []
@@ -925,6 +934,16 @@ guns:
         extended-mag-level: 0
         modifiers:
           inaccuracy: {addend: -0.125}
+  "cs2_wt:scar_20":
+    types: []
+    compatible: []
+    extended-mag-capacities: [22, 25, 30]
+    builtin: {SCOPE: "tacz:scope_mk5hd"}
+  "cs2_wt:ssg08":
+    types: []
+    compatible: []
+    extended-mag-capacities: [8, 10, 15]
+    builtin: {SCOPE: "tacz:scope_contender"}
   "cs2_wt:usp":
     types: [MUZZLE]
     compatible: []

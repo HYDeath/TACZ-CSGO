@@ -16,6 +16,14 @@ public final class ThrowableCompatRuntime {
     private ThrowableCompatRuntime() {}
 
     public static void throwItem(Player player, ItemStack stack, ThrowableCompatData index, int elapsedTicks) {
+        float speed = ThrowForce.speed(elapsedTicks > 0);
+        if (player.isCrouching()) speed *= 0.5f;
+        throwItem(player, stack, index, elapsedTicks, speed, player.getXRot(), player.getYRot());
+    }
+
+    /** @param speed in blocks a tick, as the client worked it out from the button and the crouch */
+    static void throwItem(Player player, ItemStack stack, ThrowableCompatData index, int elapsedTicks,
+                          float speed, float xRot, float yRot) {
         if (!(player.level() instanceof ServerLevel level) || !(stack.getItem() instanceof ThrowableCompatItem item)) return;
         var id = item.getThrowableId(stack);
         if (id == null || index != CommonAssetsManagerAccessor.getThrowable(id)) return;
@@ -27,9 +35,7 @@ public final class ThrowableCompatRuntime {
             return;
         }
         ThrowableCompatEntity projectile = new ThrowableCompatEntity(level, player, id, index, fuse);
-        float speed = throwSpeed(index, elapsedTicks > 0);
-        if (player.isCrouching()) speed *= 0.5f;
-        projectile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, speed, 0.0f);
+        projectile.shootFromRotation(player, xRot, yRot, 0.0f, speed, 0.0f);
         level.addFreshEntity(projectile);
 
         if (!player.getAbilities().instabuild) stack.shrink(1);
@@ -50,14 +56,15 @@ public final class ThrowableCompatRuntime {
      */
     @Environment(EnvType.CLIENT)
     public static void throwItemClient(LocalPlayer player, ItemStack stack,
-                                       ThrowableCompatData index, boolean rightClick) {
+                                       ThrowableCompatData index, float speed) {
         if (!(stack.getItem() instanceof ThrowableCompatItem item)) return;
         var id = item.getThrowableId(stack);
         if (id == null) return;
 
         int fuse = effectiveFuse(index, 0);
-        float speed = throwSpeed(index, rightClick);
-        if (player.isCrouching()) speed *= 0.5f;
+        // CS2 throws as far from a crouch, and in a match the server reads the throw strength from this speed.
+        boolean crouched = player.isCrouching() && !com.tacz.guns.cs2data.Cs2Match.active;
+        if (crouched) speed *= 0.5f;
 
         // Bridge owns the authoritative projectile and broadcasts its trajectory. The client
         // only consumes that state, so creating a local prediction here would render a duplicate.
@@ -87,14 +94,10 @@ public final class ThrowableCompatRuntime {
         // 向 Bridge 发 C2S 包，让服务端在估算落点处执行伤害/效果
         NetworkHandler.sendToServer(new ClientMessageThrow(
                 id.toString(), fuse, speed,
-                player.getYRot(), player.getXRot(), player.isCrouching(),
+                player.getYRot(), player.getXRot(), crouched,
                 type, radius, damage, effectDuration, gravity));
     }
 
-    /** Instant throw speeds: left 3.5, right 1.0. Server clamp stays at 4. */
-    static float throwSpeed(ThrowableCompatData index, boolean rightClick) {
-        return ThrowForce.speed(rightClick);
-    }
     private static int effectiveFuse(ThrowableCompatData index, int elapsedTicks) {
         int fuse = index.data().entity().lifeTime();
         if (index.data().cookable()) {

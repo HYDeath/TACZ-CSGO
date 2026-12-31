@@ -58,6 +58,11 @@ public final class PlayerGuiController implements Listener {
 
     public void open(Player player) {
         if (!TaczClientPresence.require(player)) return;
+        var client = plugin.getArenaClientPort();
+        if (client != null && client.hasMatchClient(player)) {
+            client.openScreen(player, "lobby", "");
+            return;
+        }
         Holder holder = new Holder(player.getUniqueId());
         Inventory inv = Bukkit.createInventory(holder, GUI_ROWS * 9, GUI_TITLE);
         holder.inventory(inv);
@@ -123,13 +128,13 @@ public final class PlayerGuiController implements Listener {
         long ctCount = countTeam(s, Team.CT);
 
         inv.setItem(11, item(Material.RED_WOOL,
-                "§c恐怖分子 (T) §7— " + tCount,
-                List.of(myTeam == Team.T ? "§a✔ 当前队伍" : "§e点击加入 T 阵营")));
+                "§c潜伏者 §7— " + tCount,
+                List.of(myTeam == Team.T ? "§a✔ 当前队伍" : "§e点击加入潜伏者")));
         ctx.joinTSlot = 11;
 
         inv.setItem(15, item(Material.BLUE_WOOL,
-                "§9反恐精英 (CT) §7— " + ctCount,
-                List.of(myTeam == Team.CT ? "§a✔ 当前队伍" : "§e点击加入 CT 阵营")));
+                "§9保卫者 §7— " + ctCount,
+                List.of(myTeam == Team.CT ? "§a✔ 当前队伍" : "§e点击加入保卫者")));
         ctx.joinCtSlot = 15;
 
         // Host (first participant) may start the match once minimum players met
@@ -139,6 +144,14 @@ public final class PlayerGuiController implements Listener {
                 canStart ? List.of("§7玩家已就绪 — §e点击开始")
                          : List.of("§7需要至少 §f" + s.def().minPlayers() + " §7名玩家")));
         if (canStart) ctx.startSlot = 22;
+
+        List<String> lore = new ArrayList<>();
+        var different = s.def().rules().room().different(s.def().gameMode());
+        if (different.isEmpty()) lore.add("§a全部按 CS2 规则");
+        for (var rule : different) lore.add("§7" + rule.label() + ": §f" + rule.text(s.def().rules().value(rule)));
+        lore.add("§e点击查看" + (s.isOwner(player.getUniqueId()) ? "和修改" : ""));
+        inv.setItem(13, item(Material.WRITABLE_BOOK, "§b房间规则", lore));
+        ctx.rulesSlot = 13;
 
         addLeave(inv, ctx, 26, s);
     }
@@ -182,7 +195,7 @@ public final class PlayerGuiController implements Listener {
         int roundNo = s.match().flatMap(Match::currentRound).map(Round::number).orElse(0);
         inv.setItem(0, item(Material.PAPER,
                 "§f第 §e" + roundNo + " §f回合",
-                List.of("§c恐怖分子 §f" + t + "  §7:  §f" + ct + " §9反恐精英",
+                List.of("§c潜伏者 §f" + t + "  §7:  §f" + ct + " §9保卫者",
                         "§7地图: §f" + s.def().mapTemplateId())));
     }
 
@@ -230,10 +243,13 @@ public final class PlayerGuiController implements Listener {
                     sendTutorialPage(player, 1));
             return;
         }
+        if (slot == ctx.rulesSlot) {
+            plugin.getRoomRulesGui().open(player);
+            return;
+        }
         if (slot == ctx.leaveSlot) {
             player.closeInventory();
-            plugin.getServer().getGlobalRegionScheduler().run(plugin, t ->
-                    plugin.getArenaListener().leaveRoom(player));
+            plugin.getArenaListener().leaveRoom(player);
             return;
         }
         if (slot == ctx.buySlot) {
@@ -334,6 +350,7 @@ public final class PlayerGuiController implements Listener {
         final Map<Integer, UUID> roomSlots = new HashMap<>();
         int tutorialSlot = -1;
         int leaveSlot    = -1;
+        int rulesSlot    = -1;
         int buySlot      = -1;
         int startSlot    = -1;
         int joinTSlot    = -1;

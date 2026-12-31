@@ -34,7 +34,7 @@
         "reload_empty": "lradd:item/aug_reload_empty",
         "reload_tactical": "lradd:item/aug_reload_norm",
         "inspect": "lradd:item/aug_inspect",
-        "inspect_empty": "lradd:item/aug_inspect_empty",
+        "inspect_empty": "lradd:item/aug_inspect",
         "draw": "lradd:item/aug_draw",
         "put_away": "tac:m4a1/m4a1_put_away",
         "shoot_3p": "lradd:item/aug_fire_3p",

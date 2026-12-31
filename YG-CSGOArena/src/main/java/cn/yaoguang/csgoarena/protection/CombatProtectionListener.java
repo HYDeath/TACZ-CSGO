@@ -1,5 +1,6 @@
 package cn.yaoguang.csgoarena.protection;
 
+import cn.yaoguang.csgoarena.economy.DamageKindHint;
 import cn.yaoguang.csgoarena.residence.ResidenceProtectionPort;
 import cn.yaoguang.csgoarena.service.CombatContextService;
 import cn.yaoguang.csgoarena.service.CombatRuleEngine;
@@ -39,10 +40,11 @@ public final class CombatProtectionListener implements Listener {
         if (attacker == null) return;
 
         boolean self = attacker.getUniqueId().equals(victim.getUniqueId());
+        CombatRuleEngine.DamageKind kind = classify(event.getCause(),
+                DamageKindHint.peek(victim.getUniqueId(), attacker.getUniqueId()));
         CombatRuleEngine.Decision decision = CombatRuleEngine.decide(
-                contexts.contextFor(attacker.getUniqueId()).orElse(null),
-                contexts.contextFor(victim.getUniqueId()).orElse(null),
-                self, classify(event.getCause()));
+                contexts.attackerFor(attacker.getUniqueId(), victim.getUniqueId(), kind).orElse(null),
+                contexts.contextFor(victim.getUniqueId()).orElse(null), self, kind);
         if (decision == CombatRuleEngine.Decision.DENY) {
             event.setCancelled(true);
             return;
@@ -53,6 +55,20 @@ public final class CombatProtectionListener implements Listener {
             return;
         }
         if (!self && settings.denyPvp(residence.query(victim.getLocation(), attacker))) event.setCancelled(true);
+    }
+
+    /**
+     * The Bridge deals every damage as a plain player attack and says beside it
+     * what it was. Without that word a grenade would be judged as a gun.
+     */
+    static CombatRuleEngine.DamageKind classify(EntityDamageEvent.DamageCause cause, DamageKindHint.Kind declared) {
+        if (declared == null) return classify(cause);
+        return switch (declared) {
+            case GUN -> CombatRuleEngine.DamageKind.GUN;
+            case KNIFE -> CombatRuleEngine.DamageKind.MELEE;
+            case GRENADE -> CombatRuleEngine.DamageKind.GRENADE;
+            case FIRE -> CombatRuleEngine.DamageKind.FIRE;
+        };
     }
 
     /**

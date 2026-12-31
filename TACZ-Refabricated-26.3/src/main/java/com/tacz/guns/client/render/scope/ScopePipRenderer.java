@@ -22,7 +22,6 @@ import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.client.other.KeepingItemRenderer;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
-import com.tacz.guns.api.item.nbt.AttachmentItemDataAccessor;
 import com.tacz.guns.compat.iris.IrisCompat;
 import com.tacz.guns.compat.iris.IrisScopePipelineCompat;
 import com.tacz.guns.compat.physicsmod.PhysicsModCompat;
@@ -45,7 +44,6 @@ import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import com.tacz.guns.util.math.MathUtil;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -747,14 +745,16 @@ public final class ScopePipRenderer {
         if (DefaultAssets.isEmptyAttachmentId(scopeId)) {
             return 1.0f;
         }
+        float cs2 = com.tacz.guns.cs2data.Cs2Match.zoom(iGun.getGunId(stack), iGun.getScopeZoomNumber(stack));
+        if (cs2 > 0.0f) {
+            return cs2;
+        }
         return TimelessAPI.getClientAttachmentIndex(scopeId).map(index -> {
             float[] zoom = index.getZoom();
             if (zoom == null || zoom.length == 0) {
                 return 1.0f;
             }
-            CompoundTag scopeTag = iGun.getAttachmentTag(stack, AttachmentType.SCOPE);
-            int zoomNumber = AttachmentItemDataAccessor.getZoomNumberFromTag(scopeTag);
-            return zoom[Math.floorMod(zoomNumber, zoom.length)];
+            return zoom[iGun.getScopeZoomNumber(stack) % zoom.length];
         }).orElse(1.0f);
     }
 

@@ -107,8 +107,10 @@ public final class CreativeSlotListener implements Listener {
                 return Normalization.reject("incompatible attachment id=" + entry.getValue().id()
                         + " gun=" + state.gunId() + " type=" + entry.getKey());
             }
+            String clean = ProxyGunFactory.attachmentItemSnbt(entry.getValue().id());
+            int laser = ProxyGunFactory.laserColor(entry.getValue().itemStackSnbt());
             trustedAttachments.put(entry.getKey(), new ProxyItemReader.AttachmentState(
-                    entry.getValue().id(), ProxyGunFactory.attachmentItemSnbt(entry.getValue().id())));
+                    entry.getValue().id(), laser < 0 ? clean : ProxyGunFactory.withLaserColor(clean, laser)));
         }
         String instanceId = state.instanceId() == null
                 ? UUID.randomUUID().toString() : state.instanceId();

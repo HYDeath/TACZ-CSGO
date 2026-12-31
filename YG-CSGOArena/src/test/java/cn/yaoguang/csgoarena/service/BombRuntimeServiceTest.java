@@ -105,6 +105,34 @@ class BombRuntimeServiceTest {
     }
 
     @Test
+    void aCarrierWhoGoesBeforeHeHasTheBombLeavesItToAnother() {
+        RoomSession session = liveSession();
+        BombRuntimeService runtime = new BombRuntimeService();
+        assertTrue(runtime.isMissing(session), "a round that began without a T");
+        assertTrue(runtime.assign(session, terrorist));
+        assertFalse(runtime.isMissing(session));
+        assertFalse(runtime.assign(session, secondTerrorist), "somebody has it");
+        goLive(session);
+        assertTrue(runtime.onCarrierDrop(session, terrorist));
+        assertTrue(runtime.isMissing(session), "it lies nowhere");
+        assertFalse(runtime.assign(session, counterTerrorist));
+        assertTrue(runtime.assign(session, secondTerrorist));
+        assertTrue(runtime.isCarrier(session, secondTerrorist));
+        runtime.onCarrierDrop(session, secondTerrorist, "world", 1.0, 64.0, 1.0);
+        assertFalse(runtime.isMissing(session), "it lies there for whoever takes it up");
+        assertFalse(runtime.assign(session, terrorist));
+    }
+
+    @Test
+    void aLiveRoundWithoutABombGetsNone() {
+        RoomSession session = liveSession();
+        goLive(session);
+        BombRuntimeService runtime = new BombRuntimeService();
+        assertFalse(runtime.isMissing(session));
+        assertFalse(runtime.assign(session, terrorist));
+    }
+
+    @Test
     void nonCarrierDisconnectDoesNothing() {
         RoomSession session = liveSession();
         BombRuntimeService runtime = new BombRuntimeService();

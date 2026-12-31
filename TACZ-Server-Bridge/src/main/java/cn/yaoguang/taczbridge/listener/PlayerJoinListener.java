@@ -6,6 +6,7 @@ import cn.yaoguang.taczbridge.network.TaczChannels;
 import cn.yaoguang.taczbridge.network.TaczMux;
 import cn.yaoguang.taczbridge.network.TaczPayloadPreDecoder;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandler;
 import io.netty.util.AttributeKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -77,14 +78,27 @@ public final class PlayerJoinListener implements Listener {
             if (!player.isOnline()) return;
             TaczMux.send(plugin, player, TaczChannels.S2C_SYNC_BASE_TIMESTAMP, new byte[0]);
             plugin.getSmokeVolumes().syncPlayer(player);
+            plugin.getFires().syncPlayer(player);
+            plugin.sendGunNumbers(player);
             if (plugin.isDebug())
                 plugin.getLogger().info("[TaczBridge] Initiated timestamp sync → " + player.getName());
         }, null);
     }
 
+    /** A client that joins directly tells its channels a moment after the join; before that nothing reaches it. */
+    @EventHandler
+    public void onChannel(org.bukkit.event.player.PlayerRegisterChannelEvent event) {
+        if (!TaczChannels.S2C_GUN_NUMBERS.equals(event.getChannel())) return;
+        Player player = event.getPlayer();
+        player.getScheduler().run(plugin, task -> plugin.sendGunNumbers(player), null);
+    }
+
     @EventHandler
     public void onHeldItemChange(PlayerItemHeldEvent event) {
+        plugin.getShootHandler().beforeSwitch(event.getPlayer());
         plugin.getShootHandler().cancelReload(event.getPlayer().getUniqueId());
+        plugin.getShootHandler().noteWeaponSwitch(event.getPlayer(),
+                event.getPlayer().getInventory().getItem(event.getNewSlot()));
     }
 
     @EventHandler
@@ -94,6 +108,7 @@ public final class PlayerJoinListener implements Listener {
 
     @EventHandler
     public void onDeath(PlayerDeathEvent event) {
+        plugin.getShootHandler().silenceHands(event.getEntity());
         plugin.getShootHandler().clearPlayerState(event.getEntity().getUniqueId());
         plugin.getWorkbenchSessions().close(event.getEntity().getUniqueId());
     }
@@ -101,7 +116,10 @@ public final class PlayerJoinListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        plugin.getShootHandler().silenceHands(player);
         plugin.getShootHandler().clearPlayerState(player.getUniqueId());
+        plugin.getSmokeVolumes().forgetPlayer(player.getUniqueId());
+        plugin.getShootHandler().forgetOldAimRecords();
         plugin.getWorkbenchSessions().close(player.getUniqueId());
         if (plugin.taczClients() != null) plugin.taczClients().forget(player.getUniqueId());
         plugin.getServer().getGlobalRegionScheduler().run(plugin, task -> {
@@ -116,7 +134,11 @@ public final class PlayerJoinListener implements Listener {
     }
 
     private void scheduleInjectionRetry(Player player, int attempt) {
-        if (!player.isOnline() || attempt >= 20) return;
+        if (!player.isOnline()) return;
+        if (attempt >= 20) {
+            plugin.getLogger().warning("[TaczBridge] No handlers in the connection of " + player.getName() + ": his guns do not work here.");
+            return;
+        }
         long delay = Math.min(20L, 1L << Math.min(attempt, 4));
         plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin, task -> {
             if (!player.isOnline()) return;
@@ -134,21 +156,17 @@ public final class PlayerJoinListener implements Listener {
 
     private void injectGuard(Player player) {
         Channel ch = getPlayerChannel(player);
-        if (ch == null) {
-            plugin.getLogger().warning("[TaczBridge] Cannot get Netty channel for "
-                    + player.getName() + " — handlers NOT installed.");
-            return;
-        }
+        if (ch == null) return; // While he logs in there is none yet; scheduleInjectionRetry looks again.
         if (!ch.eventLoop().inEventLoop()) {
             ch.eventLoop().execute(() -> injectGuard(player));
             return;
         }
 
+        if (hasLeft(ch)) return;
         ch.attr(PLAYER_KEY).set(player);
         if (ch.pipeline().get(TaczPayloadPreDecoder.HANDLER_NAME) == null) {
             try {
-                String anchor = ch.pipeline().get("decoder") != null ? "decoder" : "packet_handler";
-                ch.pipeline().addBefore(anchor, TaczPayloadPreDecoder.HANDLER_NAME,
+                String anchor = addBefore(ch, "decoder", "packet_handler", TaczPayloadPreDecoder.HANDLER_NAME,
                         new TaczPayloadPreDecoder(plugin, plugin.getShootHandler(),
                                 plugin.getCustomPayloadPacketId()));
                 if (plugin.isDebug())
@@ -161,8 +179,7 @@ public final class PlayerJoinListener implements Listener {
         }
         if (ch.pipeline().get(CreativeSlotGuard.HANDLER_NAME) == null) {
             try {
-                String anchor = ch.pipeline().get("packet_handler") != null ? "packet_handler" : "decoder";
-                ch.pipeline().addBefore(anchor, CreativeSlotGuard.HANDLER_NAME,
+                String anchor = addBefore(ch, "packet_handler", "decoder", CreativeSlotGuard.HANDLER_NAME,
                         new CreativeSlotGuard(plugin));
                 if (plugin.isDebug())
                     plugin.getLogger().info("[TaczBridge] CreativeSlotGuard injected for " + player.getName()
@@ -173,6 +190,20 @@ public final class PlayerJoinListener implements Listener {
             }
         }
     }
+
+    /** A closed channel loses all of its handlers, on its event loop: nothing can be put before them then. */
+    static boolean hasLeft(Channel ch) { return !ch.isOpen(); }
+
+    /**
+     * @return the handler it stands before now
+     * @throws java.util.NoSuchElementException when there is neither, and the player would play without the handler
+     */
+    static String addBefore(Channel ch, String anchor, String otherwise, String name, ChannelHandler handler) {
+        String before = ch.pipeline().get(anchor) != null ? anchor : otherwise;
+        ch.pipeline().addBefore(before, name, handler);
+        return before;
+    }
+
     /** Removes this plugin's handlers from every online player's pipeline (plugin disable). */
     public void uninjectAll() {
         for (Player player : plugin.getServer().getOnlinePlayers()) {

@@ -5,6 +5,8 @@ import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.entity.ShootResult;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.cs2data.Cs2Match;
+import com.tacz.guns.cs2data.Cs2WeaponDefinition;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.client.gameplay.LocalPlayerSprint;
 import com.tacz.guns.client.sound.SoundPlayManager;
@@ -39,9 +41,11 @@ public class ShootKey {
         ItemStack mainHandItem = player.getMainHandItem();
         if (mainHandItem.getItem() instanceof IGun iGun) {
             FireMode fireMode = iGun.getFireMode(mainHandItem);
-            boolean isBurstAuto = fireMode == FireMode.BURST && TimelessAPI.getCommonGunIndex(iGun.getGunId(mainHandItem))
+            Cs2WeaponDefinition cs2 = Cs2Match.weapon(iGun.getGunId(mainHandItem));
+            boolean isBurstAuto = fireMode == FireMode.BURST && (cs2 != null ? cs2.automatic
+                    : TimelessAPI.getCommonGunIndex(iGun.getGunId(mainHandItem))
                     .map(index -> index.getGunData().getBurstData().isContinuousShoot())
-                    .orElse(false);
+                    .orElse(false));
             IClientPlayerGunOperator operator = IClientPlayerGunOperator.fromLocalPlayer(player);
             IGunOperator syncedOperator = IGunOperator.fromLivingEntity(player);
             boolean isShootDown = SHOOT_KEY.isDown() || controllerShootDown;

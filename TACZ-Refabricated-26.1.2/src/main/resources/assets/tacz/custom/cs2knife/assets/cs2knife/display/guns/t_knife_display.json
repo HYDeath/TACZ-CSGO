@@ -5,6 +5,7 @@
   "hud": "cs2knife:gun/hud/t_knife",
   "slot": "cs2knife:gun/slot/t_knife",
 
+  "state_machine": "cs2knife:knife_state_machine",
   "animation": "cs2knife:t_knife",
   "player_animator_3rd": "tacz:pistol_default.player_animation",
   "transform": {
@@ -32,9 +33,14 @@
     "dry_fire":"",
     "head_hit":"cs2knife:knife_hit",
     "flesh_hit":"cs2knife:knife_hit",
-    "kill":"cs2knife:knife_stab",
+    "kill":"cs2knife:knife_stab_01",
  
 
+    "melee_light": "cs2_wt:melee/knife/knife_slash1",
+    "melee_light_2": "cs2_wt:melee/knife/knife_slash2",
+    "melee_heavy": "cs2_wt:melee/knife/knife_push_attack1_heavy_01",
+    "melee_hit": "cs2knife:knife_hit",
+    "melee_heavy_hit": "cs2knife:knife_stab_01",
     "melee_push": "cs2knife:knife_slash"
   },
   "offhand_show": {

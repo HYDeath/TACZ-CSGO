@@ -71,7 +71,8 @@ public final class ThrowableCompatItem extends Item implements IItem {
 
     @Override
     public ItemUseAnimation getUseAnimation(ItemStack stack) {
-        return ItemUseAnimation.BOW;
+        // The arm up and back, as for a trident.
+        return ItemUseAnimation.TRIDENT;
     }
 
     @Override
@@ -114,7 +115,7 @@ public final class ThrowableCompatItem extends Item implements IItem {
             // 无 MOD 服务端（Folia+Bridge）：客户端本地生成投掷物实体（纯视觉），
             // 并向 Bridge 发 C2S 包，由 Bridge 在服务端执行落点伤害/效果。
             ThrowableCompatRuntime.throwItemClient(
-                    (net.minecraft.client.player.LocalPlayer) player, stack, index, elapsed > 0);
+                    (net.minecraft.client.player.LocalPlayer) player, stack, index, ThrowForce.speed(elapsed > 0));
         } else {
             ThrowableCompatRuntime.throwItem(player, stack, index, elapsed);
         }

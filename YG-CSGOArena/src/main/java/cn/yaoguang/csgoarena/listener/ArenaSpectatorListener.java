@@ -1,6 +1,7 @@
 package cn.yaoguang.csgoarena.listener;
 
 import cn.yaoguang.csgoarena.service.ArenaSpectatorService;
+import io.papermc.paper.event.player.PlayerTrackEntityEvent;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -36,8 +37,14 @@ public final class ArenaSpectatorListener implements Listener {
         if (spectators.watchingSession(player) == null) return;
         event.setCancelled(true);
         if (event.isSneaking()) {
-            spectators.cycleTeammate(player);
+            spectators.cycleTeammate(player, 1);
         }
+    }
+
+    /** A client drops the camera of somebody it does not know yet: who comes back far away from the mate would stand still. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMateArrives(PlayerTrackEntityEvent event) {
+        if (event.getEntity() instanceof Player mate) spectators.arrived(event.getPlayer(), mate);
     }
 
     private static Player nearestPlayer(PlayerTeleportEvent event) {

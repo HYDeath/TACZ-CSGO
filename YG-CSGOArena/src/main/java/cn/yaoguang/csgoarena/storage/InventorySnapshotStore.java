@@ -473,7 +473,8 @@ public final class InventorySnapshotStore implements AutoCloseable {
 
     private CompletableFuture<Void> updateState(UUID playerId, State state) {
         RecoveryRecord current = records.get(playerId);
-        if (current == null) return CompletableFuture.completedFuture(null);
+        // Given back already and only being filed away: a second click on "leave" must not give it back again.
+        if (current == null || current.state() == State.RESTORED) return CompletableFuture.completedFuture(null);
         RecoveryRecord updated = current.withState(state);
         records.put(playerId, updated);
         return persist(updated);

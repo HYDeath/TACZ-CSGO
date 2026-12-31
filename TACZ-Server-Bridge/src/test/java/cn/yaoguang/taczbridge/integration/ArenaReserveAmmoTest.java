@@ -31,20 +31,4 @@ class ArenaReserveAmmoTest {
         assertFalse(ArenaReserveAmmo.isBackpackSlot(36));
     }
 
-    @Test
-    void sharedAmmoIdsSumSpareMags() {
-        var targets = ArenaReserveAmmo.reserveTargets(java.util.List.of(
-                new ArenaReserveAmmo.GunNeed("cs2_wt:glock_18", "tacz:9mm", 20),
-                new ArenaReserveAmmo.GunNeed("cs2_wt:mp9", "tacz:9mm", 30),
-                new ArenaReserveAmmo.GunNeed("cs2knife:bayonet", "tacz:9mm", 1)));
-        assertEquals(100, targets.get("tacz:9mm"));
-        assertEquals(1, targets.size());
-    }
-
-    @Test
-    void surplusIsClippedToTarget() {
-        assertEquals(40, ArenaReserveAmmo.normalizedCount(300, 40));
-        assertEquals(40, ArenaReserveAmmo.normalizedCount(10, 40));
-        assertEquals(0, ArenaReserveAmmo.normalizedCount(12, 0));
-    }
 }

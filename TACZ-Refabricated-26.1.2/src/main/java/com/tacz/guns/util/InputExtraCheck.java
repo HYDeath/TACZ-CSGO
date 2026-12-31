@@ -12,9 +12,17 @@ public final class InputExtraCheck {
         if (mc.getOverlay() != null) {
             return false;
         }
+        // 死了什么都不能用；比赛里没有死亡界面来挡
+        if (mc.player != null && mc.player.isDeadOrDying()) {
+            return false;
+        }
         // 不能打开任何 GUI
         if (com.tacz.guns.client.compat.TaczClientAccess.screen(mc) != null) {
             return false;
+        }
+        // 脚本化的测试客户端在后台跑，不抓鼠标
+        if (cn.sh1rocu.tacz.client.TestCode.plays()) {
+            return true;
         }
         // 当前窗口捕获鼠标操作
         if (!mc.mouseHandler.isMouseGrabbed()) {

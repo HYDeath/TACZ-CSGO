@@ -52,6 +52,7 @@ public final class ArenaTrespassService implements Listener {
             }
         }
         publishedSites = List.copyOf(next);
+        if (templates != null && plugin.getMapGuard() != null) plugin.getMapGuard().refresh(templates::loadAll, rooms.allRooms());
     }
 
     public void reviewAll() {
@@ -121,6 +122,11 @@ public final class ArenaTrespassService implements Listener {
         GameMode previous = restore.remove(player.getUniqueId());
         if (previous == null) return;
         GameMode back = previous == GameMode.SPECTATOR ? GameMode.SURVIVAL : previous;
+        if (!plugin.isEnabled()) {
+            // The server stops: nothing can be scheduled any more, and nothing else ticks this player.
+            if (player.getGameMode() == GameMode.SPECTATOR) player.setGameMode(back);
+            return;
+        }
         player.getScheduler().run(plugin, task -> {
             if (!player.isOnline()) return;
             if (player.getGameMode() == GameMode.SPECTATOR) player.setGameMode(back);

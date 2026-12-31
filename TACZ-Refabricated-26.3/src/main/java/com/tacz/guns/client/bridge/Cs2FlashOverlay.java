@@ -4,6 +4,11 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.entity.player.Player;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** CS2 two-phase overlay: hold at maxAlpha, then linear fade to 0. */
 @Environment(EnvType.CLIENT)
@@ -13,7 +18,33 @@ public final class Cs2FlashOverlay {
     private static volatile long fadeNs;
     private static volatile float maxAlpha;
 
+    /** Of the players one watches; {@code start} is a nanoTime. */
+    private record Seen(long start, long hold, long fade, float peak) {}
+
+    private static final Map<UUID, Seen> SEEN = new ConcurrentHashMap<>();
+
     private Cs2FlashOverlay() {}
+
+    /** Somebody one may watch has been blinded; a longer flash stays. */
+    public static void seen(UUID player, float hold, float fade, float peak) {
+        long now = System.nanoTime();
+        SEEN.values().removeIf(old -> now - old.start() >= old.hold() + old.fade());
+        SEEN.merge(player, new Seen(now, (long) (hold * 1.0e9), (long) (fade * 1.0e9), peak),
+                (old, next) -> old.start() + old.hold() + old.fade() - now >= next.hold() + next.fade() ? old : next);
+    }
+
+    static float watchedAlpha(UUID player, long now) {
+        Seen seen = SEEN.get(player);
+        return seen == null ? 0.0f : alpha(now - seen.start(), seen.hold(), seen.fade(), seen.peak());
+    }
+
+    /** What is on the screen now: the own flash, or that of the player one looks through. */
+    private static float shown(long now) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !mc.player.isSpectator()) return currentAlpha(now);
+        return mc.getCameraEntity() instanceof Player watched && watched != mc.player && mc.options.getCameraType().isFirstPerson()
+                ? watchedAlpha(watched.getUUID(), now) : 0.0f;
+    }
 
     public static void apply(float holdSeconds, float fadeSeconds, float alpha) {
         Minecraft.getInstance().execute(() -> {
@@ -41,25 +72,28 @@ public final class Cs2FlashOverlay {
         maxAlpha = 0.0f;
     }
 
+    /** With the server. */
+    public static void forget() {
+        clear();
+        SEEN.clear();
+    }
+
     public static void render(GuiGraphicsExtractor g, float partialTick) {
         long now = System.nanoTime();
-        float alpha = currentAlpha(now);
-        if (alpha < 1.0f / 255.0f) {
-            if (startNs != 0L && now >= startNs + holdNs + fadeNs) clear();
-            return;
-        }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.player.isSpectator() || mc.player.getHealth() <= 0.0f) {
+        if (startNs != 0L && (mc.player == null || mc.player.isSpectator() || mc.player.getHealth() <= 0.0f)) {
             clear();
             Cs2FlashDeafen.clear();
-            return;
         }
+        if (startNs != 0L && now >= startNs + holdNs + fadeNs) clear();
+        float alpha = shown(now);
+        if (alpha < 1.0f / 255.0f) return;
         int color = Math.round(alpha * 255.0f) << 24 | 0x00FFFFFF;
         g.fill(0, 0, g.guiWidth(), g.guiHeight(), color);
     }
 
     public static boolean blocking() {
-        return currentAlpha(System.nanoTime()) >= 0.20f;
+        return shown(System.nanoTime()) >= 0.20f;
     }
 
     private static long remainingNs(long now) {
@@ -71,11 +105,10 @@ public final class Cs2FlashOverlay {
 
     static float currentAlpha(long nowNs) {
         long start = startNs;
-        if (start == 0L) return 0.0f;
-        long elapsed = nowNs - start;
-        long hold = holdNs;
-        long fade = fadeNs;
-        float peak = maxAlpha;
+        return start == 0L ? 0.0f : alpha(nowNs - start, holdNs, fadeNs, maxAlpha);
+    }
+
+    private static float alpha(long elapsed, long hold, long fade, float peak) {
         if (elapsed <= hold) return peak;
         if (fade <= 0L || elapsed >= hold + fade) return 0.0f;
         double progress = 1.0 - (elapsed - hold) / (double) fade;

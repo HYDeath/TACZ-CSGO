@@ -164,10 +164,6 @@ public class ServerMessageCsgoSnapshot implements FabricPacket {
             }
             return;
         }
-        if (inMatch && !openRequested && com.tacz.guns.client.compat.TaczClientAccess.screen(minecraft) instanceof CsgoLobbyScreen) {
-            com.tacz.guns.client.compat.TaczClientAccess.setScreen(minecraft, null);
-            return;
-        }
         if ("buy".equals(view) && com.tacz.guns.client.compat.TaczClientAccess.screen(minecraft) instanceof CsgoBuyScreen screen) screen.rebuild();
         else if ("admin".equals(view) && com.tacz.guns.client.compat.TaczClientAccess.screen(minecraft) instanceof CsgoAdminScreen screen) screen.rebuild();
         else if (com.tacz.guns.client.compat.TaczClientAccess.screen(minecraft) instanceof CsgoLobbyScreen screen) screen.rebuild();

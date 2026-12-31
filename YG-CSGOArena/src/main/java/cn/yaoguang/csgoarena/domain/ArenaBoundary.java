@@ -33,6 +33,12 @@ public final class ArenaBoundary {
         return world;
     }
 
+    /** The lowest block of the area in each direction: x, y, z. */
+    public int[] from() { return new int[]{(int) Math.floor(minX), (int) Math.floor(minY), (int) Math.floor(minZ)}; }
+
+    /** The highest block that belongs to it. */
+    public int[] to() { return new int[]{(int) Math.floor(maxX), (int) Math.floor(maxY), (int) Math.floor(maxZ)}; }
+
     public boolean contains(Location location) {
         if (location == null || location.getWorld() == null) return false;
         if (!location.getWorld().getName().equals(world)) return false;

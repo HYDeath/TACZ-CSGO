@@ -69,9 +69,11 @@ class Cs2FlashbangTest {
         assertTrue(result.maxAlpha() >= 0.35f && result.maxAlpha() <= 0.55f, "alpha " + result.maxAlpha());
     }
 
-    @Test void backFarStillDeafensWithoutWhite() {
+    @Test void backFarIsAShortHazeAndDeafens() {
         Cs2Flashbang.Result result = Cs2Flashbang.evaluate(8.0, -1.0);
-        assertFalse(result.visual());
+        assertTrue(result.visual());
+        assertEquals(0.0f, result.holdSeconds(), 1.0e-4f);
+        assertTrue(result.totalSeconds() < Cs2Flashbang.evaluate(8.0, 1.0).totalSeconds() / 4.0f);
         assertTrue(result.deafenSeconds() >= 3.5f, "deafen " + result.deafenSeconds());
         assertTrue(result.active());
         assertEquals(Cs2Flashbang.deafenSeconds(8.0), result.deafenSeconds(), 1.0e-4f);

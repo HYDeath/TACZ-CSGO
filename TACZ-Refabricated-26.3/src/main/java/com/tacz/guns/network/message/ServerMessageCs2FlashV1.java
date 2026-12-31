@@ -71,6 +71,12 @@ public final class ServerMessageCs2FlashV1 implements FabricPacket {
         return TYPE;
     }
 
+    public float holdSeconds() { return holdSeconds; }
+
+    public float fadeSeconds() { return fadeSeconds; }
+
+    public float maxAlpha() { return maxAlpha; }
+
     @Environment(EnvType.CLIENT)
     public void handle(LocalPlayer player, PacketSender sender) {
         if (maxAlpha > 0.0f && (holdSeconds > 0.0f || fadeSeconds > 0.0f)) {

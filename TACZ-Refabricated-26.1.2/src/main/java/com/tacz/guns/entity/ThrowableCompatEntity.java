@@ -50,6 +50,7 @@ public final class ThrowableCompatEntity extends Projectile implements IEntityAd
 
     private Identifier throwableId = Identifier.parse("lrtactical:m67");
     private int fuse = 100;
+    private int keptUntil;
     private float gravity = 0.07f;
     private double bounceFactor = 0.75;
     private boolean shouldBounce = true;
@@ -105,6 +106,14 @@ public final class ThrowableCompatEntity extends Projectile implements IEntityAd
         return throwableId;
     }
 
+    /**
+     * 服务器还在报它的位置，引信从现在重新算：什么时候炸由服务器说了算，消息断了才自己消失。
+     * 不然烟雾弹飞过 2 秒，模型就会闪一下（自己消失，下一条消息再造一个）。
+     */
+    public void keepAlive() {
+        keptUntil = tickCount + fuse;
+    }
+
     public boolean isSmokeActive() {
         return smokeActive;
     }
@@ -121,7 +130,7 @@ public final class ThrowableCompatEntity extends Projectile implements IEntityAd
         if (!(level() instanceof ServerLevel)) {
             velocity = getDeltaMovement();
             move(MoverType.SELF, velocity);
-            if (tickCount >= fuse) { discard(); return; }
+            if (tickCount >= Math.max(fuse, keptUntil)) { discard(); return; }
             velocity = velocity.scale(isInWater() ? 0.8 : 0.99);
             setDeltaMovement(velocity.x, velocity.y - gravity, velocity.z);
             return;
@@ -275,7 +284,7 @@ public final class ThrowableCompatEntity extends Projectile implements IEntityAd
         if (!(level() instanceof ServerLevel)) return;
         ThrowableCompatData index = CommonAssetsManager.get().getThrowableIndex(throwableId);
         if (!shouldBounce) {
-            detonate(index);
+            burstAt(result.getLocation(), index);
             return;
         }
         if (result instanceof EntityHitResult entityHit) {
@@ -286,7 +295,7 @@ public final class ThrowableCompatEntity extends Projectile implements IEntityAd
             setDeltaMovement(getDeltaMovement().scale(-bounceFactor * 0.5));
         } else if (result instanceof BlockHitResult blockHit) {
             if (brokeOnGround && blockHit.getDirection() == Direction.UP) {
-                detonate(index);
+                burstAt(blockHit.getLocation(), index);
                 return;
             }
             Vec3 velocity = getDeltaMovement();
@@ -299,6 +308,14 @@ public final class ThrowableCompatEntity extends Projectile implements IEntityAd
             setDeltaMovement(velocity);
             level().playSound(null, blockHit.getBlockPos(), SoundEvents.METAL_HIT, SoundSource.PLAYERS, 0.5f, 1.0f);
         }
+    }
+
+    /** Where it touched, not where the tick began: a hard throw goes more than three blocks a tick. A little in front of it, so the block does not shield everybody. */
+    private void burstAt(Vec3 touched, ThrowableCompatData index) {
+        Vec3 back = position().subtract(touched);
+        double length = back.length();
+        if (length > 0.1) setPos(touched.add(back.scale(0.1 / length)));
+        detonate(index);
     }
 
     private void detonate(ThrowableCompatData index) {

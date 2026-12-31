@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "com.tacz.guns.mixin.client.xaero.XaeroCompatMixinPlugin",
   "client": [
+    "XaeroMinimapDrawMixin",
     "XaeroRadarListMixin",
     "XaeroMinimapTrackerCollectorMixin",
     "XaeroWorldMapTrackerCollectorMixin",

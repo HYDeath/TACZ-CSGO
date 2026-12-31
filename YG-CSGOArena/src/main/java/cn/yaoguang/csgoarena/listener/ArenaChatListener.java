@@ -38,17 +38,19 @@ public final class ArenaChatListener implements Listener {
         ChatChannelPolicy.Member senderMember = memberOf(sender);
         boolean publicPrefix = senderMember.inRoom() && event.getMessage().startsWith(PUBLIC_PREFIX);
         ChatChannelPolicy.Scope scope = ChatChannelPolicy.outgoingScope(senderMember, publicPrefix);
-        if (publicPrefix && scope == ChatChannelPolicy.Scope.ROOM_PUBLIC) {
+        if (publicPrefix) {
             String stripped = event.getMessage().substring(PUBLIC_PREFIX.length()).trim();
             if (!stripped.isEmpty()) event.setMessage(stripped);
         }
         event.getRecipients().removeIf(viewer ->
                 !ChatChannelPolicy.canReceive(scope, senderMember, memberOf(viewer)));
         if (scope == ChatChannelPolicy.Scope.TEAM) {
-            String tag = senderMember.team() == Team.T ? "§c[T]§r " : "§9[CT]§r ";
-            event.setFormat(tag + event.getFormat());
+            event.setFormat((senderMember.out() ? "§8[阵亡]§r " : "") + (senderMember.team() == Team.T ? "§c[" : "§9[")
+                    + senderMember.team().label() + "]§r " + event.getFormat());
         } else if (scope == ChatChannelPolicy.Scope.ROOM_PUBLIC) {
             event.setFormat("§7[房间]§r " + event.getFormat());
+        } else if (scope == ChatChannelPolicy.Scope.OUT_OF_ROUND) {
+            event.setFormat("§8[阵亡/观战]§r " + event.getFormat());
         }
     }
 
@@ -60,6 +62,8 @@ public final class ArenaChatListener implements Listener {
         Team team = session.participant(player.getUniqueId())
                 .map(RoomSession.Participant::team).orElse(Team.SPECTATOR);
         boolean live = session.state() == RoomState.LIVE || session.state() == RoomState.ROUND_END;
-        return new ChatChannelPolicy.Member(roomId, team, live, admin);
+        String roundId = session.match().flatMap(match -> match.currentRound()).map(round -> round.id()).orElse("");
+        boolean out = live && !session.isAlive(roundId, player.getUniqueId());
+        return new ChatChannelPolicy.Member(roomId, team, live, admin, out);
     }
 }

@@ -1,225 +1,189 @@
 package com.tacz.guns.csgo.client;
 
-import com.tacz.guns.network.NetworkHandler;
-import com.tacz.guns.network.message.ClientMessageCsgoAction;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import com.tacz.guns.client.input.TaczKeys;
-import net.minecraft.network.chat.Component;
+import com.tacz.guns.config.client.RenderConfig;
+import com.tacz.guns.csgo.client.hud.Canvas;
+import com.tacz.guns.csgo.client.hud.HudStyle;
+import com.tacz.guns.csgo.client.hud.Pane;
+import com.tacz.guns.csgo.client.hud.Pane.Look;
+import com.tacz.guns.csgo.client.hud.Rect;
+import com.tacz.guns.csgo.client.hud.Scale;
+import com.tacz.guns.csgo.client.hud.TextBox;
+import net.minecraft.client.input.MouseButtonEvent;
 
-import java.util.UUID;
+import java.util.List;
 
-abstract class CsgoPanelScreen extends Screen {
-    static final int BACKDROP = 0x8A070A0E;
-    static final int PANEL = 0xD811171F;
-    static final int PANEL_SOFT = 0xE617212B;
-    static final int BAR = 0xE8202B36;
-    static final int LINE = 0xFF4E6377;
-    static final int TEXT = 0xFFE7EEF4;
-    static final int MUTED = 0xFF8A97A5;
-    static final int DIM = 0xFF52606E;
-    static final int AMBER = 0xFFFFC247;
-    static final int GREEN = 0xFF65D184;
-    static final int RED = 0xFFE56B6B;
-    static final int BLUE = 0xFF71B7FF;
+/**
+ * A page around the match: where one is and a few buttons in a strip at the top, panels below it, and what one
+ * does next in a row of large buttons at the bottom.
+ */
+abstract class CsgoPanelScreen extends CsgoPage {
+    static final int FAINT = 0xFF5D646C;
+    /** Below this width there is no room for a third column. */
+    private static final int NARROW = 900;
+    /** The width of the content as it was drawn for a window of 1920 x 1080. */
+    private static final int WIDTH = 1776;
 
-    static final int DESIGN_W = 920;
-    static final int DESIGN_H = 480;
+    record Act(String text, Look look, boolean enabled, Runnable action) {}
 
+    /** The text field the page shows now, or null. */
+    private TextBox field;
+    private int headerRight;
+    /** Left edge and width of everything on the page. */
     int left;
-    int top;
-    int panelWidth;
-    int panelHeight;
-    float uiScale = 1f;
-    float textScale = 1f;
-    private int headerRightX;
-    private long lastRefreshAt;
+    int across;
+    boolean narrow;
+    /** A window with few lines has smaller gaps. */
+    boolean low;
 
-    CsgoPanelScreen(String title) {
-        super(Component.literal(title));
+    CsgoPanelScreen(String title) { super(title); }
+
+    /** Where one is: the first is the brightest. */
+    abstract List<String> path();
+
+    /** Buttons in the upper right corner, from right to left, with {@link #header}. */
+    abstract void drawHeader();
+
+    /** @param body from the strip at the top to the lower edge of the window */
+    abstract void draw(Rect body);
+
+    /** The pages keep their size while the player makes the HUD larger: they fill the window already. */
+    private static Scale scale(int width, int height, float size) {
+        float whole = Math.min(height / 1080.0f, width / 1920.0f) * Math.min(1.0f, size);
+        return new Scale(Math.max(whole, Math.min(0.62f, Math.min(height / 780.0f, width / 1100.0f))));
     }
 
     @Override
-    protected void init() {
-        rebuild();
-    }
-
-    public void rebuild() {
-        clearWidgets();
-        float availW = Math.max(80, width - 24);
-        float availH = Math.max(80, height - 24);
-        float fit = Math.min(availW / DESIGN_W, availH / DESIGN_H);
-        float guiScale = 2f;
-        if (minecraft != null && minecraft.getWindow() != null) {
-            guiScale = Math.max(1f, (float) minecraft.getWindow().getGuiScale());
+    final void draw() {
+        field = null;
+        pane.scale(scale(pane.width, pane.height, RenderConfig.CS2_HUD_SIZE.get().floatValue()));
+        narrow = pane.width < NARROW;
+        low = pane.height < LOW;
+        across = Math.min(pane.width - 2 * pane.px(narrow ? 32 : 72), pane.px(WIDTH));
+        left = (pane.width - across) / 2;
+        int head = pane.px(84);
+        pane.canvas().fill(0, 0, pane.width, head, 0xC70A0C0F);
+        headerRight = left + across;
+        header("关闭", true, this::onClose);
+        drawHeader();
+        int x = left;
+        int size = pane.text(30);
+        List<String> path = path();
+        for (int i = 0; i < path.size(); i++) {
+            if (path.get(i).isEmpty()) continue;
+            if (i > 0) x += pane.px(18) + pane.text("/", x + pane.px(18), head / 2, size, headerRight - x, FAINT) + pane.px(18);
+            x += pane.text(path.get(i), x, head / 2, size, headerRight - pane.px(20) - x, i == 0 ? HudStyle.TEXT : HudStyle.MUTED);
         }
-        float desired = 2f / guiScale;
-        uiScale = Math.max(0.01f, Math.min(fit, desired));
-        textScale = uiScale;
-        panelWidth = Math.max(1, Math.round(DESIGN_W * uiScale));
-        panelHeight = Math.max(1, Math.round(DESIGN_H * uiScale));
-        left = (width - panelWidth) / 2;
-        top = (height - panelHeight) / 2;
-        headerRightX = left + panelWidth - sw(12);
-        addPanelWidgets();
+        int top = head + pane.px(low ? 16 : 32);
+        draw(new Rect(left, top, across, pane.height - top));
+        if (field == null && getFocused() != null) setFocused(null);
     }
 
-    protected abstract void addPanelWidgets();
+    void header(String text, boolean enabled, Runnable action) {
+        int size = pane.text(20);
+        int w = pane.buttonWidth(text, size);
+        int h = pane.px(48);
+        headerRight -= w;
+        pane.button(new Rect(headerRight, (pane.px(84) - h) / 2, w, h), text, size, Look.NORMAL, enabled, action);
+        headerRight -= pane.px(10, 4);
+    }
 
-    @Override
-    public void tick() {
-        super.tick();
-        if (this instanceof CsgoBuyScreen) return;
-        long now = System.currentTimeMillis();
-        if (now - lastRefreshAt >= 2500L) {
-            lastRefreshAt = now;
-            String view = CsgoBuyClientState.view();
-            if ("lobby".equals(view) || "admin".equals(view)) request(view);
+    /**
+     * The large buttons at the bottom.
+     *
+     * @param main the one step the page is about, at the right, or null
+     * @return the lower edge of what stands above them
+     */
+    int foot(List<Act> others, Act main) {
+        int h = pane.px(72);
+        int gap = pane.px(14, 5);
+        // Below them is room for the answers of the server.
+        int y = pane.height - h - (low ? CsgoToastOverlay.height(pane.scale()) + 2 * pane.px(8) : pane.px(108));
+        int right = left + across;
+        if (main != null) {
+            int w = Math.min(pane.px(narrow ? 300 : 540), across / 2);
+            int size = pane.text(narrow ? 25 : 31);
+            while (size > Scale.LEAST_TEXT && pane.textWidth(main.text(), size) > w - 2 * pane.px(16, 4)) size--;
+            pane.button(new Rect(right - w, y, w, h), main.text(), size, main.look(), main.enabled(), main.action());
+            right -= w + gap;
+        }
+        if (!others.isEmpty()) {
+            int longest = 0;
+            for (Act act : others) longest = Math.max(longest, act.text().length());
+            int w = Math.min(pane.px(longest > 6 ? 320 : 200), (right - left - (others.size() - 1) * gap) / others.size());
+            // In a small window the letters get smaller before a word is cut.
+            int size = pane.text(24);
+            for (Act act : others) while (size > Scale.LEAST_TEXT && pane.textWidth(act.text(), size) > w - 2 * pane.px(8, 3)) size--;
+            int x = left;
+            for (Act act : others) {
+                pane.button(new Rect(x, y, w, h), act.text(), size, act.look() == Look.NORMAL ? Look.DARK : act.look(), act.enabled(), act.action());
+                x += w + gap;
+            }
+        }
+        return y - pane.px(low ? 16 : 38);
+    }
+
+    /** @return what is inside of it, below its title */
+    Rect panel(Rect r, String title, String note) {
+        Canvas c = pane.canvas();
+        c.round(r, pane.px(6, 2), HudStyle.PANEL);
+        int pad = pane.px(26, 10);
+        int head = pane.px(76);
+        int size = pane.text(26);
+        int y = r.y() + pane.px(39);
+        int w = pane.text(title, r.x() + pad, y, size, r.w() - 2 * pad, HudStyle.TEXT);
+        pane.right(note, r.right() - pad, y, pane.text(18), r.w() - 2 * pad - w - pane.px(16, 6), HudStyle.DIM);
+        return new Rect(r.x() + pad, r.y() + head, r.w() - 2 * pad, r.h() - head - pane.px(24, 8));
+    }
+
+    /** A thin line between two rows. */
+    void line(int x, int y, int w) { pane.canvas().fill(x, y, w, 1, 0x1AFFFFFF); }
+
+    /** The buttons of one row, as wide as their texts, or as wide as there is room. */
+    void row(Rect r, List<Act> acts) {
+        int size = pane.text(20);
+        int gap = pane.px(10, 4);
+        int whole = -gap;
+        for (Act act : acts) whole += pane.buttonWidth(act.text(), size) + gap;
+        int x = r.x();
+        for (Act act : acts) {
+            int w = whole <= r.w() ? pane.buttonWidth(act.text(), size) : (r.w() - (acts.size() - 1) * gap) / acts.size();
+            pane.button(new Rect(x, r.y(), w, r.h()), act.text(), size, act.look(), act.enabled(), act.action());
+            x += w + gap;
         }
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, BACKDROP);
-        panel(g, left, top, left + panelWidth, top + panelHeight, PANEL);
-        panel(g, left + sw(6), top + sh(6), left + panelWidth - sw(6), top + sh(36), BAR);
-        g.fill(left + sw(12), top + sh(36), left + panelWidth - sw(12), top + sh(37), LINE);
-        g.fill(left + sw(8), top + sh(10), left + sw(12), top + panelHeight - sh(10), AMBER);
+    /** A name and a value between two arrows. @param label the width the name has */
+    void choice(Rect r, int label, String name, String value, boolean enabled, java.util.function.IntConsumer step) {
+        int size = pane.text(21);
+        pane.text(name, r.x(), r.y() + r.h() / 2, size, label, HudStyle.MUTED);
+        pane.naming(name + " ");
+        int edge = r.h();
+        pane.button(new Rect(r.x() + label, r.y(), edge, edge), "‹", pane.text(34), Look.NORMAL, enabled, () -> step.accept(-1));
+        pane.button(new Rect(r.right() - edge, r.y(), edge, edge), "›", pane.text(34), Look.NORMAL, enabled, () -> step.accept(1));
+        pane.naming("");
+        int gap = pane.px(6, 2);
+        Rect middle = new Rect(r.x() + label + edge + gap, r.y(), r.w() - label - 2 * (edge + gap), edge);
+        pane.canvas().round(middle, pane.px(4, 2), 0x66000000);
+        pane.centered(value, middle, size, enabled ? HudStyle.TEXT : HudStyle.OFF);
     }
 
-    void renderWidgets(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
-    }
-
-    void panel(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
-        g.fill(x1 + 3, y1, x2 - 3, y2, color);
-        g.fill(x1, y1 + 3, x2, y2 - 3, color);
-        g.fill(x1 + 1, y1 + 1, x2 - 1, y1 + 3, color);
-        g.fill(x1 + 1, y2 - 3, x2 - 1, y2 - 1, color);
-        g.fill(x1, y1 + 5, x1 + 1, y2 - 5, LINE);
-        g.fill(x2 - 1, y1 + 5, x2, y2 - 5, LINE);
-        g.fill(x1 + 5, y1, x2 - 5, y1 + 1, 0xAA91A8BC);
-        g.fill(x1 + 5, y2 - 1, x2 - 5, y2, 0xAA1B2731);
-    }
-
-    int sx(int designX) { return left + Math.round(designX * uiScale); }
-    int sy(int designY) { return top + Math.round(designY * uiScale); }
-    int sw(int designW) { return Math.max(1, Math.round(designW * uiScale)); }
-    int sh(int designH) { return Math.max(1, Math.round(designH * uiScale)); }
-
-    void title(GuiGraphicsExtractor g, String value) {
-        drawScaledText(g, Component.literal(value), sx(18), sy(14), TEXT);
-    }
-
-    void text(GuiGraphicsExtractor g, String value, int x, int y, int color) {
-        drawScaledText(g, Component.literal(value), x, y, color);
-    }
-
-    void section(GuiGraphicsExtractor g, String value, int x, int y) {
-        section(g, value, x, y, innerRight() - x);
-    }
-
-    void section(GuiGraphicsExtractor g, String value, int x, int y, int columnWidth) {
-        drawScaledText(g, Component.literal(value), x, y, AMBER);
-        g.fill(x, y + sh(13), x + Math.max(1, columnWidth), y + sh(14), LINE);
-    }
-
-    int innerRight() {
-        return left + panelWidth - sw(12);
-    }
-
-    void status(GuiGraphicsExtractor g) {
-        CsgoToastOverlay.render(g, font, width);
-    }
-
-    void drawScaledText(GuiGraphicsExtractor g, Component value, int x, int y, int color) {
-        if (nativeTextScale()) {
-            g.text(font, value, x, y, color, false);
-            return;
-        }
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(x, y);
-        pose.scale(textScale, textScale);
-        g.text(font, value, 0, 0, color, false);
-        pose.popMatrix();
-    }
-
-    boolean nativeTextScale() {
-        return textScale > 0.999f && textScale <= 1.001f;
-    }
-
-    CsgoTextButton button(int x, int y, int w, int h, String label, Runnable action) {
-        CsgoTextButton button = new CsgoTextButton(x, y, w, h, label, action, textScale);
-        addRenderableWidget(button);
-        return button;
-    }
-
-    CsgoTextButton buttonD(int designX, int designY, int designW, int designH, String label, Runnable action) {
-        return button(sx(designX), sy(designY), sw(designW), sh(designH), label, action);
-    }
-
-    CsgoTextButton headerButton(int designW, String label, Runnable action) {
-        int w = sw(designW);
-        headerRightX -= w;
-        CsgoTextButton button = button(headerRightX, sy(8), w, sh(20), label, action);
-        headerRightX -= sw(6);
-        return button;
-    }
-
-    void request(String action) { request(action, ""); }
-
-    void request(String action, String value) {
-        NetworkHandler.sendToServer(new ClientMessageCsgoAction(action, value, UUID.randomUUID()));
+    void field(TextBox box, Rect r) {
+        field = box;
+        box.draw(pane, r);
     }
 
     @Override
-    public boolean isPauseScreen() { return false; }
-
-    @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (TaczKeys.is(event.key(), "key.keyboard.escape")) {
-            onClose();
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        TextBox box = field;
+        if (box != null && box.click(event.x() * gui(), event.y() * gui(), event, doubleClick)) {
+            setFocused(box);
+            box.setFocused(true);
             return true;
         }
-        return super.keyPressed(event);
-    }
-
-    static final class CsgoTextButton extends Button {
-        private final float textScale;
-
-        CsgoTextButton(int x, int y, int width, int height, String label, Runnable action, float textScale) {
-            super(x, y, width, height, Component.literal(label), ignored -> action.run(), DEFAULT_NARRATION);
-            this.textScale = textScale;
+        if (box != null && getFocused() == box) {
+            box.setFocused(false);
+            setFocused(null);
         }
-
-        @Override
-        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-            int bg = active ? (isHoveredOrFocused() ? 0xFF33485A : 0xFF20303D) : 0xFF151C23;
-            int fg = active ? TEXT : 0xFF6A7480;
-            g.fill(getX() + 2, getY(), getX() + width - 2, getY() + height, bg);
-            g.fill(getX(), getY() + 2, getX() + width, getY() + height - 2, bg);
-            g.fill(getX() + 3, getY(), getX() + width - 3, getY() + 1, isHoveredOrFocused() ? AMBER : LINE);
-            g.fill(getX() + 3, getY() + height - 1, getX() + width - 3, getY() + height, LINE);
-            g.fill(getX(), getY() + 4, getX() + 1, getY() + height - 4, isHoveredOrFocused() ? AMBER : LINE);
-            g.fill(getX() + width - 1, getY() + 4, getX() + width, getY() + height - 4, LINE);
-            var font = Minecraft.getInstance().font;
-            int textW = Math.max(1, Math.round(font.width(getMessage()) * textScale));
-            int textX = getX() + Math.max(2, (width - textW) / 2);
-            int textY = getY() + Math.max(1, (height - Math.round(8 * textScale)) / 2);
-            if (textScale > 0.999f && textScale <= 1.001f) {
-                g.text(font, getMessage(), textX, textY, fg, false);
-                return;
-            }
-            var pose = g.pose();
-            pose.pushMatrix();
-            pose.translate(textX, textY);
-            pose.scale(textScale, textScale);
-            g.text(font, getMessage(), 0, 0, fg, false);
-            pose.popMatrix();
-        }
+        return super.mouseClicked(event, doubleClick);
     }
 }

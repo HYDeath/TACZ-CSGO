@@ -6,9 +6,12 @@ import com.tacz.guns.client.animation.statemachine.ItemAnimationStateContext;
 import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.resource.pojo.display.throwable.ThrowableDisplay;
+import com.tacz.guns.client.resource.pojo.model.BedrockModelPOJO;
 import com.tacz.guns.client.resource.pojo.model.BedrockVersion;
 import com.tacz.guns.compat.lrtactical.C4Variants;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatClient;
 import com.tacz.guns.compat.lrtactical.ThrowableCompatItem;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
@@ -17,7 +20,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockAnimatedModel, ItemAnimationStateContext> {
+    /** By the geometry of the pack, so that a new pack brings new models. */
+    private static final Map<BedrockModelPOJO, BedrockAnimatedModel> STILL = new WeakHashMap<>();
 
     @Override
     public ItemAnimationStateContext initContext(ItemStack stack, Player player, float partialTick) {
@@ -29,8 +37,22 @@ public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockA
         context.setPartialTicks(partialTick);
     }
 
-    private ThrowableDisplay display(ItemStack stack) {
-        Identifier id = stack.getItem() instanceof ThrowableCompatItem item ? item.getThrowableId(stack) : null;
+    /** The flat picture of a throwable, 13 x 13, or null. */
+    public static Identifier slotTexture(ItemStack stack) {
+        ThrowableDisplay display = display(stack);
+        return display == null ? null : display.getSlotTexture();
+    }
+
+    public static Identifier slotTexture(Identifier throwable) {
+        ThrowableDisplay display = display(throwable);
+        return display == null ? null : display.getSlotTexture();
+    }
+
+    private static ThrowableDisplay display(ItemStack stack) {
+        return display(stack.getItem() instanceof ThrowableCompatItem item ? item.getThrowableId(stack) : null);
+    }
+
+    private static ThrowableDisplay display(Identifier id) {
         if (id == null) return null;
         // C4-破坏 has no display of its own: it renders as C4.
         ThrowableDisplay display = ClientAssetsManager.INSTANCE.getThrowableDisplay(C4Variants.displayId(id));
@@ -38,12 +60,25 @@ public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockA
                 Identifier.fromNamespaceAndPath("lrtactical", id.getPath()));
     }
 
+    private static BedrockModelPOJO geometry(ItemStack stack) {
+        ThrowableDisplay display = display(stack);
+        return display == null || display.getModel() == null ? null
+                : ClientAssetsManager.INSTANCE.getBedrockModelPOJO(display.getModel());
+    }
+
+    /** For everybody who only draws it as it is: one model for all, in place of a new one in every frame. */
+    public static BedrockAnimatedModel stillModel(ItemStack stack) {
+        BedrockModelPOJO pojo = geometry(stack);
+        return pojo == null ? null : STILL.computeIfAbsent(pojo, ThrowableItemRenderer::build);
+    }
+
     @Override
     public BedrockAnimatedModel getModel(ItemStack stack) {
-        ThrowableDisplay display = display(stack);
-        if (display == null || display.getModel() == null) return null;
-        var pojo = ClientAssetsManager.INSTANCE.getBedrockModelPOJO(display.getModel());
-        if (pojo == null) return null;
+        BedrockModelPOJO pojo = geometry(stack);
+        return pojo == null ? null : build(pojo);
+    }
+
+    private static BedrockAnimatedModel build(BedrockModelPOJO pojo) {
         BedrockAnimatedModel model = pojo.getGeometryModelNew() != null
                 ? new BedrockAnimatedModel(pojo, BedrockVersion.NEW)
                 : new BedrockAnimatedModel(pojo, BedrockVersion.LEGACY);
@@ -73,12 +108,12 @@ public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockA
             return;
         }
         ThrowableDisplay display = display(stack);
-        BedrockAnimatedModel model = getModel(stack);
+        BedrockAnimatedModel model = stillModel(stack);
         if (ctx == ItemDisplayContext.GUI || model == null || getTextureLocation(stack) == null) {
             Identifier slot = display != null && display.getSlotTexture() != null
                     ? display.getSlotTexture()
                     : MissingTextureAtlasSprite.getLocation();
-            SlotIconRenderer.submit(poseStack, collector, slot, light, overlay);
+            SlotIconRenderer.submit(poseStack, collector, ctx == ItemDisplayContext.GUI ? IconTexture.of(slot, true) : slot, light, overlay);
             return;
         }
         // 3D 上下文（第三人称/地面/头部等）：定位骨已在 getModel() 里统一隐藏，这里直接内联渲染。
@@ -90,6 +125,18 @@ public final class ThrowableItemRenderer extends AnimateGeoItemRenderer<BedrockA
         poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
         model.submit(poseStack, ctx, collector, RenderTypes.entityCutout(getTextureLocation(stack)), light, overlay);
         poseStack.popPose();
+    }
+
+    /** With the pin out the hand goes back over the shoulder. */
+    @Override
+    public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack,
+                                  SubmitNodeCollector collector, int light, float partialTick) {
+        float back = ThrowableCompatClient.drawnBack(partialTick);
+        if (back > 0.0f) {
+            poseStack.translate(0.0f, 0.12f * back, 0.18f * back);
+            poseStack.mulPose(Axis.XP.rotationDegrees(18.0f * back));
+        }
+        super.renderFirstPerson(player, stack, ctx, poseStack, collector, light, partialTick);
     }
 
     private static void hideHandLocatorBones(BedrockAnimatedModel model) {

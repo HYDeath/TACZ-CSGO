@@ -96,6 +96,11 @@ public interface AttachmentItemDataAccessor extends IAttachment {
         setZoomNumberToTag(nbt, zoomNumber);
     }
 
+    /** For an attachment on a gun: {@link com.tacz.guns.api.item.IGun#getAttachment} gives a copy, and a colour set there is lost. */
+    static void setLaserColorToTag(CompoundTag nbt, int color) {
+        nbt.putInt(LASER_COLOR_TAG, color);
+    }
+
     @Override
     default boolean hasCustomLaserColor(ItemStack attachmentStack) {
         CompoundTag nbt = ItemNbt.getOrCreateTag(attachmentStack);

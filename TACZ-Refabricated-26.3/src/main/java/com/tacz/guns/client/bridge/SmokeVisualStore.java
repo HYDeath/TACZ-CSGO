@@ -1,18 +1,21 @@
 package com.tacz.guns.client.bridge;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tacz.guns.GunMod;
+import com.tacz.guns.config.client.RenderConfig;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -23,264 +26,223 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * CS smoke as camera-facing volume disks submitted through the 26.1 level pipeline.
- * Not particles: particle blockers / limiters cannot strip this. Inside the cloud the
- * world is fogged in this pass; the first-person item renders afterwards and stays visible.
+ * The smokes of the level. The server says which cells each one fills; every cell that can be seen is one puff in the
+ * light of its place ({@link SmokePuffs}). No particles, so whoever blocks or limits those sees the same smoke.
  */
 public final class SmokeVisualStore {
     private static final int VERSION = 1, START = 1, SNAPSHOT = 2, REMOVE = 3;
-    private static final int MAX_VOLUMES = 12;
-    private static final int EXPAND_TICKS = 20;
-    private static final int FADE_TICKS = 20;
-    private static final int SLICES = 18;
-    private static final int PUFFS = 28;
-    private static final double HEIGHT = 4.2;
+    /**
+     * Never reached: the server ends the oldest one before so many are side by side. The smokes of every match in this
+     * world are here, so none may go to make room for another: the server still hides who stands behind it.
+     */
+    private static final int MOST = 512;
+    /** Ticks between two looks at the light. */
+    private static final int LOOKS = 10;
+    /** A solid place in the picture of the puffs, for the veil: the middle of the first one. */
+    private static final float PLAIN_U = 0.125f;
+    private static final float PLAIN_V = 0.25f;
     private static final Identifier TEXTURE =
-            Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/misc/cs_smoke.png");
-    private static final Map<UUID, Volume> ACTIVE = new LinkedHashMap<>();
+            Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "textures/misc/cs_smoke_puffs.png");
+    /** As RenderTypes.entityTranslucent, but not sorted again: the puffs come in their order. */
+    private static final RenderType TYPE = RenderType.create("tacz_smoke", RenderSetup.builder(RenderPipelines.ENTITY_TRANSLUCENT)
+            .setOitPipelines(RenderPipelines.OIT_ENTITY).withTexture("Sampler0", TEXTURE)
+            .useLightmap().useOverlay().affectsCrumbling().setOutline(RenderSetup.OutlineProperty.AFFECTS_OUTLINE).createRenderSetup());
+    private static final Map<UUID, Shown> ACTIVE = new LinkedHashMap<>();
 
-    private SmokeVisualStore() { }
+    /** @param cells whether the server has sent its cells and not only a ball */
+    private record Shown(ResourceKey<Level> dimension, SmokeCloud cloud, boolean cells) {}
 
+    private SmokeVisualStore() {}
+
+    /** Once, when the game has started. */
+    public static void start(Minecraft client) { client.getTextureManager().registerAndLoad(TEXTURE, new OwnTexture(TEXTURE)); }
+
+    // ── From the server ──
+
+    /** A smoke with the cells it fills, x, y and z of each. {@code blast} as in {@link #apart}, {@code apart} is -1 if never. */
+    public static void cells(UUID id, int side, int age, int duration, double x, double y, double z, int[] cells, int apart, int back, double[] blast) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || cells.length < 3 || age < 0 || duration <= 0 || !finite(x, y, z) || !finite(blast)) return;
+        SmokeCloud cloud = new SmokeCloud(new SmokeCells(cells), x, y, z, side, age, duration, id.hashCode(), new Blocks(client.level));
+        if (apart >= 0) cloud.blast(age, apart, back, blast);
+        show(id, new Shown(client.level.dimension(), cloud, true));
+    }
+
+    /** How old it is, and whether a blast at this place drives it apart from one age on until another; -1 if none does. */
+    public static void apart(UUID id, int age, int apart, int back, double[] blast) {
+        Shown shown = ACTIVE.get(id);
+        if (shown != null && finite(blast)) shown.cloud.blast(age, apart, back, blast);
+    }
+
+    /** At its end it thins by itself; before that a new round has taken it away. */
+    public static void gone(UUID id) {
+        Shown shown = ACTIVE.get(id);
+        if (shown != null && shown.cloud.age < shown.cloud.duration - 10) ACTIVE.remove(id);
+    }
+
+    /** From a server that does not know of cells: a ball of smoke, through walls as well, for that is how it hides players. */
     public static void apply(int version, int operation, UUID id, double x, double y, double z,
                              double radius, int ageTicks, int durationTicks) {
         Minecraft client = Minecraft.getInstance();
         client.execute(() -> {
-            if (version != VERSION || id == null || operation < START || operation > REMOVE) return;
-            if (operation == REMOVE) { ACTIVE.remove(id); return; }
-            if (!finite(x, y, z, radius) || radius < 2.0 || radius > 13.0
-                    || ageTicks < 0 || durationTicks <= 0 || ageTicks >= durationTicks) return;
-            if (!ACTIVE.containsKey(id) && ACTIVE.size() >= MAX_VOLUMES) {
-                Iterator<UUID> oldest = ACTIVE.keySet().iterator();
-                if (oldest.hasNext()) { oldest.next(); oldest.remove(); }
+            Shown known = id == null ? null : ACTIVE.get(id);
+            if (version != VERSION || id == null || operation < START || operation > REMOVE || known != null && known.cells) return;
+            if (operation == REMOVE) {
+                gone(id);
+                return;
             }
-            ResourceKey<Level> dimension = client.level == null ? null : client.level.dimension();
-            ACTIVE.put(id, new Volume(id, dimension, x, y, z, radius, ageTicks, durationTicks));
+            if (client.level == null || !finite(x, y, z, radius) || radius < 2.0 || radius > 13.0
+                    || ageTicks < 0 || durationTicks <= 0 || ageTicks >= durationTicks) return;
+            if (known != null && operation == SNAPSHOT) {
+                known.cloud.age = ageTicks;
+                return;
+            }
+            Blocks blocks = new Blocks(client.level);
+            int[] cells = SmokeCells.ball(x, y, z, radius, blocks);
+            if (cells.length > 0) show(id, new Shown(client.level.dimension(), new SmokeCloud(new SmokeCells(cells), x, y, z, 0, ageTicks, durationTicks, id.hashCode(), blocks), false));
         });
+    }
+
+    private static void show(UUID id, Shown shown) {
+        if (!ACTIVE.containsKey(id) && ACTIVE.size() >= MOST) {
+            Iterator<UUID> oldest = ACTIVE.keySet().iterator();
+            oldest.next();
+            oldest.remove();
+        }
+        ACTIVE.put(id, shown);
+    }
+
+    /** A bullet has gone from one place to the other. */
+    public static void shot(double x, double y, double z, double toX, double toY, double toZ) {
+        for (SmokeCloud cloud : here(Minecraft.getInstance())) cloud.shot(x, y, z, toX, toY, toZ);
     }
 
     public static void tick(Minecraft client) {
         if (client.level == null) { clear(); return; }
-        Iterator<Volume> iterator = ACTIVE.values().iterator();
-        while (iterator.hasNext()) {
-            Volume volume = iterator.next();
-            if (volume.dimension != client.level.dimension() || ++volume.ageTicks >= volume.durationTicks) {
-                iterator.remove();
-            }
+        if (ACTIVE.isEmpty() || client.isPaused()) return;
+        Blocks blocks = new Blocks(client.level);
+        for (Iterator<Shown> all = ACTIVE.values().iterator(); all.hasNext(); ) {
+            Shown shown = all.next();
+            shown.cloud.age++;
+            if (shown.dimension != client.level.dimension() || shown.cloud.over()) all.remove();
+            else if (shown.cloud.age % LOOKS == 0) shown.cloud.look(blocks);
         }
-    }
-
-    public static void collectSubmits(LevelRenderContext context) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null || ACTIVE.isEmpty() || client.player == null) return;
-        if (client.player.isSpectator()) return;
-        Camera camera = client.gameRenderer.mainCamera();
-        Vec3 cameraPos = camera.position();
-        float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        PoseStack pose = context.poseStack();
-        SubmitNodeCollector collector = context.submitNodeCollector();
-        var renderType = RenderTypes.entityTranslucent(TEXTURE, true);
-        List<Billboard> billboards = new ArrayList<>();
-        for (Volume volume : ACTIVE.values()) {
-            if (volume.dimension != client.level.dimension()) continue;
-            float age = volume.ageTicks + partialTick;
-            float growth = (float) Math.min(1.0, age / EXPAND_TICKS);
-            float currentRadius = (float) (volume.radius * (0.45 + 0.55 * growth));
-            float height = (float) (HEIGHT * (0.55 + 0.45 * growth));
-            float life = lifeAlpha(age, volume.durationTicks);
-            if (life < 1.0f / 255.0f) continue;
-            double dx = cameraPos.x - volume.x;
-            double dy = cameraPos.y - volume.y;
-            double dz = cameraPos.z - volume.z;
-            double occupancy = occupancy(dx, dy, dz, currentRadius);
-            float inside = SmokeOverlayMath.overlayAlpha(occupancy, life);
-            if (inside >= 1.0f / 255.0f) {
-                var forward = camera.forwardVector();
-                double dist = 0.85;
-                billboards.add(new Billboard(
-                        cameraPos.x + forward.x() * dist,
-                        cameraPos.y + forward.y() * dist,
-                        cameraPos.z + forward.z() * dist,
-                        3.2f, packedGray(inside), cameraPos));
-            }
-            float disk = SmokeOverlayMath.diskFade(occupancy) * life;
-            if (disk < 1.0f / 255.0f) continue;
-            billboards.add(new Billboard(volume.x, volume.y, volume.z,
-                    currentRadius * 1.10f, packedGray(1.0f * disk), cameraPos));
-            billboards.add(new Billboard(volume.x, volume.y + height * 0.12, volume.z,
-                    currentRadius * 0.95f, packedGray(1.0f * disk), cameraPos));
-            for (int i = 0; i < PUFFS; i++) {
-                long sample = mix(volume.seed + i * 17L);
-                double u = unit(sample);
-                double v = unit(mix(sample));
-                double w = unit(mix(sample ^ 0x9E3779B97F4A7C15L));
-                double r = currentRadius * 0.72 * Math.sqrt(u);
-                double phi = Math.PI * 2.0 * v;
-                double px = volume.x + r * Math.cos(phi);
-                double pz = volume.z + r * Math.sin(phi);
-                double py = volume.y + (w - 0.5) * height * 0.55;
-                float puffRadius = currentRadius * (0.48f + 0.22f * (float) unit(mix(sample + 3)));
-                billboards.add(new Billboard(px, py, pz, puffRadius, packedGray(0.96f * disk), cameraPos));
-            }
-        }
-        billboards.sort((a, b) -> Double.compare(b.distanceSqr, a.distanceSqr));
-        for (Billboard billboard : billboards) {
-            pose.pushPose();
-            pose.translate(billboard.x - cameraPos.x, billboard.y - cameraPos.y, billboard.z - cameraPos.z);
-            pose.rotate(camera.rotation());
-            PoseStack snapshot = copyPose(pose);
-            float radius = billboard.radius;
-            int color = billboard.color;
-            collector.submitCustomGeometry(snapshot, renderType, (entry, buffer) ->
-                    drawDisk(entry, buffer, radius, color));
-            pose.popPose();
-        }
-    }
-
-    public static void renderOverlay(GuiGraphicsExtractor g, float partialTick) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null || client.player.isSpectator()
-                || client.player.getHealth() <= 0.0f) return;
-        Camera camera = client.gameRenderer.mainCamera();
-        Vec3 cameraPos = camera.position();
-        float strongest = 0.0f;
-        for (Volume volume : ACTIVE.values()) {
-            if (volume.dimension != client.level.dimension()) continue;
-            float age = volume.ageTicks + partialTick;
-            float growth = (float) Math.min(1.0, age / EXPAND_TICKS);
-            float currentRadius = (float) (volume.radius * (0.45 + 0.55 * growth));
-            float life = lifeAlpha(age, volume.durationTicks);
-            double occupancy = occupancy(cameraPos.x - volume.x, cameraPos.y - volume.y,
-                    cameraPos.z - volume.z, currentRadius);
-            if (occupancy <= 0.0) continue;
-            strongest = Math.max(strongest, SmokeOverlayMath.overlayAlpha(occupancy, life));
-        }
-        if (strongest < 1.0f / 255.0f) return;
-        int alpha = Math.round(Math.min(0.995f, strongest) * 255.0f);
-        g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha << 24 | 0x00767A82);
-    }
-
-    /** True when the local camera is inside a live smoke volume (nearly opaque overlay). */
-    public static boolean obscured() {
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null || client.player.isSpectator()
-                || ACTIVE.isEmpty()) return false;
-        Vec3 cameraPos = client.gameRenderer.mainCamera().position();
-        for (Volume volume : ACTIVE.values()) {
-            if (volume.dimension != client.level.dimension()) continue;
-            float growth = (float) Math.min(1.0, volume.ageTicks / (float) EXPAND_TICKS);
-            float currentRadius = (float) (volume.radius * (0.45 + 0.55 * growth));
-            double occupancy = occupancy(cameraPos.x - volume.x, cameraPos.y - volume.y,
-                    cameraPos.z - volume.z, currentRadius);
-            if (occupancy > 0.08) return true;
-        }
-        return false;
     }
 
     public static void clear() { ACTIVE.clear(); }
 
-    /** Smokes currently shown. For the dev self-check. */
-    public static int activeCount() { return ACTIVE.size(); }
+    // ── In the level ──
 
-    /** Radius of the largest smoke currently shown, 0 when there is none. For the dev self-check. */
-    public static double largestRadius() {
-        double largest = 0.0;
-        for (Volume volume : ACTIVE.values()) largest = Math.max(largest, volume.radius);
-        return largest;
+    public static void collectSubmits(LevelRenderContext context) {
+        Minecraft client = Minecraft.getInstance();
+        List<SmokeCloud> clouds = here(client);
+        if (clouds.isEmpty()) return;
+        Camera camera = client.gameRenderer.mainCamera();
+        Vec3 eye = camera.position();
+        float[] ahead = array(camera.forwardVector());
+        float[] up = array(camera.upVector());
+        float[] right = {ahead[1] * up[2] - ahead[2] * up[1], ahead[2] * up[0] - ahead[0] * up[2], ahead[0] * up[1] - ahead[1] * up[0]};
+        // Without, the puffs stand still. It never makes a smoke thinner.
+        boolean drifts = RenderConfig.CS2_EFFECTS_HIGH.get();
+        SmokePuffs puffs = new SmokePuffs();
+        puffs.build(clouds, client.getDeltaTracker().getGameTimeDeltaPartialTick(true), eye.x, eye.y, eye.z, ahead, sun(client.level, eye), drifts);
+        Blocks blocks = new Blocks(client.level);
+        float veil = SmokePuffs.veil(SmokePuffs.inside(clouds, blocks, eye.x, eye.y, eye.z));
+        if (puffs.count() == 0 && veil < 0.02f) return;
+        int light = blocks.light(block(eye.x), block(eye.y), block(eye.z));
+        int side = SmokePuffs.side(clouds, eye.x, eye.y, eye.z);
+        float time = drifts ? (System.nanoTime() / 1_000_000L % 1_000_000L) * 0.001f : 0.0f;
+        context.submitNodeCollector().order(DRAWN).submitCustomGeometry(context.poseStack(), TYPE, (pose, buffer) -> {
+            // Behind a full veil nothing of the puffs is seen.
+            for (int puff = veil > 0.99f ? puffs.count() : 0; puff < puffs.count(); puff++) {
+                int lit = puffs.light(puff);
+                puffs.corners(puff, right, up, (x, y, z, u, v, color) -> buffer.addVertex(pose, x, y, z).setColor(color).setUv(u, v)
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(lit).setNormal(pose, 0.0f, 1.0f, 0.0f));
+            }
+            if (veil < 0.02f) return;
+            // Right before the eye, but behind what the player holds: this smoke in its light, a little brighter above.
+            for (int corner = 0; corner < 4; corner++) {
+                float across = corner == 0 || corner == 3 ? -4.0f : 4.0f;
+                float above = corner < 2 ? -4.0f : 4.0f;
+                buffer.addVertex(pose, 0.80f * ahead[0] + across * right[0] + above * up[0], 0.80f * ahead[1] + across * right[1] + above * up[1], 0.80f * ahead[2] + across * right[2] + above * up[2])
+                        .setColor(SmokePuffs.color(side, corner < 2 ? 0.66f : 0.78f, veil)).setUv(PLAIN_U, PLAIN_V)
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 1.0f, 0.0f);
+            }
+            // Two puffs so close that one sees them drift by.
+            for (int i = 0; i < 2; i++) SmokePuffs.wisp(i, time, right, up, ahead, (x, y, z, u, v, color) -> buffer.addVertex(pose, x, y, z)
+                    .setColor(SmokePuffs.color(side, 0.84f, 0.45f * veil)).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 1.0f, 0.0f));
+        });
     }
 
-    private static float lifeAlpha(float age, int durationTicks) {
-        float remaining = durationTicks - age;
-        if (remaining >= FADE_TICKS) return 1.0f;
-        return Math.max(0.0f, remaining / FADE_TICKS);
-    }
+    /** Smoke is drawn after what is behind it and before the fires in front of it: within one order the game follows no rule. */
+    static final int DRAWN = 1;
 
-    private static double occupancy(double dx, double dy, double dz, double radius) {
-        if (!(radius > 0.0)) return 0.0;
-        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (distance >= radius) return 0.0;
-        return 1.0 - distance / radius;
-    }
+    private static int block(double value) { return (int) Math.floor(value); }
 
-    private static void drawDisk(PoseStack.Pose pose, VertexConsumer buffer, float radius, int color) {
-        int alpha = color >>> 24;
-        int red = color >> 16 & 255;
-        int green = color >> 8 & 255;
-        int blue = color & 255;
-        for (int i = 0; i < SLICES; i++) {
-            float a0 = (float) (Math.PI * 2.0 * i / SLICES);
-            float a1 = (float) (Math.PI * 2.0 * (i + 1) / SLICES);
-            float x0 = radius * (float) Math.cos(a0);
-            float y0 = radius * (float) Math.sin(a0);
-            float x1 = radius * (float) Math.cos(a1);
-            float y1 = radius * (float) Math.sin(a1);
-            vertex(buffer, pose, 0.0f, 0.0f, 0.5f, 0.5f, red, green, blue, alpha);
-            vertex(buffer, pose, x0, y0, 0.5f + 0.5f * (float) Math.cos(a0),
-                    0.5f + 0.5f * (float) Math.sin(a0), red, green, blue, alpha);
-            vertex(buffer, pose, x1, y1, 0.5f + 0.5f * (float) Math.cos(a1),
-                    0.5f + 0.5f * (float) Math.sin(a1), red, green, blue, alpha);
-            vertex(buffer, pose, x1 * 0.02f, y1 * 0.02f, 0.5f, 0.5f, red, green, blue, alpha);
+    /** The smokes as far as the world is drawn; those of other matches cost nothing. */
+    static List<SmokeCloud> here(Minecraft client) {
+        if (client.level == null || client.player == null || ACTIVE.isEmpty()) return List.of();
+        Vec3 eye = client.gameRenderer.mainCamera().position();
+        double far = 16.0 * client.options.getEffectiveRenderDistance() + 32.0;
+        List<SmokeCloud> clouds = new ArrayList<>();
+        for (Shown shown : ACTIVE.values()) {
+            if (shown.dimension == client.level.dimension() && Math.hypot(shown.cloud.x - eye.x, shown.cloud.z - eye.z) < far) clouds.add(shown.cloud);
         }
+        return clouds;
     }
 
-    private static void vertex(VertexConsumer buffer, PoseStack.Pose pose,
-                               float x, float y, float u, float v,
-                               int red, int green, int blue, int alpha) {
-        buffer.addVertex(pose, x, y, 0.0f)
-                .setColor(red, green, blue, alpha)
-                .setUv(u, v)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(15728880)
-                .setNormal(pose, 0.0f, 0.0f, 1.0f);
+    /** Where the sun stands; nothing at night, in a dimension without one, and where no sky is. */
+    private static float[] sun(Level level, Vec3 eye) {
+        if (!level.dimensionType().hasSkyLight()) return new float[3];
+        double angle = Math.toRadians(level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, eye));
+        double high = Math.cos(angle);
+        float strong = (float) Math.clamp(3.0 * high, 0.0, 1.0);
+        return new float[]{(float) -Math.sin(angle) * strong, (float) high * strong, 0.0f};
     }
 
-    private static PoseStack copyPose(PoseStack source) {
-        PoseStack copy = new PoseStack();
-        copy.last().pose().set(source.last().pose());
-        copy.last().normal().set(source.last().normal());
-        return copy;
+    private static float[] array(org.joml.Vector3fc v) { return new float[]{v.x(), v.y(), v.z()}; }
+
+    /** True when the local camera is inside a smoke and sees nothing else. */
+    public static boolean obscured() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.player.isSpectator()) return false;
+        List<SmokeCloud> clouds = here(client);
+        if (clouds.isEmpty()) return false;
+        Vec3 eye = client.gameRenderer.mainCamera().position();
+        for (SmokeCloud cloud : clouds) cloud.at(cloud.age);
+        return SmokePuffs.inside(clouds, new Blocks(client.level), eye.x, eye.y, eye.z) > 0.6f;
     }
 
-    private static int packedGray(float alpha) {
-        int a = Math.round(Math.max(0.0f, Math.min(1.0f, alpha)) * 255.0f);
-        return a << 24 | 0x007A7E86;
+    /** Smokes that are there and not driven apart. For the dev self-check. */
+    public static int activeCount() {
+        int count = 0;
+        for (Shown shown : ACTIVE.values()) if (shown.cloud.apart < 0 || shown.cloud.age >= shown.cloud.back) count++;
+        return count;
     }
+
+    /** All that are known, wherever. For the dev self-check. */
+    public static int known() { return ACTIVE.size(); }
+
+    /** Cells of the largest smoke, 0 when there is none. For the dev self-check. */
+    public static int largest() { return ACTIVE.values().stream().mapToInt(shown -> shown.cloud.cells.count()).max().orElse(0); }
 
     private static boolean finite(double... values) {
         for (double value : values) if (!Double.isFinite(value)) return false;
         return true;
     }
 
-    private static long mix(long value) {
-        value ^= value >>> 30; value *= 0xbf58476d1ce4e5b9L;
-        value ^= value >>> 27; value *= 0x94d049bb133111ebL;
-        return value ^ value >>> 31;
-    }
-
-    private static double unit(long value) {
-        return (value >>> 11) * 0x1.0p-53;
-    }
-
-    private record Billboard(double x, double y, double z, float radius, int color, double distanceSqr) {
-        private Billboard(double x, double y, double z, float radius, int color, Vec3 camera) {
-            this(x, y, z, radius, color,
-                    (x - camera.x) * (x - camera.x)
-                            + (y - camera.y) * (y - camera.y)
-                            + (z - camera.z) * (z - camera.z));
+    private record Blocks(Level level) implements SmokeCloud.World {
+        @Override
+        public boolean wall(int x, int y, int z) {
+            BlockPos at = new BlockPos(x, y, z);
+            var state = level.getBlockState(at);
+            return !state.isAir() && state.isCollisionShapeFullBlock(level, at);
         }
-    }
 
-    private static final class Volume {
-        final ResourceKey<Level> dimension;
-        final double x, y, z, radius;
-        final int durationTicks;
-        final long seed;
-        int ageTicks;
-
-        Volume(UUID id, ResourceKey<Level> dimension, double x, double y, double z, double radius,
-               int ageTicks, int durationTicks) {
-            this.dimension = dimension; this.x = x; this.y = y; this.z = z; this.radius = radius;
-            this.ageTicks = ageTicks; this.durationTicks = durationTicks;
-            this.seed = id.getMostSignificantBits() ^ id.getLeastSignificantBits();
+        @Override
+        public int light(int x, int y, int z) {
+            BlockPos at = new BlockPos(x, y, z);
+            return LightCoordsUtil.pack(level.getBrightness(LightLayer.BLOCK, at), level.getBrightness(LightLayer.SKY, at));
         }
     }
 }

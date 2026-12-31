@@ -41,9 +41,10 @@ public final class NoRewardMarketTaxPort implements MarketTaxPort {
         return CompletableFuture.completedFuture(new StakeResult(StakeOutcome.UNAVAILABLE, "no economy plugin"));
     }
 
+    /** Not "no such stake": it was held by an economy plugin that is missing now, and is paid back when that is there again. */
     @Override
     public CompletionStage<StakeResult> refundStake(String requestId, String stakeId, String operationId, String description) {
-        return CompletableFuture.completedFuture(new StakeResult(StakeOutcome.NOT_FOUND, "no economy plugin"));
+        return CompletableFuture.completedFuture(new StakeResult(StakeOutcome.UNAVAILABLE, "no economy plugin"));
     }
 
     @Override

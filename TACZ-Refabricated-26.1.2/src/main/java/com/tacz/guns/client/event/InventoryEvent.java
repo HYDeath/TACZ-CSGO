@@ -170,7 +170,9 @@ public class InventoryEvent {
         }
         // 玩家选中的物品改变的情况
         ItemStack currentItem = inventory.getItem(inventory.getSelectedSlot());
-        if (currentItem.getItem() instanceof IAnimationItem item) {
+        if (anotherGun(oldHotbarSelectItem, currentItem)) {
+            IClientPlayerGunOperator.fromLocalPlayer(player).draw(oldHotbarSelectItem);
+        } else if (currentItem.getItem() instanceof IAnimationItem item) {
             if (!item.isSame(oldHotbarSelectItem, currentItem)) {
                 IClientPlayerGunOperator.fromLocalPlayer(player).draw(oldHotbarSelectItem);
             }
@@ -236,6 +238,14 @@ public class InventoryEvent {
             }
         }
         return false;
+    }
+
+    /** 比赛里用使用键换到同一种枪：服务端重新算掏枪时间，客户端也要，不然这段时间开的枪服务端不认。 */
+    private static boolean anotherGun(ItemStack before, ItemStack now) {
+        if (!com.tacz.guns.cs2data.Cs2Match.active || before.isEmpty() || now.isEmpty() || ItemStack.matches(before, now)) return false;
+        String old = com.tacz.guns.client.gameplay.LocalPlayerDataHolder.readGunInstanceId(before);
+        String current = com.tacz.guns.client.gameplay.LocalPlayerDataHolder.readGunInstanceId(now);
+        return old != null && current != null && !old.equals(current);
     }
 
     private static boolean isSame(ItemStack i, ItemStack j) {

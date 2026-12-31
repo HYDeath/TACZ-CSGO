@@ -30,15 +30,14 @@ public final class ArenaHealthScale {
         if (!player.isDead()) player.setHealth(MATCH_MAX_HEALTH);
     }
 
-    public static void resetRound(Player player) {
+    public static void resetRound(Player player, cn.yaoguang.csgoarena.domain.MatchRules rules) {
         if (player == null) return;
+        double health = rules.value(cn.yaoguang.csgoarena.domain.RoomRule.START_HEALTH);
         AttributeInstance attribute = player.getAttribute(Attribute.MAX_HEALTH);
         if (attribute == null) return;
         rememberOriginal(player, attribute);
-        if (Math.abs(attribute.getBaseValue() - MATCH_MAX_HEALTH) > 0.001) {
-            attribute.setBaseValue(MATCH_MAX_HEALTH);
-        }
-        if (!player.isDead()) player.setHealth(MATCH_MAX_HEALTH);
+        if (Math.abs(attribute.getBaseValue() - health) > 0.001) attribute.setBaseValue(health);
+        if (!player.isDead()) player.setHealth(Math.min(health, attribute.getValue()));
     }
 
     public static void exit(Player player) {
@@ -52,6 +51,11 @@ public final class ArenaHealthScale {
         if (!player.isDead()) {
             player.setHealth(Math.min(player.getHealth(), attribute.getValue()));
         }
+    }
+
+    /** True while the player's own maximum is being kept for the way out. */
+    static boolean entered(Player player) {
+        return player != null && ORIGINAL_MAX_HEALTH.containsKey(player.getUniqueId());
     }
 
     public static void clear(Player player) {

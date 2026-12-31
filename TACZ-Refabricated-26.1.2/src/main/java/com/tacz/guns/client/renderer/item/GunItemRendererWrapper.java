@@ -206,9 +206,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
         });
     }
 
-    /** 第一人称里「模型还处在绑定姿势」最早被看到的时刻；0 = 现在有动画。 */
-    private static long restPoseSince;
-    private static final long REST_POSE_GRACE_MS = 600L;
+    private static final RestPose REST_POSE = new RestPose();
 
     @Override
     public void renderFirstPerson(LocalPlayer player, ItemStack stack, ItemDisplayContext ctx, PoseStack poseStack, SubmitNodeCollector collector,
@@ -239,16 +237,12 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             // 只在一小段宽限时间内跳过，免得哪把枪的状态机本来就不放任何动画时永远画不出来。
             if (animationStateMachine != null && (!animationStateMachine.isInitialized()
                     || !animationStateMachine.getAnimationController().hasAnyAnimation())) {
-                long nowMs = System.currentTimeMillis();
-                if (restPoseSince == 0L) {
-                    restPoseSince = nowMs;
-                }
-                if (nowMs - restPoseSince < REST_POSE_GRACE_MS) {
+                if (REST_POSE.hides(System.currentTimeMillis())) {
                     gunModel.cleanAnimationTransform();
                     return;
                 }
             } else {
-                restPoseSince = 0L;
+                REST_POSE.animated();
             }
 
             // 瑶光 CSGO：AWP 式全屏狙击镜开镜时不画 viewmodel（与 CsgoSniperScopeOverlay 的 HUD 遮罩配套）。
@@ -392,7 +386,7 @@ public class GunItemRendererWrapper extends AnimateGeoItemRenderer<BedrockGunMod
             }
             // GUI 特殊渲染
             if (transformType == GUI) {
-                renderSlotTexture(poseStack, collector, pPackedLight, pPackedOverlay, gunIndex.getSlotTexture());
+                renderSlotTexture(poseStack, collector, pPackedLight, pPackedOverlay, IconTexture.of(gunIndex.getSlotTexture()));
                 return;
             }
             // 剩下的渲染

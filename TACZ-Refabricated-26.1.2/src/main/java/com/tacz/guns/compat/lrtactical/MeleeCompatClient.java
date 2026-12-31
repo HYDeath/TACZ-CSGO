@@ -3,6 +3,7 @@ package com.tacz.guns.compat.lrtactical;
 import cn.sh1rocu.tacz.compat.YsmActionBridge;
 import cn.sh1rocu.tacz.api.event.InputEvent;
 import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.client.input.InteractKey;
 import com.tacz.guns.network.NetworkHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -23,6 +24,7 @@ public final class MeleeCompatClient {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || cannotMelee(player) || (!event.isAttack() && !event.isUseItem())) return;
         if (!MeleeCompatItem.isCompatItem(player.getMainHandItem())) return;
+        if (event.isUseItem() && InteractKey.ownClick(event.getHand())) return;
         event.setCanceled(true);
         event.setSwingHand(false);
         if (event.isUseItem()) {
@@ -69,6 +71,7 @@ public final class MeleeCompatClient {
         if (attack == null) return false;
         long now = System.currentTimeMillis();
         if (now < nextRequestAt) return true;
+        if (!com.tacz.guns.csgo.client.MatchDraw.ready(player)) return false;
         // 与 Bridge 的 KnifeDamage 间隔一致：轻击 0.5 秒、重击 1 秒。对局内固定用这组数值，
         // 对局外枪包自带的冷却只能更慢，不能更快。
         long localCooldown = action == MeleeAction.LEFT ? 500L : 1000L;
@@ -88,6 +91,7 @@ public final class MeleeCompatClient {
 
         int sequence = ++nextSequence;
         lastLocallyAnimatedSequence = sequence;
+        com.tacz.guns.network.message.ClientMessageShotAim.send(player);
         NetworkHandler.sendToServer(new ClientMessageMeleeAttack(sequence, action, attack.delay(), attack.cooldown()));
         return true;
     }

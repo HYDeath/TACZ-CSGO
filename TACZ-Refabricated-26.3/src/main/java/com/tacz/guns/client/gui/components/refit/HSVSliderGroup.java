@@ -1,10 +1,11 @@
 package com.tacz.guns.client.gui.components.refit;
 
 import cn.sh1rocu.tacz.util.forge.ForgeSlider;
-import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
+import com.tacz.guns.api.item.nbt.AttachmentItemDataAccessor;
 import com.tacz.guns.util.LaserColorUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -56,9 +57,10 @@ public class HSVSliderGroup {
                 return;
             }
 
-            ItemStack laser = iGun.getAttachment(gun, type);
-            if (laser.getItem() instanceof IAttachment iAttachment) {
-                iAttachment.setLaserColor(laser, rgb_new);
+            CompoundTag laser = iGun.getAttachmentTag(gun, type);
+            if (laser != null) {
+                AttachmentItemDataAccessor.setLaserColorToTag(laser, rgb_new);
+                iGun.setAttachmentTag(gun, type, laser);
             }
         }
     }

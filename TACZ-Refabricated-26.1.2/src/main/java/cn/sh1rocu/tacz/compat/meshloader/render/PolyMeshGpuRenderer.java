@@ -2,6 +2,7 @@ package cn.sh1rocu.tacz.compat.meshloader.render;
 
 import cn.sh1rocu.tacz.compat.meshloader.config.MeshyConfig;
 import cn.sh1rocu.tacz.compat.meshloader.core.PolyMesh;
+import cn.sh1rocu.tacz.compat.meshloader.model.TaczPolyMeshGunModel;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.platform.CompareOp;
@@ -46,6 +47,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * poly_mesh 的 GPU 静态烘焙渲染器。
@@ -277,6 +280,7 @@ public final class PolyMeshGpuRenderer {
      * 是最小充分延迟。</p>
      */
     private static final List<BakedBone> DEFERRED_RELEASE = new ArrayList<>();
+    private static final Queue<TaczPolyMeshGunModel> RETIRED = new ConcurrentLinkedQueue<>();
 
     private static boolean loggedFirstDraw = false;
     private static boolean loggedFirstWorldDraw = false;
@@ -484,7 +488,7 @@ public final class PolyMeshGpuRenderer {
      * 语义画，不如这一帧退回 collector（照明由包按正常 entityCutout 路径给）。</p>
      */
     private static boolean gpuMasterUsable() {
-        if (gpuDisabledThisSession || !MeshyConfig.GPU_BAKING.get()) {
+        if (measuring || gpuDisabledThisSession || !MeshyConfig.GPU_BAKING.get()) {
             return false;
         }
         if (IrisCompat.isUsingRenderPack() && !lightmapResolvable()) {
@@ -501,6 +505,9 @@ public final class PolyMeshGpuRenderer {
         loggedLightmapRefusal = false;
         return true;
     }
+
+    /** While a model is only measured: every corner has to come through the collector, and nothing may be drawn. */
+    public static boolean measuring;
 
     public static boolean isGpuPathUsable() {
         if (!gpuMasterUsable()) {
@@ -802,6 +809,15 @@ public final class PolyMeshGpuRenderer {
         HAND_DRAWS.add(new DrawEntry(new Matrix4f(bonePose), texture, bone));
     }
 
+    /**
+     * 重载或断线以后不再用的模型，到下一帧开头才放掉显存。显存不会随对象一起回收，必须自己关。
+     *
+     * <p>可以从任何线程调用（断线消息可能来自网络线程），真正关闭在渲染线程，那时上一帧已经画完。</p>
+     */
+    public static void retire(TaczPolyMeshGunModel model) {
+        RETIRED.add(model);
+    }
+
     /** 挂在 {@code GameRenderer#render} HEAD（每帧一次、早于 FOV/手部 submit）。 */
     public static void beginFrame() {
         frameId++;
@@ -815,6 +831,9 @@ public final class PolyMeshGpuRenderer {
         HAND_DRAWS.clear();
         WORLD_DRAWS.clear();
         bakesThisFrame = 0;
+        for (TaczPolyMeshGunModel model = RETIRED.poll(); model != null; model = RETIRED.poll()) {
+            model.releaseGpu();
+        }
         if (!DEFERRED_RELEASE.isEmpty()) {
             // 上一帧被逐出的 VBO：绘制已经结束（上一帧帧末），现在关是安全的。
             for (BakedBone bone : DEFERRED_RELEASE) {

@@ -8,7 +8,7 @@ import com.tacz.guns.client.gui.overlay.KillAmountOverlay;
 import com.tacz.guns.client.input.*;
 import com.tacz.guns.csgo.client.CsgoBuyKey;
 import com.tacz.guns.csgo.client.CsgoLobbyKey;
-import com.tacz.guns.csgo.client.CsgoMatchHudOverlay;
+import com.tacz.guns.csgo.client.MatchHud;
 import com.tacz.guns.csgo.client.CsgoWalkKey;
 import com.tacz.guns.client.resource.ClientAssetsManager;
 import com.tacz.guns.client.tooltip.ClientAmmoBoxTooltip;
@@ -73,6 +73,12 @@ public class ClientSetupEvent {
         registerKeyBinding(CsgoBuyKey.BUY_KEY);
         registerKeyBinding(CsgoLobbyKey.OPEN_KEY);
         registerKeyBinding(CsgoWalkKey.WALK_KEY);
+        registerKeyBinding(com.tacz.guns.csgo.client.CsgoWeaponKeys.FIRE_KEY);
+        registerKeyBinding(com.tacz.guns.csgo.client.CsgoWeaponKeys.LAST_KEY);
+        registerKeyBinding(com.tacz.guns.csgo.client.CsgoPings.KEY);
+        registerKeyBinding(com.tacz.guns.csgo.client.CsgoRadio.KEY);
+        registerKeyBinding(com.tacz.guns.csgo.client.CsgoVoteKeys.YES_KEY);
+        registerKeyBinding(com.tacz.guns.csgo.client.CsgoVoteKeys.NO_KEY);
     }
 
     private static void registerKeyBinding(KeyMapping keyMapping) {
@@ -100,10 +106,30 @@ public class ClientSetupEvent {
 
     public static void registerGuiOverlays() {
         // 注册 HUD
-        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:csgo_match_hud"),
-                (graphics, delta) -> CsgoMatchHudOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
-        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:csgo_toast"),
-                (graphics, delta) -> com.tacz.guns.csgo.client.CsgoToastOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
+        // 对局有自己的 HUD：物品栏、血量、标题、Boss 栏、经验条这些原版部件只在对局里让位，对局外不变。
+        for (Identifier part : new Identifier[] {VanillaHudElements.HOTBAR, VanillaHudElements.HEALTH_BAR, VanillaHudElements.ARMOR_BAR,
+                VanillaHudElements.FOOD_BAR, VanillaHudElements.AIR_BAR, VanillaHudElements.MOUNT_HEALTH,
+                VanillaHudElements.TITLE_AND_SUBTITLE, VanillaHudElements.OVERLAY_MESSAGE, VanillaHudElements.BOSS_BAR,
+                VanillaHudElements.HELD_ITEM_TOOLTIP, VanillaHudElements.INFO_BAR, VanillaHudElements.EXPERIENCE_LEVEL}) {
+            HudElementRegistry.replaceElement(part, original -> (graphics, delta) -> {
+                if (!MatchHud.active()) original.extractRenderState(graphics, delta);
+            });
+        }
+        HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, sidebar -> (graphics, delta) -> {
+            if (!MatchHud.hidesSidebar()) sidebar.extractRenderState(graphics, delta);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.CHAT, chat -> (graphics, delta) -> {
+            if (MatchHud.hidesChat()) return;
+            boolean moved = MatchHud.beginChat(graphics);
+            chat.extractRenderState(graphics, delta);
+            if (moved) MatchHud.endChat(graphics);
+        });
+        // 字幕画在弹药的位置，对局里往上挪。不能用 mixin 包住 SubtitleOverlay：addLast 的部件也在里面画，会一起被挪走。
+        HudElementRegistry.replaceElement(VanillaHudElements.SUBTITLES, subtitles -> (graphics, delta) -> {
+            boolean moved = MatchHud.beginSubtitles(graphics);
+            subtitles.extractRenderState(graphics, delta);
+            if (moved) MatchHud.endSubtitles(graphics);
+        });
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:gun_hud"),
                 (graphics, delta) -> GunHudOverlay.render(graphics, delta.getGameTimeDeltaPartialTick(true)));
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.parse("tacz:heat_bar"),
@@ -118,9 +144,8 @@ public class ClientSetupEvent {
         HudElementRegistry.addLast(Identifier.parse("tacz:cs2_flash"),
                 (graphics, delta) -> com.tacz.guns.client.bridge.Cs2FlashOverlay.render(
                         graphics, delta.getGameTimeDeltaPartialTick(true)));
-        HudElementRegistry.addLast(Identifier.parse("tacz:csgo_health"),
-                (graphics, delta) -> com.tacz.guns.csgo.client.CsgoHealthHudOverlay.render(
-                        graphics, delta.getGameTimeDeltaPartialTick(true)));
+        HudElementRegistry.addLast(Identifier.parse("tacz:csgo_match_hud"),
+                (graphics, delta) -> MatchHud.render(graphics));
     }
 
     public static void onClientSetup() {

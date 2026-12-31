@@ -1,22 +1,15 @@
 package cn.yaoguang.taczbridge.movement;
 
+import cn.yaoguang.taczbridge.cs2data.Cs2Accuracy;
 import cn.yaoguang.taczbridge.cs2data.Cs2WeaponDefinition;
 import cn.yaoguang.taczbridge.cs2data.Cs2WeaponRegistry;
 
 import java.util.Locale;
 
-/** CS2 held-weapon mobility in hammer units, mapped onto Minecraft's 250-unit knife baseline. */
+/** CS2 running speed with the weapon in hand, in units per second and as a change of Minecraft's walking speed. */
 public final class WeaponMoveSpeed {
-    public static final int KNIFE_UNITS = 250;
-    /** Knife / C4 / grenade run boost. */
-    public static final double PISTOL_BOOST = 1.75;
-    public static final double KNIFE_BOOST = 1.8;
-    public static final double RUN_BOOST = KNIFE_BOOST;
-    public static final double PRIMARY_BOOST = 1.75;
-    /** Rifles only; SMG / shotgun / sniper stay on {@link #PRIMARY_BOOST}. */
-    public static final double RIFLE_BOOST = PRIMARY_BOOST + 0.05;
-    /** Inverse of knife RUN_BOOST so walk returns to vanilla walk speed. */
-    public static final double WALK_SCALE = 1.0 / RUN_BOOST;
+    /** CS2 walks at 52 % of the running speed. */
+    public static final double WALK_FRACTION = 0.52;
 
     private WeaponMoveSpeed() {}
 
@@ -46,7 +39,7 @@ public final class WeaponMoveSpeed {
             return 250;
         }
         if (id.contains("flash") || id.contains("smoke") || id.contains("grenade")
-                || id.contains("molotov") || id.contains("incgrenade") || id.contains("m67")
+                || id.contains("molotov") || id.contains("incendiary") || id.contains("incgrenade") || id.contains("decoy") || id.contains("m67")
                 || id.contains("rgn")) {
             return 245;
         }
@@ -69,87 +62,34 @@ public final class WeaponMoveSpeed {
         return 240;
     }
 
-    public static double runBoostFor(String gunId, Cs2WeaponDefinition definition) {
-        String category = definition != null && definition.category != null ? definition.category : "";
-        return runBoostForCategory(category, gunId);
+    /** Minecraft walking speed in blocks per tick, which every multiplier here applies to. */
+    private static final double VANILLA_WALK_BLOCKS_PER_TICK = 4.317 / 20.0;
+    private static final double VANILLA_SNEAK_FACTOR = 0.3;
+
+    /** Running speed in blocks per tick. {@code share} is what the room sets, 1 for CS2. */
+    public static double runBlocksPerTick(double unitsPerSecond, double share) {
+        return Cs2Accuracy.maxSpeedBlocksPerTick(unitsPerSecond) * share;
     }
 
-    public static double runBoostFor(String gunId, Cs2WeaponRegistry registry) {
-        Cs2WeaponDefinition definition = registry == null ? null : registry.resolveGun(gunId);
-        return runBoostFor(gunId, definition);
+    /**
+     * Full speed the accuracy outside matches is measured against. Players keep the speed of the
+     * survival world there, so this stays where it was.
+     */
+    public static double survivalRunBlocksPerTick(double unitsPerSecond, boolean rifle) {
+        return VANILLA_WALK_BLOCKS_PER_TICK * unitsPerSecond / 250.0 * (rifle ? 1.80 : 1.75);
     }
 
-    static double runBoostForCategory(String category, String gunId) {
-        String kind = category == null ? "" : category.toLowerCase(Locale.ROOT);
-        if (kind.equals("pistol") || kind.equals("taser")) return PISTOL_BOOST;
-        if (kind.equals("melee") || kind.equals("knife")) {
-            return KNIFE_BOOST;
-        }
-        if (kind.equals("grenade") || kind.equals("c4") || kind.equals("bomb")) {
-            return RUN_BOOST;
-        }
-        if (kind.equals("rifle")) return RIFLE_BOOST;
-        if (kind.equals("smg") || kind.equals("sniper") || kind.equals("shotgun")
-                || kind.equals("lmg") || kind.equals("heavy") || kind.equals("machinegun")) {
-            return PRIMARY_BOOST;
-        }
-        return guessBoost(gunId);
+    public static double multiplier(int unitsPerSecond, double share) {
+        return runBlocksPerTick(unitsPerSecond, share) / VANILLA_WALK_BLOCKS_PER_TICK - 1.0;
     }
 
-    static double guessBoost(String gunId) {
-        if (gunId == null || gunId.isBlank()) return PISTOL_BOOST;
-        String id = gunId.toLowerCase(Locale.ROOT);
-        if (id.contains("knife") || id.contains("karambit") || id.contains("bayonet")
-                || id.contains("melee") || id.startsWith("cs2knife:")) {
-            return KNIFE_BOOST;
-        }
-        if (id.contains("c4") || id.contains(":bomb")
-                || id.contains("flash") || id.contains("smoke") || id.contains("grenade")
-                || id.contains("molotov") || id.contains("incgrenade") || id.contains("m67")
-                || id.contains("rgn")) {
-            return RUN_BOOST;
-        }
-        if (id.contains("zeus") || id.contains("taser") || id.startsWith("x27:")
-                || id.contains("glock") || id.contains("usp") || id.contains("deagle")
-                || id.contains("p250") || id.contains("cz75") || id.contains("pistol")
-                || id.contains("tec9") || id.contains("five") || id.contains("r8")
-                || id.contains("revolver")) {
-            return PISTOL_BOOST;
-        }
-        if (looksLikeRifle(id)) return RIFLE_BOOST;
-        return PRIMARY_BOOST;
+    public static double walkMultiplier(int unitsPerSecond, double share) {
+        return multiplier(unitsPerSecond, share * WALK_FRACTION);
     }
 
-    static boolean looksLikeRifle(String gunId) {
-        if (gunId == null || gunId.isBlank()) return false;
-        String id = gunId.toLowerCase(Locale.ROOT);
-        if (id.contains("g3sg") || id.contains("scar20") || id.contains("scar-20")
-                || id.contains("ssg08") || id.contains("awp")) {
-            return false;
-        }
-        return id.contains("ak47") || id.contains(":ak") || id.contains("galil")
-                || id.contains("famas") || id.contains("aug") || id.contains("sg553")
-                || id.contains("sg551") || id.contains("m4a") || id.contains("m4_");
-    }
-
-    public static double multiplier(int unitsPerSecond) {
-        return multiplier(unitsPerSecond, RUN_BOOST);
-    }
-
-    public static double multiplier(int unitsPerSecond, double runBoost) {
-        return unitsPerSecond / (double) KNIFE_UNITS * runBoost - 1.0;
-    }
-
-    public static double walkMultiplier(int unitsPerSecond) {
-        return unitsPerSecond / (double) KNIFE_UNITS - 1.0;
-    }
-
-    public static double walkMultiplier(int unitsPerSecond, double runBoost) {
-        return (1.0 + multiplier(unitsPerSecond, runBoost)) * (1.0 / runBoost) - 1.0;
-    }
-
-    /** Crouch uses vanilla sneak speed times the weapon ratio, without RUN_BOOST. */
-    public static double crouchMultiplier(int unitsPerSecond) {
-        return unitsPerSecond / (double) KNIFE_UNITS - 1.0;
+    /** Crouched players move at 34 % of the weapon's CS2 speed; Minecraft itself takes 30 % of its own. */
+    public static double crouchMultiplier(int unitsPerSecond, double share) {
+        return runBlocksPerTick(unitsPerSecond, share * Cs2Accuracy.DUCK_SPEED_FRACTION)
+                / (VANILLA_WALK_BLOCKS_PER_TICK * VANILLA_SNEAK_FACTOR) - 1.0;
     }
 }

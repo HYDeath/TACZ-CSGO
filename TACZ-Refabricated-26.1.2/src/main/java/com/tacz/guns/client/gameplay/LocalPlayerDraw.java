@@ -9,9 +9,9 @@ import com.tacz.guns.api.event.common.GunDrawEvent;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer;
 import com.tacz.guns.client.sound.SoundPlayManager;
+import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessagePlayerDrawGun;
 import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import cn.sh1rocu.tacz.compat.fabric.BuiltinItemRendererRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -45,11 +45,16 @@ public class LocalPlayerDraw {
         }
         long putAwayTime = Math.abs(drawTime);
 
+        double deploy = com.tacz.guns.csgo.client.MatchDraw.seconds(currentItem);
+        data.clientDeployEndTimestamp = deploy > 0.0 ? System.currentTimeMillis() + Math.round(deploy * 1000.0) : -1L;
+
         // 发包通知服务器
         if (Minecraft.getInstance().gameMode != null) {
             Minecraft.getInstance().gameMode.ensureHasSentCarriedItem();
         }
-        ClientPlayNetworking.send(new ClientMessagePlayerDrawGun());
+        NetworkHandler.sendToServer(new ClientMessagePlayerDrawGun());
+        // YSM 第三人称：切枪时，上一把枪的开火、换弹、近战动作到此为止
+        YsmActionBridge.clear(player);
         GunDrawEvent.CALLBACK.invoker().post(new GunDrawEvent(player, lastItem, currentItem, LogicalSide.CLIENT));
 
         // 不处于收枪状态时才能收枪
@@ -143,6 +148,7 @@ public class LocalPlayerDraw {
         data.chargeProgress = 0;
         // 重置客户端瞄准状态
         data.clientIsAiming = false;
+        AimSendQueue.CLIENT.drawn();
         data.clientAimingProgress = 0;
         LocalPlayerDataHolder.oldAimingProgress = 0;
         // 重置拉栓状态

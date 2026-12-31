@@ -137,7 +137,7 @@ public final class ScopeTextRenderTypes {
             return;
         }
         irisAssignmentAttempted = true;
-        com.tacz.guns.compat.iris.IrisCompat.assignScopePipelineToHand(CLIPPED_TEXT_PIPELINE, "scope_text_clipped");
+        com.tacz.guns.compat.iris.IrisCompat.assignScopePipelineToHand(CLIPPED_TEXT_PIPELINE, RenderPipelines.TEXT, "scope_text_clipped");
     }
 
     /** 按字体图集<b>页</b>缓存（键是壳 Identifier；一页一个 RenderType）。 */

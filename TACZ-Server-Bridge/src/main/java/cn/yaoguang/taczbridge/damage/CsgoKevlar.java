@@ -45,6 +45,26 @@ public final class CsgoKevlar {
         return equipment != null && isToken(equipment.getHelmet(), HELMET);
     }
 
+    /** One moment in a fire takes less than a point from a vest: what is written on it, and what is really left. */
+    private record Worn(int written, double left) {}
+
+    private static final java.util.Map<java.util.UUID, Worn> WORN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void forget(java.util.UUID entity) { WORN.remove(entity); }
+
+    static double left(int written, java.util.UUID entity) {
+        Worn worn = WORN.get(entity);
+        return worn != null && worn.written() == written ? worn.left() : written;
+    }
+
+    /** @return the points to write on the vest, 0 when nothing is left of it */
+    static int write(double value, java.util.UUID entity) {
+        int points = (int) Math.ceil(Math.max(0.0, Math.min(FULL, value)));
+        if (points > 0 && value < points) WORN.put(entity, new Worn(points, value));
+        else WORN.remove(entity);
+        return points;
+    }
+
     /** Armor points left on the vest: 0 without a vest, 100 on a vest that was never hit. */
     public static double armorValue(LivingEntity entity) {
         EntityEquipment equipment = entity == null ? null : entity.getEquipment();
@@ -53,7 +73,7 @@ public final class CsgoKevlar {
         if (!isToken(vest, VEST)) return 0.0;
         Integer stored = vest.getItemMeta().getPersistentDataContainer().get(
                 new NamespacedKey(NAMESPACE, VALUE_KEY), PersistentDataType.INTEGER);
-        return stored == null ? FULL : Math.max(0, Math.min((int) FULL, stored));
+        return left(stored == null ? (int) FULL : Math.max(0, Math.min((int) FULL, stored)), entity.getUniqueId());
     }
 
     /**
@@ -65,7 +85,7 @@ public final class CsgoKevlar {
         if (equipment == null) return;
         ItemStack vest = equipment.getChestplate();
         if (!isToken(vest, VEST)) return;
-        int points = (int) Math.ceil(Math.max(0.0, Math.min(FULL, value)));
+        int points = write(value, entity.getUniqueId());
         if (points <= 0) {
             equipment.setChestplate(null);
             if (isToken(equipment.getHelmet(), HELMET)) equipment.setHelmet(null);

@@ -1,7 +1,5 @@
 package cn.yaoguang.taczbridge.ballistics;
 
-import cn.yaoguang.taczbridge.cs2data.Cs2Accuracy;
-import cn.yaoguang.taczbridge.cs2data.Cs2WeaponDefinition;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,24 +36,28 @@ class ShotPatternGeneratorTest {
     }
 
     @Test
-    void arenaHipFireStaysOnCs2EngineScale() {
-        Cs2WeaponDefinition ak = new Cs2WeaponDefinition(
-                "ak_47", "rifle", "none",
-                36, 1, 4, 1, 1.25, 0.75,
-                0.98, 500, 1.55, 0.775, 0.1, 600, 215, 215,
-                7.01, null, 5.41, null, 182.07, null);
-        double stand = Cs2Accuracy.hipFireDegrees(ak, false, false, 0.0);
-        double run = Cs2Accuracy.hipFireDegrees(ak, false, false, 0.28);
-        assertTrue(stand < 0.05, "stand cone=" + stand);
-        assertEquals(Math.toDegrees((7.01 + 182.07) * 0.0001), run, 1.0e-6);
-        assertTrue(run < 1.2, "run cone=" + run);
-        double cone = ShotPatternGenerator.clampArenaHipFireDegrees(run, ShotPatternGenerator.WeaponClass.RIFLE);
-        assertTrue(cone <= 2.0);
-        BallisticSessionStore.Shot first = new BallisticSessionStore.Shot(0, 42L, 0.0, 0.0, false);
-        ShotPatternGenerator.Result result = ShotPatternGenerator.generate(
-                "cs2_wt:ak47", 1, 18.9, first, cone, 0.0, 1.0, true);
-        double missAt3 = Math.hypot(result.pellets()[0].x(), result.pellets()[0].y()) * 3.0;
-        assertTrue(missAt3 < 0.15, "3-block miss=" + missAt3);
+    void theFirstCs2BulletStaysWithinItsInaccuracy() {
+        for (long seed = 0; seed < 500; seed++) {
+            BallisticSessionStore.Shot first = new BallisticSessionStore.Shot(0, seed, 0.0, 0.0, false);
+            ShotPatternGenerator.Offset hit = ShotPatternGenerator
+                    .generateCs2("cs2_wt:ak47", 1, 6.41, 0.6, first, false).pellets()[0];
+            assertTrue(Math.hypot(hit.x(), hit.y()) <= 0.00701 + 1.0e-9);
+        }
+    }
+
+    @Test
+    void shotgunPelletsShareTheInaccuracyAndSpreadOnTheirOwn() {
+        BallisticSessionStore.Shot first = new BallisticSessionStore.Shot(0, 7L, 0.0, 0.0, false);
+        ShotPatternGenerator.Offset[] tight = ShotPatternGenerator
+                .generateCs2("cs2_wt:nova", 9, 50.0, 0.0, first, false).pellets();
+        assertEquals(9, tight.length);
+        for (ShotPatternGenerator.Offset pellet : tight) assertEquals(tight[0], pellet);
+        ShotPatternGenerator.Offset[] spread = ShotPatternGenerator
+                .generateCs2("cs2_wt:nova", 9, 0.0, 40.0, first, false).pellets();
+        assertTrue(java.util.Arrays.stream(spread).distinct().count() == 9);
+        for (ShotPatternGenerator.Offset pellet : spread) {
+            assertTrue(Math.hypot(pellet.x(), pellet.y()) <= 0.04 + 1.0e-9);
+        }
     }
 
     @Test

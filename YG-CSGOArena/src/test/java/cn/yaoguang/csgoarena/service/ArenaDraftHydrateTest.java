@@ -39,4 +39,18 @@ class ArenaDraftHydrateTest {
     private static SqlRoomTemplateRepository.PointRecord point(String name, double x, double y, double z) {
         return new SqlRoomTemplateRepository.PointRecord("dust2", name, "world", x, y, z, 0f, 0f, 0);
     }
+
+    /** Sites are round: 22 blocks one way and 10 the other are 24.2 apart, although the boxes around them touch. */
+    @Test
+    void twoSitesTouchByTheirDistance() {
+        RoomDraft draft = new RoomDraft("sites", "world");
+        draft.bounds(new RoomDraft.Point("world", -60, 0, -60, 0f, 0f), new RoomDraft.Point("world", 60, 40, 60, 0f, 0f));
+        for (String name : List.of("T_SPAWN", "CT_SPAWN", "BOMB_RESET")) draft.applyPoint(name, new RoomDraft.Point("world", 0, 10, 0, 0f, 0f));
+        draft.applyPoint("A", new RoomDraft.Point("world", 11, 10, 5, 0f, 0f));
+        draft.applyPoint("B", new RoomDraft.Point("world", -11, 10, -5, 0f, 0f));
+        assertEquals(List.of(), draft.validate());
+        assertEquals(List.of(), ArenaDraftService.toTemplate(draft).validate());
+        draft.applyPoint("B", new RoomDraft.Point("world", -9, 10, -5, 0f, 0f));
+        assertEquals(1, draft.validate().size());
+    }
 }

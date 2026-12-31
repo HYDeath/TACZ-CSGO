@@ -27,9 +27,11 @@ public final class LoadoutReplacePolicy {
         }
         if (slot == LoadoutSlot.ARMOR) return decideArmor(ownedInSlot, buyingId);
         if (slot == LoadoutSlot.UTILITY) {
-            return contains(ownedInSlot, buyingId) ? Outcome.ALREADY_OWNED : Outcome.GIVE;
+            if (contains(ownedInSlot, buyingId)) return Outcome.ALREADY_OWNED;
+            return limitPerRound > 0 && alreadyBoughtThisId >= limitPerRound ? Outcome.STACK_LIMIT : Outcome.GIVE;
         }
-        if (slot == LoadoutSlot.MELEE && contains(ownedInSlot, buyingId)) return Outcome.ALREADY_OWNED;
+        // CS2 does not sell a second copy of the gun in your hands.
+        if (slot != null && slot.replacesOnBuy() && contains(ownedInSlot, buyingId)) return Outcome.ALREADY_OWNED;
         if (ownedInSlot != null && !ownedInSlot.isEmpty()) return Outcome.REPLACE;
         return Outcome.GIVE;
     }

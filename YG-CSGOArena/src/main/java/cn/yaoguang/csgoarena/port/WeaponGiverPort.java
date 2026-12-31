@@ -55,6 +55,34 @@ public interface WeaponGiverPort {
     }
 
     /**
+     * Takes the reserve ammo that belongs to this gun out of the player's inventory,
+     * so that it can leave together with the gun.
+     *
+     * @return the number of rounds taken
+     */
+    default int takeReserve(Player player, ItemStack gun) {
+        return 0;
+    }
+
+    /** Gives a picked-up gun its reserve ammo back. */
+    default void giveReserve(Player player, ItemStack gun, int rounds) {
+    }
+
+    /** The match has put another weapon into the player's hand; a gun needs its time to be ready. */
+    default void noteWeaponSwitch(Player player, ItemStack next) {
+    }
+
+    /** Blocks per tick the player moves right now; the server's own velocity stays zero for somebody who walks. */
+    default org.bukkit.util.Vector movement(Player player) {
+        return new org.bukkit.util.Vector();
+    }
+
+    /** A gun with a full magazine and all of its reserve: it can be given back to the shop. */
+    default boolean isUnused(Player player, ItemStack gun) {
+        return true;
+    }
+
+    /**
      * Match inventory hygiene: drop anything that is not an Arena kit item
      * (shop opener / defuse kit are re-applied by Arena after this).
      */

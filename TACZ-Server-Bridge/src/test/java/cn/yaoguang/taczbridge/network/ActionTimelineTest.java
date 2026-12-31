@@ -80,4 +80,10 @@ class ActionTimelineTest {
         assertEquals(ActionTimeline.Action.AIM, end.action());
         assertEquals(ActionTimeline.Phase.END, end.phase());
     }
+
+    @Test
+    void aPulledPinUsesActionCodeSeven() {
+        assertArrayEquals(new byte[]{1, 1, 4, 0, 7, 0, 0, 0, 0},
+                ActionTimeline.start(1, 4L, ActionTimeline.Action.PIN, 0L, 0L, 0));
+    }
 }

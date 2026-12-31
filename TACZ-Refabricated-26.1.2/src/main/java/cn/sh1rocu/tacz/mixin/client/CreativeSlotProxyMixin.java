@@ -82,7 +82,7 @@ public abstract class CreativeSlotProxyMixin {
     @Inject(method = "handleCreativeModeItemAdd", at = @At("HEAD"), cancellable = true)
     private void tacz$suppressGameplayCreativeSync(ItemStack stack, int slot, CallbackInfo ci) {
         // 服务端没有 TACZ 注册表；战斗状态回推和容器内物品同步都必须使用代理纸。
-        if (isTaczRelated(stack) && !(com.tacz.guns.client.compat.TaczClientAccess.screen(Minecraft.getInstance()) instanceof CreativeModeInventoryScreen)) {
+        if (isTaczRelated(stack) && !ProxyItemStackUtil.serverHasOurItems() && !(com.tacz.guns.client.compat.TaczClientAccess.screen(Minecraft.getInstance()) instanceof CreativeModeInventoryScreen)) {
             ci.cancel();
         }
     }

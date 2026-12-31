@@ -158,9 +158,8 @@ public class LivingEntityShoot {
         }
 
         NetworkHandler.sendToTrackingEntity(new ServerMessageGunShoot(shooter.getId(), currentGunItem), shooter);
-        data.lastShootTimestamp = data.shootTimestamp;
         data.heatTimestamp = System.currentTimeMillis();
-        data.shootTimestamp = timestamp;
+        data.shotAt(timestamp);
         data.chargeProgress = validateChargeProgress(chargeData, chargeProgress, hasChargeContext);
         // 执行枪械射击逻辑
         if (iGun instanceof AbstractGunItem logicGun) {
@@ -221,7 +220,7 @@ public class LivingEntityShoot {
      * Delay-charge weapons intentionally reset to zero; other modes retain only configured residual charge.
      */
     protected float getChargeProgressAfterLastFire(ChargeData chargeData) {
-        if (data.shootTimestamp < 0) {
+        if (!data.hasShot()) {
             return 0f;
         }
         // delay 蓄力模式在客户端开火后总是重置。
@@ -236,7 +235,7 @@ public class LivingEntityShoot {
      * Client timestamps must not replace this server-side time source.
      */
     protected long getChargeElapsedMillis() {
-        if (data.shootTimestamp >= 0) {
+        if (data.hasShot()) {
             long startTimestamp = data.baseTimestamp + data.shootTimestamp;
             return System.currentTimeMillis() - startTimestamp;
         }
@@ -287,6 +286,10 @@ public class LivingEntityShoot {
         Identifier gunId = iGun.getGunId(currentGunItem);
         Optional<CommonGunIndex> gunIndex = TimelessAPI.getCommonGunIndex(gunId);
         FireMode fireMode = iGun.getFireMode(currentGunItem);
+        // Drawn and not fired yet: a clock that has just started is no reason to wait.
+        if (gunIndex.isPresent() && !data.hasShot()) {
+            return 0;
+        }
         long interval = timestamp - data.shootTimestamp;
         if (fireMode == FireMode.BURST) {
             return gunIndex.map(index -> {

@@ -6,11 +6,26 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import com.tacz.guns.GunMod;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jetbrains.annotations.Nullable;
+
+import cn.sh1rocu.tacz.util.forge.PartialNBTIngredient;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 工作台配方的一项材料。
@@ -68,6 +83,96 @@ public class GunSmithTableIngredient {
         this.count = count;
     }
 
+    /** Set for a material given as a tag. */
+    @Nullable
+    private TagKey<Item> tag;
+    /** Stands in while the tag is not bound; null when nothing is known about the tag. */
+    @Nullable
+    private Ingredient fallback;
+    @Nullable
+    private Ingredient unknown;
+    @Nullable
+    private HolderSet.Named<Item> boundSet;
+    @Nullable
+    private Ingredient bound;
+    /** Set for a material that must carry data, such as one certain gun. */
+    @Nullable
+    private CompoundTag nbt;
+
+    private static final Set<String> UNKNOWN_LOGGED = new HashSet<>();
+
+    /** A tag: whatever the game has bound wins over the fallback list, also when it is bound later. */
+    public static GunSmithTableIngredient ofTag(Identifier tagId, int count) {
+        GunSmithTableIngredient result = new GunSmithTableIngredient((Ingredient) null, count);
+        result.tag = TagKey.create(Registries.ITEM, tagId);
+        List<Holder<Item>> holders = new ArrayList<>();
+        for (String itemId : GunSmithTags.items(tagId.toString())) {
+            Identifier id = Identifier.tryParse(itemId);
+            if (id != null && BuiltInRegistries.ITEM.containsKey(id)) {
+                holders.add(BuiltInRegistries.ITEM.getValue(id).builtInRegistryHolder());
+            }
+        }
+        if (!holders.isEmpty()) {
+            result.fallback = Ingredient.of(HolderSet.direct(holders));
+        }
+        return result;
+    }
+
+    /** An item that must carry this data. The ingredient tests it too, so that nothing else is accepted. */
+    public static GunSmithTableIngredient ofNbt(List<Item> items, CompoundTag nbt, int count) {
+        Ingredient ingredient = PartialNBTIngredient.of(nbt, items.toArray(new Item[0])).toVanilla();
+        GunSmithTableIngredient result = new GunSmithTableIngredient(ingredient, count);
+        result.nbt = nbt;
+        return result;
+    }
+
+    /**
+     * A tag nothing is known about shows a barrier. It asks for data no item has, so it is never matched.
+     */
+    private Ingredient unknownIngredient() {
+        if (this.unknown == null) {
+            CompoundTag marker = new CompoundTag();
+            marker.putString("TaczUnknownMaterial", this.tag.location().toString());
+            this.unknown = PartialNBTIngredient.of(Items.BARRIER, marker).toVanilla();
+        }
+        if (UNKNOWN_LOGGED.add(this.tag.location().toString())) {
+            GunMod.LOGGER.warn("Unknown material tag #{} in a gun smith table recipe: it cannot be crafted",
+                    this.tag.location());
+        }
+        return this.unknown;
+    }
+
+    @Nullable
+    private Ingredient tagIngredient() {
+        HolderSet.Named<Item> set = BuiltInRegistries.ITEM.get(this.tag).orElse(null);
+        if (set != null && set.size() > 0) {
+            if (set != this.boundSet) {
+                this.boundSet = set;
+                this.bound = Ingredient.of(set);
+            }
+            return this.bound;
+        }
+        return this.fallback != null ? this.fallback : unknownIngredient();
+    }
+
+    /** True for a material that stands for a tag without any known item. */
+    public boolean isUnknown() {
+        if (this.tag == null || this.fallback != null) return false;
+        HolderSet.Named<Item> set = BuiltInRegistries.ITEM.get(this.tag).orElse(null);
+        return set == null || set.size() == 0;
+    }
+
+    @Nullable
+    public Identifier getTag() {
+        return this.tag == null ? null : this.tag.location();
+    }
+
+    /** The data the item must carry, or null. */
+    @Nullable
+    public CompoundTag getRequiredNbt() {
+        return this.nbt;
+    }
+
     /** 延迟解析用的构造器，见类注释。 */
     public GunSmithTableIngredient(JsonElement rawItem, int count) {
         this.rawItem = rawItem;
@@ -80,6 +185,9 @@ public class GunSmithTableIngredient {
      */
     @Nullable
     public Ingredient getIngredient() {
+        if (this.tag != null) {
+            return tagIngredient();
+        }
         if (this.ingredient == null && this.rawItem != null) {
             JsonElement raw = this.rawItem;
             try {

@@ -5,19 +5,18 @@
       "id": "lrtactical:melee",
       "name": "lrtactical.type.melee.name",
       "icon": {
-        "item": "lrtactical:melee",
-        "nbt": {
-          "MeleeWeaponId": "lrtactical:test_knife"
-        }
+        "id": "minecraft:iron_sword"
       }
     },
     {
       "id": "lrtactical:throwable",
       "name": "lrtactical.type.throwable.name",
       "icon": {
-        "item": "lrtactical:throwable",
-        "nbt": {
-          "ThrowableId": "lrtactical:test_flashbang"
+        "id": "lrtactical:throwable",
+        "components": {
+          "minecraft:custom_data": {
+            "ThrowableId": "lrtactical:m67"
+          }
         }
       }
     },
@@ -25,10 +24,7 @@
       "id": "lrtactical:consumable",
       "name": "lrtactical.type.consumable.name",
       "icon": {
-        "item": "lrtactical:consumable",
-        "nbt": {
-          "ConsumableId": "lrtactical:test_medkit"
-        }
+        "id": "minecraft:golden_apple"
       }
     }
   ]

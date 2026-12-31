@@ -19,9 +19,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -137,9 +140,8 @@ public class ClientGunPackFallback {
      * {@code readRecipes} 完全一致（收集未初始化的 TableRecipe，首次 init 留给开台时的 addRecipe）。
      */
     private static void ensureLocalRecipes(Path taczDir) {
-        try (DirectoryStream<Path> packs = Files.newDirectoryStream(taczDir)) {
-            for (Path packDir : packs) {
-                if (!Files.isDirectory(packDir)) continue;
+        try {
+            for (Path packDir : packDirs(taczDir)) {
                 Path dataRoot = packDir.resolve("data");
                 if (!Files.isDirectory(dataRoot)) continue;
                 try (DirectoryStream<Path> namespaces = Files.newDirectoryStream(dataRoot)) {
@@ -165,15 +167,25 @@ public class ClientGunPackFallback {
 
     private static void collectAllPacks(Path taczDir,
                                         Map<DataType, Map<Identifier, String>> out) {
-        try (DirectoryStream<Path> packs = Files.newDirectoryStream(taczDir)) {
-            for (Path packDir : packs) {
-                if (Files.isDirectory(packDir)) {
-                    collectPack(packDir, out);
-                }
+        try {
+            for (Path packDir : packDirs(taczDir)) {
+                collectPack(packDir, out);
             }
         } catch (IOException e) {
             GunMod.LOGGER.warn("[ClientGunPackFallback] Failed to scan tacz/: {}", e.getMessage());
         }
+    }
+
+    /** In the order of their names: the order of a folder listing differs from one system to the next. */
+    private static List<Path> packDirs(Path taczDir) throws IOException {
+        List<Path> result = new ArrayList<>();
+        try (DirectoryStream<Path> packs = Files.newDirectoryStream(taczDir)) {
+            for (Path packDir : packs) {
+                if (Files.isDirectory(packDir)) result.add(packDir);
+            }
+        }
+        result.sort(Comparator.comparing(path -> path.getFileName().toString()));
+        return result;
     }
 
     private static void collectPack(Path packDir, Map<DataType, Map<Identifier, String>> out) {
@@ -206,7 +218,7 @@ public class ClientGunPackFallback {
         // creative-tab icon, which renders gun_smith_table's client index) vanishes.
         // Path convention matches FileToIdConverter.json("recipe_filters"):
         //   data/<namespace>/recipe_filters/default.json -> <namespace>:default
-        readDir(nsDir.resolve("recipe_filters"),   namespace, out.get(DataType.RECIPE_FILTER));
+        readFilters(nsDir, namespace, out.get(DataType.RECIPE_FILTER));
 
         // Index types — deferred inside fromNetwork until data is loaded
         readDir(nsDir.resolve("index/guns"),        namespace, out.get(DataType.GUN_INDEX));
@@ -280,6 +292,14 @@ public class ClientGunPackFallback {
         } catch (IOException e) {
             GunMod.LOGGER.warn("[ClientGunPackFallback] Failed reading {}: {}", dir, e.getMessage());
         }
+    }
+
+    /** See {@link PackOrder#put}. */
+    private static void readFilters(Path nsDir, String namespace, Map<Identifier, String> target) {
+        Map<Identifier, String> files = new LinkedHashMap<>();
+        readDir(nsDir.resolve("recipe_filters"), namespace, files);
+        String pack = nsDir.getParent().getParent().getFileName().toString();
+        files.forEach((id, json) -> PackOrder.put(target, id, json, pack, namespace));
     }
 
     private static void readDirRecursive(Path root, String namespace, Map<Identifier, String> target) {

@@ -3,6 +3,7 @@ package cn.yaoguang.csgoarena.listener;
 import cn.yaoguang.csgoarena.domain.RoundPhase;
 import cn.yaoguang.csgoarena.domain.RoomState;
 import cn.yaoguang.csgoarena.domain.Team;
+import cn.yaoguang.csgoarena.service.MatchCoordinator;
 import cn.yaoguang.csgoarena.service.RoomRegistry;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -15,9 +16,11 @@ import org.bukkit.event.player.PlayerMoveEvent;
 /** Freeze-time buy period: no walking, no damage. Looking around stays allowed. */
 public final class ArenaFreezeListener implements Listener {
     private final RoomRegistry rooms;
+    private final MatchCoordinator coordinator;
 
-    public ArenaFreezeListener(RoomRegistry rooms) {
+    public ArenaFreezeListener(RoomRegistry rooms, MatchCoordinator coordinator) {
         this.rooms = rooms;
+        this.coordinator = coordinator;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -26,9 +29,15 @@ public final class ArenaFreezeListener implements Listener {
         Location from = event.getFrom();
         Location to = event.getTo();
         if (to == null) return;
-        if (from.getX() == to.getX() && from.getY() == to.getY() && from.getZ() == to.getZ()) return;
-        event.setTo(new Location(from.getWorld(), from.getX(), from.getY(), from.getZ(),
+        double y = held(from.getY(), to.getY());
+        if (from.getX() == to.getX() && y == to.getY() && from.getZ() == to.getZ()) return;
+        event.setTo(new Location(from.getWorld(), from.getX(), y, from.getZ(),
                 to.getYaw(), to.getPitch()));
+    }
+
+    /** Nobody jumps, but whoever stands over nothing falls: held in the air, the server would kick them for flying. */
+    static double held(double from, double to) {
+        return Math.min(from, to);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -44,7 +53,7 @@ public final class ArenaFreezeListener implements Listener {
         if (participant == null || participant.disconnected() || participant.team() == Team.SPECTATOR) {
             return false;
         }
-        return session.match().flatMap(match -> match.currentRound())
+        return coordinator.inTdmFreeze(session) || session.match().flatMap(match -> match.currentRound())
                 .map(round -> round.phase() == RoundPhase.FREEZE)
                 .orElse(false);
     }

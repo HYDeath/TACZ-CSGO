@@ -18,14 +18,12 @@ public final class ArenaMatchInventory {
         return isArenaItem(item, giver, plugin);
     }
 
-    /** Kit, shop opener, defuse kit, or C4 proxy — anything Arena must strip on exit. */
+    /** Kit, shop opener or defuse kit — anything Arena must strip on exit. A C4 without the mark of the kit is the player's own. */
     public static boolean isArenaItem(ItemStack item, WeaponGiverPort giver, Plugin plugin) {
         if (item == null || item.getType().isAir()) return false;
         if (giver != null && giver.isArenaKitItem(item)) return true;
         if (plugin != null && ShopOpenItem.isShopOpenItem(plugin, item)) return true;
-        if (isDefuseKit(item, plugin)) return true;
-        return giver != null
-                && ArenaItemLifecycleListener.C4_THROWABLE_ID.equals(giver.readThrowableId(item));
+        return isDefuseKit(item, plugin);
     }
 
     public static boolean isDefuseKit(ItemStack item, Plugin plugin) {

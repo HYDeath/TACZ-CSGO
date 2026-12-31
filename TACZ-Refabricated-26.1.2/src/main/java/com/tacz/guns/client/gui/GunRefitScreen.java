@@ -13,7 +13,9 @@ import com.tacz.guns.client.gui.components.refit.*;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
 import com.tacz.guns.client.sound.SoundPlayManager;
+import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ClientMessageLaserColor;
+import com.tacz.guns.network.message.ClientMessageProxyLaserColor;
 import com.tacz.guns.network.message.ClientMessageRefitGun;
 import com.tacz.guns.network.message.ClientMessageUnloadAttachment;
 import com.tacz.guns.sound.SoundManager;
@@ -136,6 +138,11 @@ public class GunRefitScreen extends Screen {
                         .renderTooltip(stack -> graphics.setTooltipForNextFrame(font, stack, mouseX, mouseY)));
     }
 
+    /** No blur: it is laid over the whole world, and with it over the gun one is working on. */
+    @Override
+    protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;
@@ -192,7 +199,7 @@ public class GunRefitScreen extends Screen {
                     int slotIndex = ((InventoryAttachmentSlot) b).getSlotIndex();
                     SoundPlayManager.playerRefitSound(inventory.getItem(slotIndex), player, SoundManager.INSTALL_SOUND);
                     ClientMessageRefitGun message = new ClientMessageRefitGun(slotIndex, inventory.getSelectedSlot(), RefitTransform.getCurrentTransformType());
-                    ClientPlayNetworking.send(message);
+                    NetworkHandler.sendToServer(message);
                 });
                 this.addRenderableWidget(button);
                 currentY = currentY + SLOT_SIZE;
@@ -278,7 +285,7 @@ public class GunRefitScreen extends Screen {
                         if (freeSlot != -1) {
                             SoundPlayManager.playerRefitSound(attachmentItem, player, SoundManager.UNINSTALL_SOUND);
                             ClientMessageUnloadAttachment message = new ClientMessageUnloadAttachment(inventory.getSelectedSlot(), RefitTransform.getCurrentTransformType());
-                            ClientPlayNetworking.send(message);
+                            NetworkHandler.sendToServer(message);
                         } else {
                             player.sendSystemMessage(Component.translatable("gui.tacz.gun_refit.unload.no_space"));
                         }
@@ -312,9 +319,15 @@ public class GunRefitScreen extends Screen {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             ItemStack gun = player.getMainHandItem();
-            if (player.getMainHandItem().getItem() instanceof IGun) {
+            if (player.getMainHandItem().getItem() instanceof IGun iGun) {
+                if (ClientPlayNetworking.canSend(ClientMessageProxyLaserColor.TYPE.payloadType())) {
+                    ClientMessageProxyLaserColor colors = ClientMessageProxyLaserColor.of(gun, iGun);
+                    if (!colors.colors().isEmpty()) NetworkHandler.sendToServer(colors);
+                    super.onClose();
+                    return;
+                }
                 ClientMessageLaserColor message = new ClientMessageLaserColor(gun, player.getInventory().getSelectedSlot());
-                ClientPlayNetworking.send(message);
+                NetworkHandler.sendToServer(message);
             }
         }
         super.onClose();

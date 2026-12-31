@@ -30,7 +30,7 @@ class LoadoutReplacePolicyTest {
                         "cs2guns:deagle_fire", 0, 0));
         assertEquals(LoadoutReplacePolicy.Outcome.REPLACE,
                 LoadoutReplacePolicy.decide(LoadoutSlot.PRIMARY, List.of("cs2_wt:mac10"),
-                        "cs2_wt:mac10", 0, 0));
+                        "cs2_wt:mp9", 0, 0));
     }
 
     @Test
@@ -97,5 +97,13 @@ class LoadoutReplacePolicyTest {
                 LoadoutReplacePolicy.decideArmor(List.of("KEVLAR_HELMET"), "KEVLAR"));
         assertEquals(LoadoutReplacePolicy.Outcome.ALREADY_OWNED,
                 LoadoutReplacePolicy.decideArmor(List.of("KEVLAR", "KEVLAR_HELMET"), "KEVLAR_HELMET"));
+    }
+
+    @Test
+    void theGunInHandIsNotSoldASecondTime() {
+        assertEquals(LoadoutReplacePolicy.Outcome.ALREADY_OWNED, LoadoutReplacePolicy.decide(
+                LoadoutSlot.PRIMARY, java.util.List.of("cs2_wt:ak47"), "cs2_wt:ak47", 0, 0));
+        assertEquals(LoadoutReplacePolicy.Outcome.STACK_LIMIT, LoadoutReplacePolicy.decide(
+                LoadoutSlot.UTILITY, java.util.List.of(), "x27:zeusx27", 5, 5));
     }
 }

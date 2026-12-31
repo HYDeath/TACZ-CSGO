@@ -15,7 +15,7 @@ v3 JSON 已作为唯一事实源打进 TACZ-Server-Bridge 与 TACZ-Refabricated 
 - 映射枪：CS2 距离衰减、部位倍率、护甲公式（Paper 权威）、连续速度散布、持枪移速 `primary`/`secondary`、`cycle_time_seconds` 射速校验
 - 未映射枪（vvip / CF 等）：继续 `gun_damage.yml` / `CombatProfile`
 - `recoil.pattern` 仍为空，Java 不得假装已有压枪轨迹
-- 数字仍是社区基线（`verified_against_vdata=false`），调手感改 JSON
+- 数字来自 CS2 `weapons.vdata`（`tools/weapons_vdata.csv`，2026-12-26 读取），调手感改 JSON
 
 ## 这一版解决了什么
 
@@ -27,7 +27,10 @@ v2 只是静态枪械信息表。v3 达到：
 - M4A1-S / USP-S 消音器、AUG / SG553 / AWP 开镜走 `primary` / `secondary`
 - 射速用 `cycle_time_seconds`，不用 `tick % N`
 
-尚未从 CS2 `weapons.vdata` 逐字段核对。`data_status.verified_against_vdata` 目前全是 `false`。实现前必须用 `CCSWeaponBaseVData` 覆盖数字。
+已用 CS2 `weapons.vdata` 覆盖：散布、恢复时间、备弹、价格、击杀奖励、射程、受击减速、后坐力种子与幅度。
+更新步骤：改 `tools/weapons_vdata.csv` → 跑 `python tools/apply_vdata.py` → 把 `weapons.json` 的 `data_revision` 加一（老服务器才会换成新文件）。
+
+`accuracy` 的单位是 vdata 数值 ×1000，`stand` / `crouch` 已含 `spread`，`move` / `jump` / `ladder` / `land` 是该状态的总值。
 
 ## 目录
 
@@ -47,7 +50,7 @@ cs2-weapon-schema-v3/
 └── tools/generate_weapons.py
 ```
 
-完整示例（字段最全）：`ak_47`、`m4a1_s`、`awp`。其余 31 把是可计算伤害的战斗基线，精度多为跑动 Inaccuracy。
+完整示例（字段最全）：`ak_47`、`m4a1_s`、`awp`。其余 31 把字段较少，但伤害、精度、弹药都是 vdata 数值。
 
 ## Java 加载
 

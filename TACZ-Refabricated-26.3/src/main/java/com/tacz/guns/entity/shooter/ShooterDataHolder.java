@@ -116,6 +116,42 @@ public class ShooterDataHolder {
     @Nullable
     public AttachmentCacheProperty cacheProperty = null;
 
+    /**
+     * The client counts from a new start. The last shots keep their real time, else the gun would cool down for as long
+     * as the old clock had run: after one late shot no other counted until the next draw.
+     */
+    public void restartClock(long start) {
+        long shift = baseTimestamp - start;
+        shootTimestamp = shifted(shootTimestamp, shift);
+        lastShootTimestamp = shifted(lastShootTimestamp, shift);
+        baseTimestamp = start;
+    }
+
+    /** Whether a shot was fired since the gun was drawn. A shot before the last start of the clock has a negative time. */
+    public boolean hasShot() {
+        return shootTimestamp != -1;
+    }
+
+    /** A shot counts from here on. */
+    public void shotAt(long timestamp) {
+        lastShootTimestamp = shootTimestamp;
+        shootTimestamp = real(timestamp);
+    }
+
+    /** The next shot may come later, or earlier with a negative number. */
+    public void delayNextShot(long millis) {
+        if (hasShot()) shootTimestamp = real(shootTimestamp + millis);
+    }
+
+    private static long shifted(long shot, long shift) {
+        return shot == -1 ? -1 : real(shot + shift);
+    }
+
+    /** -1 says that there was no shot. A shot that really was 1 ms before the start becomes 2 ms. */
+    private static long real(long timestamp) {
+        return timestamp == -1 ? -2 : timestamp;
+    }
+
     public void initialData() {
         // 重置各个状态
         shootTimestamp = -1;

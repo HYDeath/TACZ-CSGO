@@ -15,7 +15,7 @@
     "head_multiplier": 4.0,
     "range_modifier": 0.45,
     "range_interval_cs_units": 500.0,
-    "max_range_cs_units": 8192
+    "max_range_cs_units": 1400.0
   },
   "armor": {
     "ratio_vdata": 1.5,
@@ -24,7 +24,7 @@
   },
   "fire": {
     "rpm": 70.59,
-    "cycle_time_seconds": 0.849979,
+    "cycle_time_seconds": 0.85,
     "automatic": false
   },
   "ammo": {
@@ -40,7 +40,8 @@
     "discard_remaining_magazine": false,
     "single_shell": true,
     "first_shell_seconds": 0.67,
-    "additional_shell_seconds": 0.5
+    "additional_shell_seconds": 0.5,
+    "disallow_attack_after_reload_start_seconds": 0.466667
   },
   "movement": {
     "max_speed_cs_units_per_second": {
@@ -73,20 +74,53 @@
     }
   },
   "accuracy": {
-    "unit": "cs2_spreadsheet_x10000",
+    "unit": "cs2_spreadsheet_x1000",
+    "crouch": {
+      "primary": 67.25
+    },
     "stand": {
-      "primary": 65
+      "primary": 69.0
     },
     "move": {
       "primary": 85.8
-    }
+    },
+    "ladder": {
+      "primary": 105.0
+    },
+    "jump": {
+      "primary": 126.7
+    },
+    "land": {
+      "primary": 101.615285
+    },
+    "fire": {
+      "primary": 9.72
+    },
+    "jump_initial": 50.12,
+    "jump_apex": 0.0,
+    "recovery_time_crouch_seconds": 0.328941,
+    "recovery_time_stand_seconds": 0.460517,
+    "recovery_time_crouch_final_seconds": 0.328941,
+    "recovery_time_stand_final_seconds": 0.460517,
+    "recovery_transition_start_bullet": 2,
+    "recovery_transition_end_bullet": 5
   },
   "recoil": {
     "magnitude": {
       "primary": 143.0
     },
     "pattern": [],
-    "pattern_status": "missing"
+    "pattern_status": "seed_only",
+    "seed": 1089,
+    "angle": {
+      "primary": 0.0
+    },
+    "angle_variance": {
+      "primary": 20.0
+    },
+    "magnitude_variance": {
+      "primary": 22.0
+    }
   },
   "alt_fire": {
     "kind": "none",
@@ -104,13 +138,20 @@
   },
   "data_status": {
     "completeness": "combat_reference",
-    "verified_against_vdata": false,
-    "numeric_source": "community_reference_2026-07-20_tradeit_cs2_weapon_stats",
+    "verified_against_vdata": true,
+    "numeric_source": "valve_weapons_vdata_2026-12-26",
     "missing_for_full_gunfeel": [
-      "stand/crouch/jump/land/ladder/fire inaccuracy",
-      "recoil_pattern",
-      "deploy/holster from vdata",
-      "recovery times"
+      "recoil_pattern from CS2 dump"
     ]
+  },
+  "spread": {
+    "primary": 62.0
+  },
+  "deploy": {
+    "duration_seconds": 1.0
+  },
+  "flinch": {
+    "velocity_modifier_large": 0.4,
+    "velocity_modifier_small": 0.45
   }
 }

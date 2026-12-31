@@ -14,6 +14,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public final class CombatContextSnapshot implements CombatContextService, CombatContextPublisher {
     private final AtomicReference<Map<UUID, CombatContext>> contexts = new AtomicReference<>(Map.of());
+    /** Who left the match in this round, as they were. */
+    private final Map<UUID, CombatContext> gone = new java.util.concurrent.ConcurrentHashMap<>();
     @Override
     public boolean denySameGuildDamage(UUID attacker, UUID victim) {
         return false;
@@ -31,7 +33,7 @@ public final class CombatContextSnapshot implements CombatContextService, Combat
         boolean publishable = matchId != null && !matchId.isBlank()
                 && roundId != null && !roundId.isBlank();
         boolean live = PostRoundCombatPolicy.combatLive(state, phase);
-        contexts.updateAndGet(current -> {
+        var before = contexts.getAndUpdate(current -> {
             var next = new HashMap<>(current);
             next.entrySet().removeIf(entry -> entry.getValue().roomId().equals(roomId));
             if (publishable) {
@@ -44,22 +46,28 @@ public final class CombatContextSnapshot implements CombatContextService, Combat
             }
             return Map.copyOf(next);
         });
+        before.forEach((playerId, was) -> {
+            if (was.roomId().equals(roomId) && teams.getOrDefault(playerId, Team.SPECTATOR) == Team.SPECTATOR) gone.put(playerId, was);
+        });
+        gone.values().removeIf(was -> was.roomId().equals(roomId) && !was.roundId().equals(roundId));
     }
 
     @Override
     public void removePlayer(UUID playerId) {
         Objects.requireNonNull(playerId, "playerId");
-        contexts.updateAndGet(current -> {
+        var was = contexts.getAndUpdate(current -> {
             if (!current.containsKey(playerId)) return current;
             var next = new HashMap<>(current);
             next.remove(playerId);
             return Map.copyOf(next);
-        });
+        }).get(playerId);
+        if (was != null) gone.put(playerId, was);
     }
 
     @Override
     public void removeRoom(UUID roomId) {
         Objects.requireNonNull(roomId, "roomId");
+        gone.values().removeIf(was -> was.roomId().equals(roomId));
         contexts.updateAndGet(current -> {
             var next = new HashMap<>(current);
             next.entrySet().removeIf(entry -> entry.getValue().roomId().equals(roomId));
@@ -71,5 +79,18 @@ public final class CombatContextSnapshot implements CombatContextService, Combat
     public Optional<CombatContext> contextFor(UUID playerId) {
         Objects.requireNonNull(playerId, "playerId");
         return Optional.ofNullable(contexts.get().get(playerId));
+    }
+
+    @Override
+    public void threwOutside(UUID player) { gone.remove(player); }
+
+    @Override
+    public Optional<CombatContext> attackerFor(UUID attacker, UUID victim, CombatRuleEngine.DamageKind kind) {
+        var now = contexts.get();
+        var known = now.get(attacker);
+        if (known != null || !CombatRuleEngine.thrown(kind)) return Optional.ofNullable(known);
+        var was = gone.get(attacker);
+        var other = now.get(victim);
+        return was != null && other != null && was.roundId().equals(other.roundId()) ? Optional.of(was) : Optional.empty();
     }
 }

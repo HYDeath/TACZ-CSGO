@@ -15,6 +15,7 @@ import java.util.Map;
  *
  * @param lossStreakStart  loss-bonus level both teams start each half on (CS2: 1, so a lost pistol round pays $1900)
  * @param ctKillTeamBonus  paid to every CT each time a T is killed
+ * @param shorthandedBonus paid to everybody of a team that has had fewer players than the other for a while
  * @param killOverrides    weapon-id fragment → kill reward, for weapons that do not follow their category
  */
 public record EconomyConfig(
@@ -36,10 +37,11 @@ public record EconomyConfig(
         int teamKillPenalty,
         int lossStreakStart,
         int ctKillTeamBonus,
+        int shorthandedBonus,
         Map<String, Integer> killOverrides
 ) {
     /** Bumped when the bundled economy.yml changes in a way old files must pick up. */
-    public static final int FILE_VERSION = 2;
+    public static final int FILE_VERSION = 4;
 
     private static final int[] DEFAULT_ESCALATION = {1400, 1900, 2400, 2900, 3400};
 
@@ -48,6 +50,7 @@ public record EconomyConfig(
                 ? DEFAULT_ESCALATION.clone() : loserEscalation.clone();
         lossStreakStart = Math.max(0, Math.min(lossStreakStart, loserEscalation.length - 1));
         ctKillTeamBonus = Math.max(0, ctKillTeamBonus);
+        shorthandedBonus = Math.max(0, shorthandedBonus);
         killOverrides = killOverrides == null ? Map.of() : Map.copyOf(killOverrides);
     }
 
@@ -58,16 +61,25 @@ public record EconomyConfig(
         overrides.put("scar", 300);
         overrides.put("g3sg", 300);
         overrides.put("p90", 300);
-        overrides.put("cz75", 100);
+        overrides.put("m249", 300);
+        overrides.put("xm1014", 600);
         overrides.put("zeus", 100);
         return overrides;
+    }
+
+    /** The same prices and bonuses with the money a room starts with and may hold. */
+    public EconomyConfig withMoney(int start, int max) {
+        return new EconomyConfig(start, max, roundWinBonus, loserEscalation, bombPlantBonus, bombDefuseBonus,
+                objectiveWinBonus, plantLossBonus, killBonusRifle, killBonusPistol, killBonusSniper, killBonusSmg,
+                killBonusShotgun, killBonusKnife, killBonusGrenade, teamKillPenalty, lossStreakStart,
+                ctKillTeamBonus, shorthandedBonus, killOverrides);
     }
 
     public static EconomyConfig defaults() {
         return new EconomyConfig(800, 16000, 3250,
                 DEFAULT_ESCALATION.clone(),
-                300, 300, 3500, 800, 300, 300, 100, 600, 900, 1500, 300, 300,
-                1, 50, defaultKillOverrides());
+                300, 300, 3500, 600, 300, 300, 100, 600, 900, 1500, 300, 300,
+                1, 50, 1000, defaultKillOverrides());
     }
 
     public static EconomyConfig fromYaml(FileConfiguration cfg) {
@@ -79,7 +91,7 @@ public record EconomyConfig(
                 cfg.getInt("bomb-plant-bonus", 300),
                 cfg.getInt("bomb-defuse-bonus", 300),
                 cfg.getInt("objective-win-bonus", 3500),
-                cfg.getInt("plant-loss-bonus", 800),
+                cfg.getInt("plant-loss-bonus", 600),
                 cfg.getInt("kill-bonus.rifle",   300),
                 cfg.getInt("kill-bonus.pistol",  300),
                 cfg.getInt("kill-bonus.sniper",  100),
@@ -90,7 +102,26 @@ public record EconomyConfig(
                 cfg.getInt("team-kill-penalty",  300),
                 cfg.getInt("loss-streak-start", 1),
                 cfg.getInt("ct-kill-team-bonus", 50),
+                cfg.getInt("shorthanded-bonus", 1000),
                 parseOverrides(cfg));
+    }
+
+    /**
+     * Brings a file from version 2 on up to date in place: only values that still are
+     * the old default change, everything an admin set stays.
+     *
+     * @return true when the file must be saved
+     */
+    public static boolean upgradeFromVersion2(FileConfiguration cfg) {
+        int version = cfg.getInt("economy-version", 1);
+        if (version < 2 || version >= FILE_VERSION) return false;
+        cfg.set("economy-version", FILE_VERSION);
+        if (!cfg.contains("kill-bonus-overrides.m249")) cfg.set("kill-bonus-overrides.m249", 300);
+        if (version > 2) return true;
+        if (cfg.getInt("plant-loss-bonus", 800) == 800) cfg.set("plant-loss-bonus", 600);
+        if (cfg.getInt("kill-bonus-overrides.cz75", 100) == 100) cfg.set("kill-bonus-overrides.cz75", 300);
+        if (!cfg.contains("kill-bonus-overrides.xm1014")) cfg.set("kill-bonus-overrides.xm1014", 600);
+        return true;
     }
 
     private static int[] parseEscalation(FileConfiguration cfg) {

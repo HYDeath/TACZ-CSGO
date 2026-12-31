@@ -75,4 +75,11 @@ class RewardAllocatorTest {
         for (int i = 0; i < rounds; i++) state.commitRound(true);
         return state;
     }
+
+    @Test
+    void aShortMatchIsWorthLess() {
+        assertEquals(2000L, RewardAllocator.tdmPool(100));
+        assertEquals(1000L, RewardAllocator.tdmPool(50));
+        assertEquals(2000L, RewardAllocator.tdmPool(200));
+    }
 }

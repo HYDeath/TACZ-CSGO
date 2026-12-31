@@ -8,6 +8,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BallisticsTest {
     @Test
+    void theFirstShotOfEveryBurstMissesDifferently() {
+        BallisticSessionStore store = new BallisticSessionStore();
+        UUID player = UUID.randomUUID();
+        java.util.Set<Long> seeds = new java.util.HashSet<>();
+        for (int i = 0; i < 20; i++) {
+            BallisticSessionStore.Shot shot = store.accept(player, "gun-1", "cs2_wt:awp", (1L + 10L * i) * 1_000_000_000L, 1_450L);
+            assertEquals(0, shot.shotIndex());
+            seeds.add(shot.seed());
+            if (i >= 10) store.clearPlayer(player); // reloaded
+        }
+        assertEquals(20, seeds.size());
+    }
+
+    @Test
     void cadenceRejectsEarlyShotAndBurstResets() {
         BallisticSessionStore store = new BallisticSessionStore();
         UUID player = UUID.randomUUID();

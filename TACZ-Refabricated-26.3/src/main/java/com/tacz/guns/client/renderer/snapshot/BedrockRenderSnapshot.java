@@ -10,9 +10,8 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import com.tacz.guns.client.model.bedrock.BedrockCube;
 import com.tacz.guns.client.model.bedrock.BedrockModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
+import com.tacz.guns.client.render.FastPaths;
 import net.minecraft.world.item.ItemDisplayContext;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +23,8 @@ import java.util.function.Predicate;
  * <p>The old renderer could mutate a shared model and immediately upload its vertices. In 26.2
  * geometry is consumed after extraction, so retaining BedrockPart references would allow later
  * cleanAnimationTransform() calls or another entity submission to overwrite this frame's pose.
- * This class resolves every part matrix during extraction and retains only immutable matrices and
- * static cube geometry for the delayed custom-geometry callback.</p>
+ * This class resolves every part matrix during extraction and retains only its own copies of the
+ * matrices and the cube lists, which never change after loading, for the delayed custom-geometry callback.</p>
  */
 public final class BedrockRenderSnapshot {
     private final List<DrawCommand> drawCommands;
@@ -35,8 +34,9 @@ public final class BedrockRenderSnapshot {
     private BedrockRenderSnapshot(List<DrawCommand> drawCommands,
                                   List<IFunctionalSubmitter.SubmitTask> functionalTasks,
                                   int skippedFunctionalNodeCount) {
-        this.drawCommands = List.copyOf(drawCommands);
-        this.functionalTasks = List.copyOf(functionalTasks);
+        // 两个列表都是 Builder 刚建的，之后没有别人能改，不用再复制
+        this.drawCommands = FastPaths.snapshot ? drawCommands : List.copyOf(drawCommands);
+        this.functionalTasks = FastPaths.snapshot ? functionalTasks : List.copyOf(functionalTasks);
         this.skippedFunctionalNodeCount = skippedFunctionalNodeCount;
     }
 
@@ -49,6 +49,14 @@ public final class BedrockRenderSnapshot {
                                                  float green,
                                                  float blue,
                                                  float alpha) {
+        if (FastPaths.verifyCubes) {
+            CubeWriteVerifier.verifySnapshot(() -> captureModel(model, rootPose, displayContext, light, overlay, red, green, blue, alpha));
+        }
+        return captureModel(model, rootPose, displayContext, light, overlay, red, green, blue, alpha);
+    }
+
+    private static BedrockRenderSnapshot captureModel(BedrockModel model, PoseStack rootPose, ItemDisplayContext displayContext,
+                                                      int light, int overlay, float red, float green, float blue, float alpha) {
         PoseStack working = copyOf(rootPose);
         Builder builder = new Builder(displayContext, overlay, red, green, blue, alpha);
         for (BedrockPart part : model.getShouldRender()) {
@@ -75,6 +83,14 @@ public final class BedrockRenderSnapshot {
                                                        float green,
                                                        float blue,
                                                        float alpha) {
+        if (FastPaths.verifyCubes) {
+            CubeWriteVerifier.verifySnapshot(() -> capturePartTree(root, rootPose, displayContext, light, overlay, red, green, blue, alpha));
+        }
+        return capturePartTree(root, rootPose, displayContext, light, overlay, red, green, blue, alpha);
+    }
+
+    private static BedrockRenderSnapshot capturePartTree(BedrockPart root, PoseStack rootPose, ItemDisplayContext displayContext,
+                                                         int light, int overlay, float red, float green, float blue, float alpha) {
         PoseStack working = copyOf(rootPose);
         Builder builder = new Builder(displayContext, overlay, red, green, blue, alpha);
         builder.captureGeometry(root, working, light);
@@ -102,14 +118,19 @@ public final class BedrockRenderSnapshot {
 
     /** Writes only geometry accepted by {@code cubeFilter}; used to remove large division blackout panels. */
     public void writeFiltered(VertexConsumer consumer, Predicate<BedrockCube> cubeFilter) {
-        PoseStack poseStack = new PoseStack();
+        if (FastPaths.verifyCubes) {
+            CubeWriteVerifier.verify(target -> writeCubes(target, cubeFilter));
+        }
+        writeCubes(consumer, cubeFilter);
+    }
+
+    void writeCubes(VertexConsumer consumer, Predicate<BedrockCube> cubeFilter) {
         for (DrawCommand command : this.drawCommands) {
-            PoseStack.Pose pose = poseStack.last();
-            pose.pose().set(command.pose());
-            pose.normal().set(command.normal());
-            for (BedrockCube cube : command.cubes()) {
+            List<BedrockCube> cubes = command.cubes();
+            for (int i = 0; i < cubes.size(); i++) {
+                BedrockCube cube = cubes.get(i);
                 if (cubeFilter.test(cube)) {
-                    cube.compile(pose, consumer, command.light(), command.overlay(),
+                    cube.compile(command.pose(), consumer, command.light(), command.overlay(),
                             command.red(), command.green(), command.blue(), command.alpha());
                 }
             }
@@ -123,20 +144,18 @@ public final class BedrockRenderSnapshot {
         return copy;
     }
 
-    public record DrawCommand(Matrix4f pose,
-                              Matrix3f normal,
-                              List<BedrockCube> cubes,
-                              int light,
-                              int overlay,
-                              float red,
-                              float green,
-                              float blue,
-                              float alpha) {
-        public DrawCommand {
-            pose = new Matrix4f(pose);
-            normal = new Matrix3f(normal);
-            cubes = List.copyOf(cubes);
-        }
+    /**
+     * @param pose  这条命令自己的一份矩阵。同一个模型一帧里会被多个人用，姿势各不相同，所以不能共用
+     * @param cubes 模型加载后就不再变
+     */
+    record DrawCommand(PoseStack.Pose pose,
+                       List<BedrockCube> cubes,
+                       int light,
+                       int overlay,
+                       float red,
+                       float green,
+                       float blue,
+                       float alpha) {
     }
 
     private static final class Builder {
@@ -175,14 +194,16 @@ public final class BedrockRenderSnapshot {
             }
             int partLight = part.illuminated ? 15728880 : inheritedLight;
             if (!part.cubes.isEmpty()) {
-                PoseStack.Pose current = poseStack.last();
-                this.commands.add(new DrawCommand(
-                        current.pose(), current.normal(), part.cubes,
-                        partLight, this.overlay, this.red, this.green, this.blue, this.alpha));
+                addCommand(poseStack.last().copy(), part, partLight);
             }
             for (BedrockPart child : part.children) {
                 capturePart(child, poseStack, partLight);
             }
+        }
+
+        private void addCommand(PoseStack.Pose pose, BedrockPart part, int light) {
+            this.commands.add(new DrawCommand(pose, FastPaths.snapshot ? part.cubes : List.copyOf(part.cubes),
+                    light, this.overlay, this.red, this.green, this.blue, this.alpha));
         }
 
         private void capturePart(BedrockPart part, PoseStack poseStack, int inheritedLight) {
@@ -194,6 +215,21 @@ public final class BedrockRenderSnapshot {
             IFunctionalRenderer legacyFunctionalRenderer = null;
             if (part instanceof FunctionalBedrockPart functional && functional.functionalRenderer != null) {
                 legacyFunctionalRenderer = functional.functionalRenderer.apply(part);
+            }
+
+            if (FastPaths.snapshot && legacyFunctionalRenderer == null) {
+                if (!part.visible) {
+                    return;
+                }
+                if (part.children.isEmpty()) {
+                    // 多数零件是这种：一个带固定旋转的方块。空的是定位点，画不出东西
+                    if (!part.cubes.isEmpty()) {
+                        PoseStack.Pose pose = poseStack.last().copy();
+                        part.transformSkippingNoOps(pose);
+                        addCommand(pose, part, partLight);
+                    }
+                    return;
+                }
             }
 
             poseStack.pushPose();
@@ -232,18 +268,7 @@ public final class BedrockRenderSnapshot {
 
             if (part.visible) {
                 if (!part.cubes.isEmpty()) {
-                    PoseStack.Pose current = poseStack.last();
-                    this.commands.add(new DrawCommand(
-                            current.pose(),
-                            current.normal(),
-                            part.cubes,
-                            partLight,
-                            this.overlay,
-                            this.red,
-                            this.green,
-                            this.blue,
-                            this.alpha
-                    ));
+                    addCommand(poseStack.last().copy(), part, partLight);
                 }
                 for (BedrockPart child : part.children) {
                     capturePart(child, poseStack, partLight);

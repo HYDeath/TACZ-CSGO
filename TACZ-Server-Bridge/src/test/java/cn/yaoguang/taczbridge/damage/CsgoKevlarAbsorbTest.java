@@ -22,6 +22,19 @@ class CsgoKevlarAbsorbTest {
     }
 
     @Test
+    void aFireWearsTheVestAlthoughEveryMomentTakesLessThanAPoint() {
+        var who = java.util.UUID.randomUUID();
+        int written = 100;
+        for (int i = 0; i < 10; i++) {
+            written = CsgoKevlar.write(CsgoKevlar.absorb(8.0, 0.9, CsgoKevlar.left(written, who)).remainingArmor(), who);
+        }
+        assertEquals(96, written);
+        assertEquals(96.0, CsgoKevlar.left(written, who), 1.0e-6);
+        assertEquals(100.0, CsgoKevlar.left(100, who), "a new vest is whole");
+        assertEquals(0, CsgoKevlar.write(0.0, who));
+    }
+
+    @Test
     void wornOutVestLetsTheRestThrough() {
         // 2 armor points can stop 4 damage, not the 8.1 a full vest would.
         CsgoKevlar.Absorbed hit = CsgoKevlar.absorb(36.0, 0.775, 2.0);

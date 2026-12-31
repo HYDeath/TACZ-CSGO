@@ -22,8 +22,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class MatchEconomy {
 
-    /** CS2 overtime half start money. Regulation half reset uses {@link EconomyConfig#startMoneyFirstRound()}. */
-    public static final int OVERTIME_START_MONEY = 10_000;
 
     private final EconomyConfig cfg;
     /**
@@ -31,10 +29,15 @@ public final class MatchEconomy {
      * goes up one on a loss and down one on a win (updated in distributeRoundStart).
      */
     private final Map<Team, Integer> lossLevels = new ConcurrentHashMap<>();
+    /** Rounds of this half in a row in which a side had fewer players than the other. */
+    private final Map<Team, Integer> shortRounds = new ConcurrentHashMap<>();
+    /** What everybody had when this half began. Whoever comes into it later begins with as much. */
+    private volatile int halfMoney;
     private final ConcurrentHashMap<UUID, AtomicInteger> wallets = new ConcurrentHashMap<>();
 
     public MatchEconomy(EconomyConfig cfg) {
         this.cfg = cfg;
+        halfMoney = cfg.startMoneyFirstRound();
         lossLevels.put(Team.T,  cfg.lossStreakStart());
         lossLevels.put(Team.CT, cfg.lossStreakStart());
     }
@@ -83,6 +86,19 @@ public final class MatchEconomy {
         return ok[0];
     }
 
+    /** A round has been played to its end by so many players on each side. */
+    public void roundPlayed(long terrorists, long counterTerrorists) {
+        shortRounds.merge(Team.T, 1, (rounds, one) -> rounds + one);
+        shortRounds.merge(Team.CT, 1, (rounds, one) -> rounds + one);
+        if (terrorists >= counterTerrorists) shortRounds.remove(Team.T);
+        if (counterTerrorists >= terrorists) shortRounds.remove(Team.CT);
+    }
+
+    /** What everybody of this side gets for the last round because the side is short of players. */
+    public int shorthandedBonus(Team side) {
+        return RoundPayoutPolicy.shorthandedBonus(cfg, shortRounds.getOrDefault(side, 0));
+    }
+
     // ── Round-start distribution ──────────────────────────────────────────────
 
     /**
@@ -110,16 +126,18 @@ public final class MatchEconomy {
         Map<Team, Integer> paidLevels = Map.of(Team.T, lossLevel(Team.T), Team.CT, lossLevel(Team.CT));
 
         session.participants().forEach((uuid, participant) -> {
+            // Also for somebody who is away: after a warm-up his wallet is not there yet.
+            if (firstRound) register(uuid, cfg.startMoneyFirstRound());
             if (participant.disconnected()) return;
             Team team = participant.team();
-            if (firstRound) {
-                register(uuid, cfg.startMoneyFirstRound());
-            } else if (team == Team.T || team == Team.CT) {
+            if (firstRound) return;
+            if (team == Team.T || team == Team.CT) {
+                register(uuid, halfMoney);
                 int bonus = (team == lastWinner)
                         ? RoundPayoutPolicy.winBonus(cfg, lastReason)
                         : RoundPayoutPolicy.lossBonus(cfg, paidLevels.get(team), team, lastWinner,
                         bombPlanted, lastReason, survivors != null && survivors.contains(uuid));
-                add(uuid, bonus);
+                add(uuid, bonus + shorthandedBonus(team));
             }
         });
 
@@ -134,15 +152,19 @@ public final class MatchEconomy {
      * Halftime / overtime side-switch: every wallet returns to {@code startMoney}
      * and both loss streaks reset. Call instead of {@link #distributeRoundStart}
      * on the swap freeze — CS2 does not pay the previous half's win/loss bonus
-     * after the wipe.
+     * after the wipe. Players who are away are reset as well: leaving over the
+     * change of sides must not save the money of the old half.
      */
     public void resetForHalf(RoomSession session, int startMoney) {
         lossLevels.put(Team.T, cfg.lossStreakStart());
         lossLevels.put(Team.CT, cfg.lossStreakStart());
+        shortRounds.clear();
         int money = clamp(startMoney);
+        halfMoney = money;
+        wallets.values().forEach(wallet -> wallet.set(money));
         session.participants().forEach((uuid, participant) -> {
-            if (participant.disconnected() || participant.team() == Team.SPECTATOR) return;
-            wallets.put(uuid, new AtomicInteger(money));
+            if (participant.team() == Team.SPECTATOR) return;
+            wallets.computeIfAbsent(uuid, id -> new AtomicInteger()).set(money);
         });
     }
 

@@ -3,6 +3,10 @@
 # none 模式：官方比赛照常进行但不发奖励，押注房间不可开赛。
 economy-provider: auto
 
+# 比赛只让带 CS2 后坐力的新版 TACZ 客户端参加；旧客户端只能观战。改成 false 就都能参加。
+# 改完输入 /csgo admin reload。客户端说自己是新版就算新版，所以这不是反作弊。
+require-match-client: true
+
 storage:
   type: sqlite
   sqlite-file: csgoarena.db
@@ -17,7 +21,7 @@ storage:
 ysm-team-models:
   enabled: true
   t-model: misc/4_default_controllers
-  t-texture: default
+  t-texture: texture
   ct-model: misc/3_default_boy
   ct-texture: blue
 

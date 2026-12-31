@@ -1,5 +1,6 @@
 package cn.yaoguang.taczbridge.objective;
 
+import cn.yaoguang.taczbridge.ballistics.Barriers;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.LivingEntity;
@@ -22,21 +23,21 @@ public final class C4ExplosionRay {
     private C4ExplosionRay() {
     }
 
-    public static double best(World world, Location from, LivingEntity target) {
+    public static double best(World world, Location from, LivingEntity target, Barriers barriers) {
         if (target == null) return 1.0;
         Location feet = target.getLocation();
         double floorY = Math.min(from.getY(), feet.getY());
         Location chest = feet.clone().add(0.0, 1.0, 0.0);
-        return Math.max(transmission(world, from, target.getEyeLocation(), floorY),
-                transmission(world, from, chest, floorY));
+        return Math.max(transmission(world, from, target.getEyeLocation(), floorY, barriers),
+                transmission(world, from, chest, floorY, barriers));
     }
 
     public static double transmission(World world, Location from, Location to) {
         double floorY = from == null || to == null ? Double.NaN : Math.min(from.getY(), to.getY());
-        return transmission(world, from, to, floorY);
+        return transmission(world, from, to, floorY, Barriers.BLOCK);
     }
 
-    public static double transmission(World world, Location from, Location to, double floorY) {
+    public static double transmission(World world, Location from, Location to, double floorY, Barriers barriers) {
         if (world == null || from == null || to == null || from.getWorld() != world || to.getWorld() != world) {
             return 1.0;
         }
@@ -66,7 +67,7 @@ public final class C4ExplosionRay {
             if (skipSample(by, floorY, rayY)) continue;
             Cover kind = classify(readOwnedBlockName(
                     ownsChunk(world, bx >> 4, bz >> 4),
-                    () -> cursor.getBlock().getType().name()));
+                    () -> barriers.skips(cursor.getBlock().getType()) ? "AIR" : cursor.getBlock().getType().name()));
             if (kind == Cover.AIR) {
                 if (wall != Cover.AIR) {
                     if (wall == Cover.STOP) stop++;

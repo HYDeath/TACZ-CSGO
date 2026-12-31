@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @SuppressWarnings("ALL")
 @Mixin(LocalPlayer.class)
@@ -31,8 +32,14 @@ public abstract class LocalPlayerMixin implements IClientPlayerGunOperator {
     private final @Unique LocalPlayerReload tac$reload = new LocalPlayerReload(tac$data, tac$player);
     // tac$melee 需要引用 tac$reload 以便近战打断换弹（问题5），故在其后声明。
     private final @Unique LocalPlayerMelee tac$melee = new LocalPlayerMelee(tac$data, tac$player, tac$reload);
-    private final @Unique LocalPlayerShoot tac$shoot = new LocalPlayerShoot(tac$data, tac$player);
+    private final @Unique LocalPlayerShoot tac$shoot = new LocalPlayerShoot(tac$data, tac$player, tac$aim);
     private final @Unique LocalPlayerSprint tac$sprint = new LocalPlayerSprint(tac$data, tac$player);
+
+    /** Nobody is lifted onto a box in a match, whatever the options of the game say. */
+    @Inject(method = "canAutoJump", at = @At("HEAD"), cancellable = true)
+    private void tacz$noAutoJump(CallbackInfoReturnable<Boolean> cir) {
+        if (CsgoNametagHider.matchActive()) cir.setReturnValue(false);
+    }
 
     @Unique
     @Override

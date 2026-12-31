@@ -8,16 +8,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/** The rules a match is played by: what the room has set, CS2 for everything else. */
 public record MatchRules(
-        int regulationTargetWins,
-        OvertimeFormat overtimeFormat,
-        int freezeTicks,
-        int roundTicks,
-        int bombTicks,
-        boolean friendlyFire,
-        boolean fireFriendlyFire,
-        boolean grenadeFriendlyFire,
-        boolean selfDamage,
+        RoomDefinition.GameMode mode,
+        RoomRules room,
         boolean collision,
         boolean spectatorsAllowed,
         boolean reconnectAllowed,
@@ -25,14 +19,9 @@ public record MatchRules(
         Map<RoundPhase, Set<ActionType>> allowedActions
 ) {
     public MatchRules {
-        if (regulationTargetWins < 5 || regulationTargetWins > 200) {
-            throw new IllegalArgumentException("target must be between 5 and 200");
-        }
-        Objects.requireNonNull(overtimeFormat, "overtimeFormat");
+        Objects.requireNonNull(mode, "mode");
+        Objects.requireNonNull(room, "room");
         Objects.requireNonNull(rewardDistribution, "rewardDistribution");
-        if (freezeTicks < 0 || roundTicks < 20 || bombTicks < 20) {
-            throw new IllegalArgumentException("invalid phase duration");
-        }
         var copy = new EnumMap<RoundPhase, Set<ActionType>>(RoundPhase.class);
         if (allowedActions != null) {
             allowedActions.forEach((phase, actions) -> {
@@ -43,51 +32,81 @@ public record MatchRules(
         allowedActions = Map.copyOf(copy);
     }
 
-    public int roundsToWin() {
-        return regulationTargetWins;
+    /** What this match plays with. */
+    public int value(RoomRule rule) { return room.value(rule, mode); }
+
+    public boolean on(RoomRule rule) { return value(rule) != 0; }
+
+    /** Round wins of a defusal match, kills of a team deathmatch. */
+    public int regulationTargetWins() {
+        return value(mode == RoomDefinition.GameMode.TEAM_DEATHMATCH ? RoomRule.KILLS_TO_WIN : RoomRule.ROUNDS_TO_WIN);
     }
 
-    /** Compatibility accessor for the maximum regulation rounds in MR3. */
+    public OvertimeFormat overtimeFormat() { return OvertimeFormat.MR3; }
+
+    public int freezeTicks() { return value(RoomRule.FREEZE_TIME) * 20; }
+
+    public int roundTicks() { return value(RoomRule.ROUND_TIME) * 20; }
+
+    public int bombTicks() { return value(RoomRule.BOMB_TIME) * 20; }
+
+    /** Guns can hurt teammates. */
+    public boolean friendlyFire() { return on(RoomRule.FRIENDLY_FIRE_GUNS); }
+
+    public int roundsToWin() {
+        return regulationTargetWins();
+    }
+
+    /** The longest a match can last before overtime: 24 rounds when 13 wins are needed. */
     public int maxRounds() {
-        return Math.subtractExact(Math.multiplyExact(regulationTargetWins, 2), 1);
+        return Math.multiplyExact(regulationTargetWins() - 1, 2);
     }
 
     public boolean permits(RoundPhase phase, ActionType action) {
         return allowedActions.getOrDefault(phase, Set.of()).contains(action);
     }
 
+    public MatchRules withRoom(RoomRules rules) {
+        return new MatchRules(mode, rules, collision, spectatorsAllowed, reconnectAllowed,
+                rewardDistribution, allowedActions);
+    }
+
+    /** The one switch of the client's form, for guns and knives: off, or the shares CS2 has, in every mode. */
     public MatchRules withFriendlyFire(boolean enabled) {
-        return new MatchRules(regulationTargetWins, overtimeFormat, freezeTicks, roundTicks, bombTicks,
-                enabled, enabled, true, selfDamage, collision,
-                spectatorsAllowed, reconnectAllowed, rewardDistribution, allowedActions);
+        RoomDefinition.GameMode cs2 = RoomDefinition.GameMode.DEFUSAL;
+        return withRoom(room
+                .withUnlessStandard(RoomRule.FRIENDLY_FIRE_GUNS, enabled ? RoomRule.FRIENDLY_FIRE_GUNS.standard(cs2) : 0, mode)
+                .withUnlessStandard(RoomRule.FRIENDLY_FIRE_OTHER, enabled ? RoomRule.FRIENDLY_FIRE_OTHER.standard(cs2) : 0, mode));
+    }
+
+    public MatchRules withTarget(int target) {
+        RoomRule rule = mode == RoomDefinition.GameMode.TEAM_DEATHMATCH ? RoomRule.KILLS_TO_WIN : RoomRule.ROUNDS_TO_WIN;
+        return withRoom(room.withUnlessStandard(rule, target, mode));
     }
 
     /** Same rules with explicit phase durations (in ticks); rejects illegal values. */
     public MatchRules withTimings(int freeze, int round, int bomb) {
-        return new MatchRules(regulationTargetWins, overtimeFormat, freeze, round, bomb,
-                friendlyFire, fireFriendlyFire, grenadeFriendlyFire, selfDamage, collision,
-                spectatorsAllowed, reconnectAllowed, rewardDistribution, allowedActions);
+        return withRoom(room.withUnlessStandard(RoomRule.FREEZE_TIME, freeze / 20, mode)
+                .withUnlessStandard(RoomRule.ROUND_TIME, round / 20, mode)
+                .withUnlessStandard(RoomRule.BOMB_TIME, bomb / 20, mode));
+    }
+
+    public static MatchRules of(RoomDefinition.GameMode mode, RoomRules room) {
+        boolean deathmatch = mode == RoomDefinition.GameMode.TEAM_DEATHMATCH;
+        return new MatchRules(mode, room, true, true, true,
+                deathmatch ? RewardDistribution.BY_KILLS : RewardDistribution.EQUAL,
+                deathmatch ? teamDeathmatchActions() : defaultActions());
     }
 
     public static MatchRules competitive(int regulationTargetWins) {
-        if (regulationTargetWins < 5 || regulationTargetWins > 16) {
-            throw new IllegalArgumentException("regulation target wins must be between 5 and 16");
-        }
-        return new MatchRules(regulationTargetWins, OvertimeFormat.MR3,
-                15 * 20, 115 * 20, 40 * 20,
-                false, false, true, true, true, true, true,
-                RewardDistribution.EQUAL, defaultActions());
+        return of(RoomDefinition.GameMode.DEFUSAL, RoomRules.CS2.withUnlessStandard(
+                RoomRule.ROUNDS_TO_WIN, regulationTargetWins, RoomDefinition.GameMode.DEFUSAL));
     }
 
     /** Independent TEAM_DEATHMATCH rules. The target is a kill score, not round wins. */
     public static MatchRules teamDeathmatch(int targetKills) {
-        if (targetKills < 50 || targetKills > 200) {
-            throw new IllegalArgumentException("TDM target kills must be between 50 and 200");
-        }
-        return new MatchRules(targetKills, OvertimeFormat.MR3,
-                10 * 20, 10 * 60 * 20, 20 * 20,
-                false, false, true, true, true, true, true,
-                RewardDistribution.BY_KILLS, teamDeathmatchActions());
+        return of(RoomDefinition.GameMode.TEAM_DEATHMATCH, RoomRules.CS2.withUnlessStandard(
+                RoomRule.KILLS_TO_WIN, targetKills, RoomDefinition.GameMode.TEAM_DEATHMATCH));
     }
 
     public static Map<RoundPhase, Set<ActionType>> teamDeathmatchActions() {

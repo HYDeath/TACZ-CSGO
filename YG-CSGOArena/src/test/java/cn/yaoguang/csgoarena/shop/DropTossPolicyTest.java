@@ -2,6 +2,7 @@ package cn.yaoguang.csgoarena.shop;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,5 +31,19 @@ class DropTossPolicyTest {
         double[] a = DropTossPolicy.groundToss(0.0, 0.0, 1.0, 0);
         double[] b = DropTossPolicy.groundToss(0.0, 0.0, 1.0, 1);
         assertTrue(Math.abs(a[0] - b[0]) > 1.0e-6 || Math.abs(a[2] - b[2]) > 1.0e-6);
+    }
+
+    @Test
+    void theThrowComesOnTopOfTheMovement() {
+        double[] stand = DropTossPolicy.playerToss(0.0, 0.0, 1.0);
+        assertArrayEquals(stand, DropTossPolicy.carried(stand, 0.0, 0.0, 0.0), 1.0e-9);
+        double[] run = DropTossPolicy.carried(stand, 0.0, 0.42, 0.32);
+        assertEquals(stand[1] + 0.42, run[1], 1.0e-9);
+        assertEquals(stand[2] + 0.32, run[2], 1.0e-9);
+        assertEquals(stand[2] - 0.32, DropTossPolicy.carried(stand, 0.0, 0.0, -0.32)[2], 1.0e-9);
+        // A teleport is no throw.
+        double[] far = DropTossPolicy.carried(stand, 500.0, Double.NaN, -500.0);
+        assertEquals(DropTossPolicy.MOST_CARRIED, far[0], 1.0e-9);
+        assertEquals(stand[1], far[1], 1.0e-9);
     }
 }

@@ -20,7 +20,8 @@ public final class ThrowableCompatData {
 
     public boolean isSupportedType() {
         return "lrtactical:explode".equals(type) || "lrtactical:smoke".equals(type)
-                || "lrtactical:stun".equals(type) || "lrtactical:sticky".equals(type);
+                || "lrtactical:stun".equals(type) || "lrtactical:sticky".equals(type)
+                || "lrtactical:fire".equals(type) || "lrtactical:decoy".equals(type);
     }
 
     public static final class ThrowableData {

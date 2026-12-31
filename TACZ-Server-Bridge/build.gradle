@@ -18,7 +18,7 @@ if (asciiBuildDir) {
 // Optional local server API jar (e.g. a self-built Folia fork): -PserverApiJar=<jar>.
 def serverApiJar = providers.gradleProperty('serverApiJar').orElse(providers.gradleProperty('arborApiJar')).orNull
 // YG-CSGOArena jar: -PcsgoArenaApiJar=<jar>, otherwise the sibling project's build output.
-// Build ../YG-CSGOArena first (./gradlew jar there, or ./build-all.sh at the repository root).
+// Build ../YG-CSGOArena first (./gradlew shadowJar there, or ./build-all.sh at the repository root).
 def csgoArenaApiJar = file(providers.gradleProperty('csgoArenaApiJar').orElse(
         asciiBuildDir ? "${asciiBuildDir}/yg-csgoarena/libs/YG-CSGOArena-1.1.0.jar"
                 : '../YG-CSGOArena/build/libs/YG-CSGOArena-1.1.0.jar').get())
@@ -51,7 +51,7 @@ tasks.named('compileJava') {
     doFirst {
         if (!csgoArenaApiJar.exists()) {
             throw new GradleException("YG-CSGOArena jar not found at ${csgoArenaApiJar}. "
-                    + "Build ../YG-CSGOArena first (./gradlew jar), run ./build-all.sh from the repository root, "
+                    + "Build ../YG-CSGOArena first (./gradlew shadowJar), run ./build-all.sh from the repository root, "
                     + "or pass -PcsgoArenaApiJar=<jar>.")
         }
     }
@@ -104,6 +104,7 @@ processResources {
         include 'mappings/**'
         include 'global/conversion.json'
         include 'global/hitboxes.json'
+        include 'global/materials.json'
         include 'global/damage_pipeline.json'
         into 'cs2weapons'
     }

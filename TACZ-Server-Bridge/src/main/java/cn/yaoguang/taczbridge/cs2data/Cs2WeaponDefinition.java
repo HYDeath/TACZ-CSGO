@@ -33,6 +33,51 @@ public final class Cs2WeaponDefinition {
     /** CS2 magazine size and reserve ammo; 0 when the weapon file does not give them. */
     public int magazine;
     public int reserveAmmo;
+    /** Pellet spread, already contained in stand / crouch / move / jump. */
+    public double spreadPrimary;
+    public double spreadSecondary;
+    /** Totals like {@link #movePrimary}; null when the weapon file does not give them. */
+    public Double ladder;
+    public Double land;
+    /** Air inaccuracy at the speed of a jump's start; it falls to nothing at the top of the jump. */
+    public double jumpInitial;
+    /** What is left of it at the top; 0 for all but the Desert Eagle. */
+    public double jumpApex;
+    /** Seconds until a tenth of the inaccuracy from firing or jumping is left. */
+    public double recoveryCrouch = 0.3;
+    public double recoveryStand = 0.4;
+    public double recoveryCrouchFinal = 0.3;
+    public double recoveryStandFinal = 0.4;
+    public int recoveryTransitionStart;
+    public int recoveryTransitionEnd;
+    /** Share of the speed a player keeps when this weapon hits (AK-47: 0.4). */
+    public double flinchLarge = 1.0;
+    public double flinchSmall = 1.0;
+    public boolean automatic = true;
+    /** CS2 hands it out with a silencer on. */
+    public boolean silenced;
+    /** Reloading throws the rounds left in the magazine away. */
+    public boolean discardMagazine;
+    /** Loaded one shell after the other, and a shot stops it (Nova, XM1014, Sawed-Off). */
+    public boolean singleShell;
+    /** How many steps the scope has; 0 without one. */
+    public int zoomLevels;
+    /** The kicks of {@link Cs2Recoil}, for each set of numbers; null when the weapon file has none. */
+    public double[] recoilPrimary;
+    public double[] recoilSecondary;
+    /** Rounds of one burst (Glock-18, FAMAS); 0 for guns without the mode. */
+    public int burstShots;
+    /** Seconds from round to round inside a burst, and from the start of one burst to the next. */
+    public double burstGapSeconds;
+    public double burstCycleSeconds;
+    public double deploySeconds;
+    /** Seconds from the start of a magazine reload until the gun can fire again. */
+    public double reloadSeconds;
+    public int killAward;
+    public double penetrationPower;
+    /** Walls and bodies a bullet can go through. */
+    public int maxSurfaces = 4;
+    public double firstShellSeconds;
 
     public Cs2WeaponDefinition(
             String id, String category, String altFireKind,
@@ -147,8 +192,17 @@ public final class Cs2WeaponDefinition {
         return "scope".equals(altFireKind);
     }
 
-    public boolean usesSecondaryWhenUnsilenced() {
+    /** The second set of numbers is the one with the silencer on (less spread, less recoil). */
+    public boolean usesSecondaryWhenSilenced() {
         return "silencer_toggle".equals(altFireKind);
+    }
+
+    /**
+     * CS2 has no fire selector: holding the trigger either keeps firing or does not. Only the
+     * Glock-18 and the FAMAS can be switched, to bursts.
+     */
+    public String matchFireMode(String wanted) {
+        return burstShots > 0 && "BURST".equals(wanted) ? "BURST" : automatic ? "AUTO" : "SEMI";
     }
 
     public double maxSpeedCs(boolean secondary) {
@@ -199,6 +253,18 @@ public final class Cs2WeaponDefinition {
             case "shotgun" -> 5.0;
             default -> 8.0;
         };
+    }
+
+    public double spread(boolean secondary) {
+        return secondary ? spreadSecondary : spreadPrimary;
+    }
+
+    /** Recovery time after {@code shots} shots in a row. */
+    public double recoverySeconds(boolean crouching, int shots) {
+        double first = crouching ? recoveryCrouch : recoveryStand;
+        double last = crouching ? recoveryCrouchFinal : recoveryStandFinal;
+        if (recoveryTransitionEnd <= recoveryTransitionStart) return first;
+        return Cs2Accuracy.remapClamped(shots, recoveryTransitionStart, recoveryTransitionEnd, first, last);
     }
 
     public long cycleTimeMillis() {

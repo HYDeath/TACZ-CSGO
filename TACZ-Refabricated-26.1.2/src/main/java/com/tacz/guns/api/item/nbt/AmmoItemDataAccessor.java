@@ -16,6 +16,8 @@ import java.util.Objects;
 
 public interface AmmoItemDataAccessor extends IAmmo {
     String AMMO_ID_TAG = "AmmoId";
+    /** In a CSGO match these rounds are the reserve of this one gun, also when another gun fires the same ammo. */
+    String AMMO_GUN_TAG = "ForGun";
 
     @Override
     @Nonnull
@@ -89,6 +91,9 @@ public interface AmmoItemDataAccessor extends IAmmo {
         if (gun.getItem() instanceof IGun iGun && ammo.getItem() instanceof IAmmo iAmmo) {
             Identifier gunId = iGun.getGunId(gun);
             Identifier ammoId = iAmmo.getAmmoId(ammo);
+            net.minecraft.nbt.CompoundTag tag = cn.sh1rocu.tacz.util.ItemNbt.getTag(ammo);
+            String forGun = tag == null ? "" : tag.getStringOr(AMMO_GUN_TAG, "");
+            if (!forGun.isEmpty() && !forGun.equals(gunId.toString())) return false;
             return TimelessAPI.getCommonGunIndex(gunId).map(gunIndex -> gunIndex.getGunData().getAmmoId().equals(ammoId)).orElse(false);
         }
         return false;

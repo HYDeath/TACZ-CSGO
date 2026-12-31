@@ -12,7 +12,7 @@ public final class CombatDamageModel {
 
     public static float apply(Identifier gunId, CombatProfile profile, GunHitZone zone, float currentDamage,
                               float closeDamage, double distance) {
-        Cs2WeaponDefinition definition = Cs2WeaponRegistry.get().resolveGun(gunId == null ? null : gunId.toString());
+        Cs2WeaponDefinition definition = Cs2WeaponRegistry.get().outsideMatch(gunId == null ? null : gunId.toString());
         if (definition != null) {
             return applyCs2(definition, zone, distance);
         }

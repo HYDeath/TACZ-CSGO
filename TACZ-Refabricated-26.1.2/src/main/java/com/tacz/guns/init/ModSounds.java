@@ -15,7 +15,11 @@ public class ModSounds {
     public static final SoundEvent TARGET_HIT = register("target_block_hit", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "target_block_hit")));
     public static final SoundEvent CSGO_C4_PLANT = register("csgo.c4_plant", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.c4_plant")));
     public static final SoundEvent CSGO_C4_FUSE = register("csgo.c4_fuse", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.c4_fuse")));
+    public static final SoundEvent CSGO_C4_BEEP = register("csgo.c4_beep", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.c4_beep")));
+    public static final SoundEvent CSGO_C4_LAST = register("csgo.c4_last", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.c4_last")));
+    public static final SoundEvent CSGO_C4_EXPLODE = register("csgo.c4_explode", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.c4_explode")));
     public static final SoundEvent CSGO_C4_DEFUSE = register("csgo.c4_defuse", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.c4_defuse")));
+    public static final SoundEvent CSGO_C4_DEFUSED = register("csgo.c4_defused", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.c4_defused")));
     public static final SoundEvent CSGO_T_WIN = register("csgo.terrorists_win", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.terrorists_win")));
     public static final SoundEvent CSGO_CT_WIN = register("csgo.counter_terrorists_win", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.counter_terrorists_win")));
     public static final SoundEvent CSGO_FOOTSTEP_STONE = register("csgo.footstep_stone", SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath(GunMod.MOD_ID, "csgo.footstep_stone")));

@@ -17,20 +17,20 @@ public final class KnifeDamage {
     public static final double HEAVY_BACK = 180.0;
     public static final double ARMOR_FACTOR = 0.85;
 
-    /** Seconds between light swings / after a heavy stab, for LR Tactical knives (their packs time the hit). */
+    /** Milliseconds between light swings / after a heavy stab, for the CS2 knives and LR Tactical ones. */
     public static final long LIGHT_INTERVAL_MS = 500L;
     public static final long HEAVY_INTERVAL_MS = 1_000L;
     /**
-     * Gun-pack knives have one attack animation, about 1.03 s long, whose blade
-     * lands roughly half way through. A swing may not be restarted before its
-     * strike has been seen: light waits for the strike, heavy for the whole animation.
+     * Gun-pack knives from other packs have one attack animation, about 1.03 s long, whose
+     * blade lands roughly half way through. A swing may not be restarted before its strike
+     * has been seen: light waits for the strike, heavy for the whole animation.
      */
     public static final long KNIFE_GUN_LIGHT_INTERVAL_MS = 700L;
     public static final long KNIFE_GUN_HEAVY_INTERVAL_MS = 1_050L;
-    /** Ticks from the click to the moment the blade lands in the animation. */
+    /** Ticks from the click to the moment the blade lands in that animation. */
     public static final long STRIKE_DELAY_TICKS = 11L;
-    /** The karambit animation is a quick slash that lands at about 0.2 s. */
-    public static final long KARAMBIT_STRIKE_DELAY_TICKS = 4L;
+    /** The slashes and the stab of the CS2 packs cross the sight 0.08 to 0.12 s after the click. */
+    public static final long CS2_STRIKE_DELAY_TICKS = 2L;
     /** A light swing this long after the previous one became ready counts as a first swing again. */
     public static final long FIRST_SWING_REST_MS = 400L;
 
@@ -58,14 +58,14 @@ public final class KnifeDamage {
         return left ? LIGHT_INTERVAL_MS : HEAVY_INTERVAL_MS;
     }
 
-    public static long knifeGunIntervalMillis(boolean left) {
+    public static long knifeGunIntervalMillis(String gunId, boolean left) {
+        if (isCs2Knife(gunId)) return intervalMillis(left);
         return left ? KNIFE_GUN_LIGHT_INTERVAL_MS : KNIFE_GUN_HEAVY_INTERVAL_MS;
     }
 
     /** When the damage of a gun-pack knife swing is dealt: where its animation shows the hit. */
     public static long strikeDelayTicks(String gunId) {
-        return gunId != null && gunId.toLowerCase(Locale.ROOT).contains("karambit")
-                ? KARAMBIT_STRIKE_DELAY_TICKS : STRIKE_DELAY_TICKS;
+        return isCs2Knife(gunId) ? CS2_STRIKE_DELAY_TICKS : STRIKE_DELAY_TICKS;
     }
 
     public static boolean firstSwing(long nowMs, long readyAtMs) {

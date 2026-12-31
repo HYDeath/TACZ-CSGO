@@ -1,11 +1,15 @@
 package cn.yaoguang.csgoarena.shop;
 
+import cn.yaoguang.csgoarena.domain.MatchRules;
+import cn.yaoguang.csgoarena.domain.RoomRule;
 import cn.yaoguang.csgoarena.domain.Team;
 import cn.yaoguang.csgoarena.port.WeaponGiverPort;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -25,41 +29,67 @@ public final class LoadoutManager {
     }
 
     /** Clears and grants exactly one generation of the default loadout on the entity thread. */
-    public void resetLoadout(Player player, Team team) {
+    public void resetLoadout(Player player, Team team, MatchRules rules) {
         long generation = sequence.incrementAndGet();
         generations.put(player.getUniqueId(), generation);
         player.getScheduler().run(plugin, task -> {
             if (!player.isOnline() || generations.getOrDefault(player.getUniqueId(), -1L) != generation) return;
-            applyDefaultLoadout(player, team);
+            applyDefaultLoadout(player, team, rules);
         }, null);
     }
 
     /** Caller must already be on the player's entity scheduler. */
-    public void resetLoadoutNow(Player player, Team team) {
+    public void resetLoadoutNow(Player player, Team team, MatchRules rules) {
         long generation = sequence.incrementAndGet();
         generations.put(player.getUniqueId(), generation);
         if (!player.isOnline()) return;
-        applyDefaultLoadout(player, team);
+        applyDefaultLoadout(player, team, rules);
     }
 
-    /** Survivor of the last round: keep guns and armor, refresh shop opener, strip leftover C4. */
-    public void keepLoadout(Player player, Team team) {
+    /** Survivor of the last round: keep guns and armor, refresh shop opener, strip leftover C4, never without a pistol. */
+    public void keepLoadout(Player player, Team team, MatchRules rules) {
         player.getScheduler().run(plugin, task -> {
             if (!player.isOnline()) return;
-            keepLoadoutNow(player, team);
+            keepLoadoutNow(player, team, rules);
         }, null);
     }
 
     /** Caller must already be on the player's entity scheduler. */
-    public void keepLoadoutNow(Player player, Team team) {
+    public void keepLoadoutNow(Player player, Team team, MatchRules rules) {
+        if (handsOverHisThings(player)) return;
         giver.removeArenaKitMatching(player, item ->
                 ArenaItemLifecycleListener.C4_THROWABLE_ID.equals(giver.readThrowableId(item)));
         sweepNonKit(player);
         if (!DefuseKitPolicy.shouldKeep(team)) stripDefuseKits(player);
         giver.normalizeKitAmmo(player);
-        if (shop.shopOpenEnabled()) {
-            ShopOpenItem.give(player, plugin, shop.shopOpenSlot(), shop.createShopOpenItem());
+        // Not through the shop, so there is nothing to give back for money.
+        if (RoundLoadoutPolicy.needsPistol(rules, carried(player))) {
+            giver.giveGun(player, shop.defaultPistol(team), HotbarSlots.SECONDARY);
         }
+        giveFreeArmor(player, rules);
+        giveShopItem(player);
+    }
+
+    /** Whoever has the match client buys with its key: there the item would only take the place of a grenade. */
+    private void giveShopItem(Player player) {
+        ShopOpenItem.remove(player, plugin);
+        var client = plugin instanceof cn.yaoguang.csgoarena.CsgoArenaPlugin arena ? arena.getArenaClientPort() : null;
+        if (!shop.shopOpenEnabled() || client != null && client.hasMatchClient(player)) return;
+        ShopOpenItem.give(player, plugin, shop.shopOpenSlot(), shop.createShopOpenItem());
+    }
+
+    private Set<LoadoutSlotPolicy.OccupancySlot> carried(Player player) {
+        Set<LoadoutSlotPolicy.OccupancySlot> carried = EnumSet.noneOf(LoadoutSlotPolicy.OccupancySlot.class);
+        for (ItemStack item : player.getInventory().getContents()) note(carried, item);
+        note(carried, player.getItemOnCursor());
+        return carried;
+    }
+
+    private void note(Set<LoadoutSlotPolicy.OccupancySlot> carried, ItemStack item) {
+        if (item == null || item.getType().isAir()) return;
+        LoadoutSlotPolicy.OccupancySlot slot = LoadoutSlotPolicy.classify(
+                giver.readKitIdentity(item), giver.readProxyType(item), ArenaMatchInventory.isDefuseKit(item, plugin));
+        if (slot != null) carried.add(slot);
     }
 
     private void stripDefuseKits(Player player) {
@@ -94,7 +124,14 @@ public final class LoadoutManager {
         }
     }
 
-    private void applyDefaultLoadout(Player player, Team team) {
+    /** His own things are being put away or given back: a kit would wipe them or end up among them. */
+    private boolean handsOverHisThings(Player player) {
+        var lifecycle = plugin instanceof cn.yaoguang.csgoarena.CsgoArenaPlugin arena ? arena.getPlayerLifecycle() : null;
+        return lifecycle != null && lifecycle.isTransitioning(player.getUniqueId());
+    }
+
+    private void applyDefaultLoadout(Player player, Team team, MatchRules rules) {
+        if (handsOverHisThings(player)) return;
         giver.clearTaczItems(player);
         stripDefuseKits(player);
         ShopOpenItem.remove(player, plugin);
@@ -104,11 +141,18 @@ public final class LoadoutManager {
         player.getInventory().setBoots(null);
         // CS2 knives are TACZ guns (cs2knife:*), not melee proxies.
         giver.giveGun(player, shop.defaultKnife(team), HotbarSlots.MELEE);
-        giver.giveGun(player, shop.defaultPistol(team), HotbarSlots.SECONDARY);
+        if (WeaponGroupPolicy.startsWithPistol(rules)) giver.giveGun(player, shop.defaultPistol(team), HotbarSlots.SECONDARY);
+        giveFreeArmor(player, rules);
         player.getInventory().setHeldItemSlot(HotbarSlots.MELEE);
-        if (shop.shopOpenEnabled()) {
-            ShopOpenItem.give(player, plugin, shop.shopOpenSlot(), shop.createShopOpenItem());
-        }
+        giveShopItem(player);
+    }
+
+    /** Every round, as mp_free_armor does. */
+    private void giveFreeArmor(Player player, MatchRules rules) {
+        int free = rules.value(RoomRule.START_ARMOR);
+        var inventory = player.getInventory();
+        if (free >= 1 && !ArenaArmorItems.isFullVest(inventory.getChestplate())) inventory.setChestplate(ArenaArmorItems.vest(plugin));
+        if (free >= 2 && !ArenaArmorItems.isHelmet(inventory.getHelmet())) inventory.setHelmet(ArenaArmorItems.helmet(plugin));
     }
 
     public void clearLoadout(Player player) {

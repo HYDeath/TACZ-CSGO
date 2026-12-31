@@ -72,6 +72,22 @@ class FileStakeLedgerTest {
     }
 
     @Test
+    void whatIsOverIsArchivedByTheNextStartWhenTheHistoryCannotBeWritten() throws java.io.IOException {
+        StakeEscrow e = confirmed();
+        ledger.save(e);
+        java.nio.file.Files.delete(new File(root, "history").toPath());
+        java.nio.file.Files.writeString(new File(root, "history").toPath(), "");
+        e.refund("p", "cancel");
+        ledger.save(e);
+        assertTrue(ledger.find(roomId, playerId).isEmpty());
+
+        java.nio.file.Files.delete(new File(root, "history").toPath());
+        assertTrue(new FileStakeLedger(root, LOG).find(roomId, playerId).isEmpty(), "it does not come back");
+        assertEquals(1, new File(root, "history").list().length);
+        assertEquals(0, new File(root, "active").list().length);
+    }
+
+    @Test
     void byRoomOnlyReturnsThatRoomsEscrows() {
         ledger.save(confirmed());
         UUID otherRoom = UUID.randomUUID();

@@ -7,7 +7,6 @@ import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
-import com.tacz.guns.api.item.nbt.AttachmentItemDataAccessor;
 import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
 import com.tacz.guns.config.client.ZoomConfig;
@@ -18,7 +17,6 @@ import com.tacz.guns.csgo.client.CsgoNametagHider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
@@ -42,8 +40,15 @@ public class MouseHandlerMixin {
         }
     }
 
+    @WrapOperation(method = "onScroll", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/ScrollWheelHandler;getNextScrollWheelSelection(DII)I"))
+    private int tacz$wheelThroughWeapons(double turned, int held, int places, Operation<Integer> original) {
+        int place = com.tacz.guns.csgo.client.CsgoWeaponKeys.wheel(turned);
+        return place >= 0 ? place : original.call(turned, held, places);
+    }
+
     @WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
     public void reduceSensitivity(LocalPlayer player, double yaw, double pitch, Operation<Void> original) {
+        if (com.tacz.guns.csgo.client.CsgoRadio.steers(yaw, pitch)) return;
         ItemStack mainHandItem = player.getMainHandItem();
         IGun iGun = IGun.getIGunOrNull(mainHandItem);
         if (iGun == null) {
@@ -60,7 +65,10 @@ public class MouseHandlerMixin {
             scopeId = iGun.getBuiltInAttachmentId(mainHandItem, AttachmentType.SCOPE);
         }
         float zoomLevel = 1;
-        if (DefaultAssets.isEmptyAttachmentId(scopeId)) {
+        float cs2Zoom = com.tacz.guns.cs2data.Cs2Match.zoom(iGun.getGunId(mainHandItem), iGun.getScopeZoomNumber(mainHandItem));
+        if (cs2Zoom > 0.0f) {
+            zoomLevel = cs2Zoom;
+        } else if (DefaultAssets.isEmptyAttachmentId(scopeId)) {
             // 缩放倍率
             zoomLevel = TimelessAPI.getGunDisplay(mainHandItem).map(GunDisplayInstance::getIronZoom).orElse(1f);
         } else {
@@ -68,8 +76,7 @@ public class MouseHandlerMixin {
             if (optional.isPresent()) {
                 float[] zoom = optional.get().getZoom();
                 if (zoom != null && zoom.length > 0) {
-                    CompoundTag attachmentTag = iGun.getAttachmentTag(mainHandItem, AttachmentType.SCOPE);
-                    zoomLevel = zoom[AttachmentItemDataAccessor.getZoomNumberFromTag(attachmentTag) % zoom.length];
+                    zoomLevel = zoom[iGun.getScopeZoomNumber(mainHandItem) % zoom.length];
                 }
             }
         }

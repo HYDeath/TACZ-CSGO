@@ -2,6 +2,7 @@ package cn.sh1rocu.tacz.compat.meshloader.render;
 
 import cn.sh1rocu.tacz.compat.meshloader.config.MeshyConfig;
 import cn.sh1rocu.tacz.compat.meshloader.core.PolyMesh;
+import cn.sh1rocu.tacz.compat.meshloader.model.TaczPolyMeshGunModel;
 import javax.annotation.Nullable;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -44,6 +45,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * poly_mesh 的 GPU 静态烘焙渲染器 —— <b>仅第一人称手部 pass</b>。
@@ -237,6 +240,8 @@ public final class PolyMeshGpuRenderer {
      * 下一帧 beginFrame 之前，所以「下一帧再关」是最小充分延迟。</p>
      */
     private static final List<BakedBone> DEFERRED_RELEASE = new ArrayList<>();
+    private static final Queue<TaczPolyMeshGunModel> RETIRED = new ConcurrentLinkedQueue<>();
+    private static boolean warnedCustomPass;
 
     private static boolean loggedFirstDraw = false;
     /** 世界表在<b>自定义 pass</b>（无光影/强制自定义）上的首画；与手部的首画各记一次。 */
@@ -394,8 +399,11 @@ public final class PolyMeshGpuRenderer {
         return !IrisCompat.isRenderShadow();
     }
 
+    /** While a model is only measured: every corner has to come through the collector, and nothing may be drawn. */
+    public static boolean measuring;
+
     public static boolean isGpuPathUsable() {
-        if (gpuDisabledThisSession || !MeshyConfig.GPU_BAKING.get()) {
+        if (measuring || gpuDisabledThisSession || !MeshyConfig.GPU_BAKING.get()) {
             return false;
         }
         // 光影下 GPU 路径默认【走 vanilla RenderType 管道】而非自定义 pass：
@@ -411,7 +419,17 @@ public final class PolyMeshGpuRenderer {
 
     /** 本帧是否该走「vanilla RenderType 管道」变体（光影激活且未强制自定义 pass）。 */
     private static boolean useRenderTypeRoute() {
-        return IrisCompat.isUsingRenderPack() && !MeshyConfig.GPU_UNDER_SHADERS.get();
+        if (!IrisCompat.isUsingRenderPack()) {
+            return false;
+        }
+        if (!MeshyConfig.GPU_UNDER_SHADERS.get()) {
+            return true;
+        }
+        if (IrisCompat.dropsUnknownPipelines() && !warnedCustomPass) {
+            warnedCustomPass = true;
+            LOGGER.warn("[TacZMeshLoader] MeshGpuUnderShaders=true has no effect: this Iris version does not draw pipelines it does not know.");
+        }
+        return IrisCompat.dropsUnknownPipelines(); // 新 Iris 会一声不响地跳过自定义 pass，枪的网格部分整个消失
     }
 
     /**
@@ -521,6 +539,15 @@ public final class PolyMeshGpuRenderer {
         }
     }
 
+    /**
+     * 重载或断线以后不再用的模型，到下一帧开头才放掉显存。显存不会随对象一起回收，必须自己关。
+     *
+     * <p>可以从任何线程调用（断线消息可能来自网络线程），真正关闭在渲染线程，那时上一帧已经画完。</p>
+     */
+    public static void retire(TaczPolyMeshGunModel model) {
+        RETIRED.add(model);
+    }
+
     /** 挂在 {@code GameRenderer#extract} HEAD（与 ScopeMaskRenderer.beginFrame 同点）。 */
     public static void beginFrame() {
         boolean shaders = IrisCompat.isUsingRenderPack();
@@ -550,6 +577,9 @@ public final class PolyMeshGpuRenderer {
         // LevelRendererWorldPassMixin 的 RETURN 注入在异常路径不触发，
         // 括号标志可能泄漏 —— 每帧兜底归零。
         insideLevelRender = false;
+        for (TaczPolyMeshGunModel model = RETIRED.poll(); model != null; model = RETIRED.poll()) {
+            model.releaseGpu();
+        }
         if (!DEFERRED_RELEASE.isEmpty()) {
             // 上一帧被逐出的 VBO：绘制已经结束（上一帧帧末），现在关是安全的。
             for (BakedBone bone : DEFERRED_RELEASE) {

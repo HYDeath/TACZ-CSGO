@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class RoundPayoutPolicyTest {
@@ -25,7 +27,7 @@ class RoundPayoutPolicyTest {
     @Test
     void terroristsGetPlantBonusOnlyOnALostPlantedRound() {
         EconomyConfig cfg = EconomyConfig.defaults();
-        assertEquals(1400 + 800, RoundPayoutPolicy.lossBonus(cfg, 0, Team.T, Team.CT, true));
+        assertEquals(1400 + 600, RoundPayoutPolicy.lossBonus(cfg, 0, Team.T, Team.CT, true));
         assertEquals(1400, RoundPayoutPolicy.lossBonus(cfg, 0, Team.T, Team.CT, false));
         assertEquals(1400, RoundPayoutPolicy.lossBonus(cfg, 0, Team.CT, Team.T, true));
         assertEquals(1400, RoundPayoutPolicy.lossBonus(cfg, 0, Team.T, Team.T, true));
@@ -105,5 +107,72 @@ class RoundPayoutPolicyTest {
         assertNull(DamageKindHint.take(victim, attacker));
         DamageKindHint.mark(victim, attacker, DamageKindHint.Kind.KNIFE);
         assertNull(DamageKindHint.take(victim, attacker, System.currentTimeMillis() + 5_000L));
+    }
+
+    @Test
+    void anOldEconomyFileGetsTheNewDefaultsButKeepsWhatTheOwnerChanged() {
+        var cfg = new org.bukkit.configuration.file.YamlConfiguration();
+        cfg.set("economy-version", 2);
+        cfg.set("plant-loss-bonus", 800);
+        cfg.set("round-win-bonus", 4000);
+        cfg.set("kill-bonus-overrides.cz75", 250);
+        assertTrue(EconomyConfig.upgradeFromVersion2(cfg));
+        EconomyConfig upgraded = EconomyConfig.fromYaml(cfg);
+        assertEquals(600, upgraded.plantLossBonus());
+        assertEquals(4000, upgraded.roundWinBonus());
+        assertEquals(250, upgraded.killBonusFor(WeaponCategory.PISTOL, "pack:cz75"));
+        assertEquals(600, upgraded.killBonusFor(WeaponCategory.SHOTGUN, "cs2_wt:xm1014"));
+        assertFalse(EconomyConfig.upgradeFromVersion2(cfg), "only once");
+        cfg.set("economy-version", 3);
+        cfg.set("plant-loss-bonus", 800);
+        cfg.set("kill-bonus-overrides.m249", null);
+        assertTrue(EconomyConfig.upgradeFromVersion2(cfg));
+        assertEquals(800, cfg.getInt("plant-loss-bonus"), "in version 3 the owner wanted it so");
+        assertEquals(300, EconomyConfig.fromYaml(cfg).killBonusFor(WeaponCategory.SMG, "tacz:m249"));
+    }
+
+    @Test
+    void whoeverIsAwayWhenTheFirstRoundBeginsHasItsMoneyToo() {
+        var session = new cn.yaoguang.csgoarena.service.RoomSession(UUID.randomUUID(),
+                new cn.yaoguang.csgoarena.domain.RoomDefinition("de_test", "world", 2, 10, 5));
+        UUID there = UUID.randomUUID();
+        UUID away = UUID.randomUUID();
+        session.addParticipant(there, Team.T);
+        session.addParticipant(away, Team.CT);
+        session.markDisconnected(away);
+        EconomyConfig cfg = EconomyConfig.defaults();
+        MatchEconomy economy = new MatchEconomy(cfg);
+        economy.distributeRoundStart(session, null, null, false);
+        assertEquals(cfg.startMoneyFirstRound(), economy.balance(there));
+        assertEquals(cfg.startMoneyFirstRound(), economy.balance(away));
+        economy.distributeRoundStart(session, Team.T, RoundEndReason.CT_ELIMINATED, false);
+        assertEquals(cfg.startMoneyFirstRound(), economy.balance(away), "but no bonus for a round he does not play");
+        UUID late = UUID.randomUUID();
+        session.addParticipant(late, Team.T);
+        int before = economy.balance(there);
+        economy.distributeRoundStart(session, Team.T, RoundEndReason.CT_ELIMINATED, false);
+        assertEquals(cfg.startMoneyFirstRound() + economy.balance(there) - before, economy.balance(late), "whoever comes later has the money of the start as well");
+        economy.resetForHalf(session, 10_000);
+        UUID later = UUID.randomUUID();
+        session.addParticipant(later, Team.T);
+        before = economy.balance(there);
+        economy.distributeRoundStart(session, Team.T, RoundEndReason.CT_ELIMINATED, false);
+        assertEquals(10_000 + economy.balance(there) - before, economy.balance(later), "in overtime that of the overtime");
+    }
+
+    @Test
+    void aTeamThatIsShortOfPlayersIsPaidFromItsThirdRoundOn() {
+        MatchEconomy economy = new MatchEconomy(EconomyConfig.defaults());
+        int[] paid = new int[5];
+        for (int i = 0; i < 5; i++) {
+            economy.roundPlayed(4, 5);
+            paid[i] = economy.shorthandedBonus(Team.T);
+            assertEquals(0, economy.shorthandedBonus(Team.CT));
+        }
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new int[]{0, 0, 1000, 1000, 1000}, paid);
+        economy.roundPlayed(5, 5); // he is back
+        assertEquals(0, economy.shorthandedBonus(Team.T));
+        economy.roundPlayed(4, 5);
+        assertEquals(0, economy.shorthandedBonus(Team.T), "and has to wait again");
     }
 }

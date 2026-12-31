@@ -95,11 +95,11 @@ public final class WeaponMoveSpeedListener implements Listener {
                 && plugin.getCs2Weapons().resolveGun(gunId) != null
                 && plugin.getShootHandler().isSecondaryFireMode(player, plugin.getCs2Weapons().resolveGun(gunId));
         int units = WeaponMoveSpeed.unitsPerSecond(gunId, secondary, plugin.getCs2Weapons());
-        double boost = WeaponMoveSpeed.runBoostFor(gunId, plugin.getCs2Weapons());
+        double share = plugin.getCombatGate().runSpeedShare(player);
         boolean walking = plugin.walkState() != null && plugin.walkState().isWalking(player.getUniqueId());
         double amount = sneaking
-                ? WeaponMoveSpeed.crouchMultiplier(units)
-                : walking ? WeaponMoveSpeed.walkMultiplier(units, boost) : WeaponMoveSpeed.multiplier(units, boost);
+                ? WeaponMoveSpeed.crouchMultiplier(units, share)
+                : walking ? WeaponMoveSpeed.walkMultiplier(units, share) : WeaponMoveSpeed.multiplier(units, share);
         AttributeModifier existing = speed.getModifier(KEY);
         if (existing != null && Math.abs(existing.getAmount() - amount) < 1.0e-6) return;
         if (existing == null && Math.abs(amount) < 1.0e-6) return;

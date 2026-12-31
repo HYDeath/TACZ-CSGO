@@ -53,6 +53,21 @@ public record RoomDefinition(String id, String displayName, String mapTemplateId
 
     public int roundsToWin() { return rules.roundsToWin(); }
 
+    /** Brings in what the map asks for; {@code oldMap} is what an earlier map had asked for. */
+    public RoomDefinition onMap(RoomRules oldMap, RoomRules newMap) {
+        return withRules(rules.withRoom(rules.room().movedTo(oldMap, newMap)));
+    }
+
+    public RoomDefinition withRules(MatchRules changed) {
+        return new RoomDefinition(id, displayName, mapTemplateId, minPlayers, maxPlayers, changed, gameMode,
+                allowMidJoin, allowSpectate, stakeAmount, officialRewardFallback, boundsSpec, tBuyzoneSpec, ctBuyzoneSpec);
+    }
+
+    public RoomDefinition withMidJoin(boolean allowed) {
+        return new RoomDefinition(id, displayName, mapTemplateId, minPlayers, maxPlayers, rules, gameMode,
+                allowed, allowSpectate, stakeAmount, officialRewardFallback, boundsSpec, tBuyzoneSpec, ctBuyzoneSpec);
+    }
+
     private static MatchRules rulesFor(GameMode mode, int target) {
         return mode == GameMode.TEAM_DEATHMATCH ? MatchRules.teamDeathmatch(target) : MatchRules.competitive(target);
     }

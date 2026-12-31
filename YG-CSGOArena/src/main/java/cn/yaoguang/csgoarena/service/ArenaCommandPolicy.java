@@ -9,19 +9,28 @@ import java.util.Set;
  */
 public final class ArenaCommandPolicy {
     private static final Set<String> CSGO_LABELS = Set.of("csgo");
+    /** What a player says about the match they are in. */
+    private static final Set<String> MATCH_CALLS = Set.of("stake", "timeout", "surrender", "votekick", "vote", "warmup");
+    /** Pages that open inside a match; the shop opens nowhere else. */
+    private static final Set<String> MATCH_PAGES = Set.of("gui", "rules", "buy", "leave");
     private static final Set<String> OVERLAY_BAR_LABELS = Set.of("tpsbar", "regionbar");
 
     private ArenaCommandPolicy() {
     }
 
     public static boolean allowedDuringMatch(String rawMessage) {
+        return allowedDuringMatch(rawMessage, false);
+    }
+
+    /** Stakes are confirmed and votes are held inside the room, and an admin must be able to help while playing. */
+    public static boolean allowedDuringMatch(String rawMessage, boolean admin) {
         if (rawMessage == null || rawMessage.isBlank()) return false;
         String[] parts = rawMessage.trim().toLowerCase(Locale.ROOT).split("\\s+");
         String label = commandLabel(parts.length == 0 ? "" : parts[0]);
         if (OVERLAY_BAR_LABELS.contains(label)) return true;
         if (!CSGO_LABELS.contains(label)) return false;
-        return parts.length == 1
-                || (parts.length == 2 && (parts[1].equals("gui") || parts[1].equals("leave")));
+        if (parts.length > 1 && (MATCH_CALLS.contains(parts[1]) || admin && parts[1].equals("admin"))) return true;
+        return parts.length == 1 || parts.length == 2 && MATCH_PAGES.contains(parts[1]);
     }
 
     public static boolean isLeave(String rawMessage) {

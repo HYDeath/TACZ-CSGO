@@ -57,6 +57,8 @@ public final class CsgoArenaPlugin extends JavaPlugin {
     private BombRuntimeService     bombRuntime;
     private TutorialManager        tutorial;
     private PlayerGuiController    playerGui;
+    private cn.yaoguang.csgoarena.service.RoomRulesService roomRules;
+    private cn.yaoguang.csgoarena.gui.RoomRulesGui roomRulesGui;
     private AdminGuiController     adminGui;
     private ArenaPlayerListener    arenaListener;
     private ArenaCaptureListener   captureListener;
@@ -76,28 +78,38 @@ public final class CsgoArenaPlugin extends JavaPlugin {
     private cn.yaoguang.csgoarena.storage.FileReconnectTicketStore reconnectTickets;
     private cn.yaoguang.csgoarena.storage.FileStakeLedger stakeLedger;
     private StakeEscrowService stakeEscrows;
-    private cn.yaoguang.csgoarena.port.MarketTaxPort marketTax;
+    private volatile cn.yaoguang.csgoarena.port.MarketTaxPort marketTax;
     private ArenaPlayerLifecycleService playerLifecycle;
     private OverlayHudSuppressor overlayHud;
     private ArenaSpectatorService spectators;
+    private cn.yaoguang.csgoarena.service.RespawnPlace respawnPlace;
+    private cn.yaoguang.csgoarena.visual.TabValues tabValues;
+    private cn.yaoguang.csgoarena.service.MatchCallService matchCalls;
+    private final cn.yaoguang.csgoarena.service.IdleWatch idleWatch = new cn.yaoguang.csgoarena.service.IdleWatch();
     private ArenaTrespassService trespass;
     private InventoryLeaseService inventoryLease;
     private ForeignInventoryProbe foreignProbe;
     private ArenaMapEditService mapEdit;
+    private cn.yaoguang.csgoarena.service.MapGuard mapGuard;
+    private cn.yaoguang.csgoarena.service.MapDoors mapDoors;
+    private cn.yaoguang.csgoarena.service.RadarSource radarSource;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────────
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        addMatchClientSetting();
+        correctTeamTexture();
         storageConfig = StorageConfig.from(getConfig());
-        saveResource("arenas.yml", false);
+        if (!new java.io.File(getDataFolder(), "arenas.yml").exists()) saveResource("arenas.yml", false);
         roomTemplates = RoomTemplateRepositories.open(storageConfig, getDataFolder());
         inventorySnapshots = new cn.yaoguang.csgoarena.storage.InventorySnapshotStore(this);
         reconnectTickets = new cn.yaoguang.csgoarena.storage.FileReconnectTicketStore(
                 new File(getDataFolder(), "reconnect-tickets"), getLogger());
         overlayHud = new OverlayHudSuppressor(this);
         spectators = new ArenaSpectatorService(this, roomRegistry);
+        respawnPlace = new cn.yaoguang.csgoarena.service.RespawnPlace(getLogger());
         trespass = new ArenaTrespassService(this, roomRegistry);
         inventoryLease = new InventoryLeaseService(this, inventorySnapshots);
         nametags = new ArenaNametagService(this);
@@ -140,15 +152,30 @@ public final class CsgoArenaPlugin extends JavaPlugin {
 
         // Arena runtime
         visualIntegration = new ArenaVisualIntegration(this, roomRegistry);
+        tabValues = new cn.yaoguang.csgoarena.visual.TabValues(id -> roomRegistry.findByPlayer(id)
+                .map(cn.yaoguang.csgoarena.service.RoomSession::id).orElse(null));
         coordinator  = new MatchCoordinator(this, roomRegistry, combatActions);
         mapEdit = new ArenaMapEditService(coordinator.mapLeases());
+        mapGuard = new cn.yaoguang.csgoarena.service.MapGuard(mapEdit, getLogger());
+        pm.registerEvents(mapGuard, this);
+        mapDoors = new cn.yaoguang.csgoarena.service.MapDoors(this, getDataFolder().toPath().resolve("open-doors.txt"));
+        pm.registerEvents(new cn.yaoguang.csgoarena.listener.MapUseListener(this, mapDoors), this);
+        // The worlds of other plugins come a little later than this one.
+        getServer().getGlobalRegionScheduler().runDelayed(this, task -> mapDoors.start(), 100L);
         coordinator.setCombatContexts(combatContexts);
-        marketTax = createMoneyPort(sm);
+        coordinator.loadEconomyConfig();
+        marketTax = new cn.yaoguang.csgoarena.service.NoRewardMarketTaxPort();
         coordinator.setMarketTax(marketTax);
         stakeLedger = new cn.yaoguang.csgoarena.storage.FileStakeLedger(
                 new File(getDataFolder(), "stakes"), getLogger());
         stakeEscrows = new StakeEscrowService(stakeLedger, marketTax, getLogger());
-        stakeEscrows.recoverAtStartup();
+        // An economy plugin may be enabled after this one. In the first tick all of them are there.
+        getServer().getGlobalRegionScheduler().run(this, task -> {
+            marketTax = createMoneyPort(sm);
+            coordinator.setMarketTax(marketTax);
+            stakeEscrows.setMarketTax(marketTax);
+            stakeEscrows.recoverAtStartup();
+        });
         coordinator.setStakeEscrows(stakeEscrows);
         coordinator.setPlayerLifecycle(playerLifecycle);
         coordinator.setSpectators(spectators);
@@ -157,6 +184,9 @@ public final class CsgoArenaPlugin extends JavaPlugin {
                 roomTemplates instanceof cn.yaoguang.csgoarena.storage.SqlRoomTemplateRepository sql ? sql : null,
                 coordinator, this);
         coordinator.setBombRuntime(bombRuntime);
+        matchCalls = new cn.yaoguang.csgoarena.service.MatchCallService(this, roomRegistry, coordinator);
+        radarSource = new cn.yaoguang.csgoarena.service.RadarSource(roomRegistry, bombRuntime,
+                roomTemplates instanceof cn.yaoguang.csgoarena.storage.SqlRoomTemplateRepository sql ? sql : null, mapEdit, playerLifecycle);
         spectators.setBombRuntime(bombRuntime);
         sm.register(ArenaBombPort.class, bombRuntime, this, ServicePriority.Normal);
         loadConfiguredRooms();
@@ -171,6 +201,8 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         arenaListener = new ArenaPlayerListener(this, roomRegistry, coordinator);
         captureListener = new ArenaCaptureListener(this);
         playerGui     = new PlayerGuiController(this, roomRegistry, tutorial);
+        roomRules     = new cn.yaoguang.csgoarena.service.RoomRulesService(roomRegistry, this::askAgainForStake);
+        roomRulesGui  = new cn.yaoguang.csgoarena.gui.RoomRulesGui(this, roomRegistry, roomRules);
         adminGui      = new AdminGuiController(this, roomRegistry, coordinator, tutorial);
 
         pm.registerEvents(new cn.yaoguang.csgoarena.listener.OverlayHudChatListener(overlayHud), this);
@@ -178,17 +210,21 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         pm.registerEvents(captureListener, this);
         pm.registerEvents(matchHealth,  this);
         pm.registerEvents(new ArenaRoundPlayerListener(this, roomRegistry, coordinator, spectators), this);
+        pm.registerEvents(respawnPlace, this);
         pm.registerEvents(new cn.yaoguang.csgoarena.listener.ArenaSpectatorListener(spectators), this);
         pm.registerEvents(trespass, this);
+        pm.registerEvents(idleWatch, this);
         pm.registerEvents(new cn.yaoguang.csgoarena.listener.ArenaSiteInventoryListener(this, roomRegistry), this);
         pm.registerEvents(new ArenaRuntimeProtectionListener(this), this);
         pm.registerEvents(sitListener, this);
         sitListener.registerOptionalSitEvents();
         registerPapiExpansion();
-        pm.registerEvents(new cn.yaoguang.csgoarena.listener.ArenaFreezeListener(roomRegistry), this);
+        pm.registerEvents(new cn.yaoguang.csgoarena.listener.ArenaFreezeListener(roomRegistry, coordinator), this);
         pm.registerEvents(new cn.yaoguang.csgoarena.listener.Cs2FallDamageListener(roomRegistry), this);
         pm.registerEvents(new cn.yaoguang.csgoarena.listener.ArenaChatListener(roomRegistry), this);
         pm.registerEvents(playerGui,     this);
+        pm.registerEvents(roomRulesGui,  this);
+        getServer().getGlobalRegionScheduler().runAtFixedRate(this, task -> roomRulesGui.tellNews(), 20L, 20L);
         pm.registerEvents(adminGui,      this);
 
         // /csgo command
@@ -206,23 +242,29 @@ public final class CsgoArenaPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        java.util.concurrent.CompletableFuture<Void> shutdown = coordinator == null
-                ? java.util.concurrent.CompletableFuture.completedFuture(null)
-                : coordinator.shutdown();
+        // Every step on its own: whatever goes wrong first, the saved packs and stakes are written.
+        shutdownStep("beds", () -> {
+            if (respawnPlace != null) respawnPlace.allBack();
+        });
+        shutdownStep("matches", () -> {
+            if (coordinator != null) coordinator.shutdown().get(10, java.util.concurrent.TimeUnit.SECONDS);
+        });
+        shutdownStep("services", () -> getServer().getServicesManager().unregisterAll(this));
+        shutdownStep("dropped items", itemLifecycle == null ? null : itemLifecycle::close);
+        shutdownStep("saved packs", inventorySnapshots == null ? null : inventorySnapshots::close);
+        shutdownStep("reconnect tickets", reconnectTickets == null ? null : reconnectTickets::close);
+        shutdownStep("stakes", stakeLedger == null ? null : stakeLedger::close);
+        shutdownStep("maps", roomTemplates instanceof AutoCloseable closeable ? closeable::close : null);
+    }
+
+    private interface ShutdownStep { void run() throws Exception; }
+
+    private void shutdownStep(String name, ShutdownStep step) {
+        if (step == null) return;
         try {
-            shutdown.get(10, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (Exception error) {
-            getLogger().warning("Arena shutdown did not finish in 10 seconds; site journals stay on disk: "
-                    + error.getMessage());
-        }
-        getServer().getServicesManager().unregisterAll(this);
-        if (itemLifecycle != null) itemLifecycle.close();
-        if (inventorySnapshots != null) inventorySnapshots.close();
-        if (reconnectTickets != null) reconnectTickets.close();
-        if (stakeLedger != null) stakeLedger.close();
-        if (roomTemplates instanceof AutoCloseable closeable) {
-            try { closeable.close(); }
-            catch (Exception e) { getLogger().warning("Failed to close CSGO storage: " + e.getMessage()); }
+            step.run();
+        } catch (Exception | LinkageError error) {
+            getLogger().warning("Arena shutdown: closing the " + name + " failed: " + error);
         }
     }
 
@@ -258,7 +300,7 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         pm.registerEvents(new ShopOpenItemListener(this, roomRegistry, buyMenuGui), this);
 
         // EconomyEventHandler tracks attacker→kill rewards and TK penalties
-        economyHandler = new EconomyEventHandler(roomRegistry, shop);
+        economyHandler = new EconomyEventHandler(roomRegistry, shop, this::getArenaClientPort);
         pm.registerEvents(economyHandler, this);
 
         itemLifecycle = new ArenaItemLifecycleListener(this, roomRegistry, shop, giver);
@@ -267,6 +309,27 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         pm.registerEvents(kitItemListener, this);
 
         getLogger().info("YG-CSGOArena: WeaponGiverPort injected — shop, loadout, buy-menu, economy active.");
+    }
+
+    /**
+     * Whether an admin may move a point of a published map without a draft.
+     *
+     * @param point the name of the point, A and B for the sites
+     * @return {@code null}, or a player-facing reason
+     */
+    public String pointRefusal(String mapId, String point, org.bukkit.Location at) {
+        var map = roomTemplates == null ? null : roomTemplates.find(mapId).orElse(null);
+        if (map == null) return "找不到地图: " + mapId;
+        if (roomRegistry.allRooms().stream().anyMatch(session -> session.def().mapTemplateId().equalsIgnoreCase(mapId)
+                && MapDeletePolicy.blocksDelete(session.state()))) return "该地图有正在进行的对局，请先关闭房间";
+        if (point.equals("LOBBY")) return null;
+        var bounds = cn.yaoguang.csgoarena.domain.ArenaBoundary.parse(map.boundsSpec());
+        if (bounds.isPresent() && !bounds.get().contains(at)) return "这里在地图边界之外";
+        if (!point.equals("A") && !point.equals("B") || !(roomTemplates instanceof cn.yaoguang.csgoarena.storage.SqlRoomTemplateRepository sql)) return null;
+        double least = 2.0 * cn.yaoguang.csgoarena.domain.RoomDraft.SITE_RADIUS;
+        boolean near = sql.findPoint(map.id(), point.equals("A") ? "B" : "A").filter(other -> at.getWorld().getName().equals(other.world())
+                && at.toVector().distance(new org.bukkit.util.Vector(other.x(), other.y(), other.z())) < least).isPresent();
+        return near ? "A/B 包点距离过近，判定区域会重叠（至少需 " + (int) least + " 格）" : null;
     }
 
     public void saveMapPoint(String arenaId, String point, String world,
@@ -322,6 +385,18 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         if (roomRegistry.allRooms().stream().anyMatch(s -> s.def().id().equalsIgnoreCase(arenaId))) {
             return "房间ID已存在";
         }
+        // Such a room is kept under its own name, and would take the place of the map.
+        if (ownerId == null && roomTemplates != null
+                && roomTemplates.find(arenaId).filter(kept -> kept.mapTemplateId().equalsIgnoreCase(kept.id())).isPresent()) {
+            return "已有同名的地图，请换一个房间ID";
+        }
+        if (ownerId != null && roomRegistry.findByPlayer(ownerId).isPresent()) {
+            return "你已经在一个房间中，请先离开";
+        }
+        var owner = ownerId == null ? null : getServer().getPlayer(ownerId);
+        if (owner != null && playStatus(owner) == cn.yaoguang.csgoarena.service.TaczClientPresence.Status.OUTDATED) {
+            return "你的 TACZ 枪械模组版本太旧，不能参加比赛，请先更新";
+        }
         var template = resolvePublishedTemplate(world);
         if (template.isEmpty()) {
             return "没有已发布的地图模板，请让管理员先发布地图";
@@ -336,7 +411,7 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         try {
             definition = new cn.yaoguang.csgoarena.domain.RoomDefinition(
                     arenaId, displayName, mapId, minPlayers, maxPlayers, targetWins, mode, midJoin, allowSpectate, stakeAmount,
-                    bounds, tZone, ctZone);
+                    bounds, tZone, ctZone).onMap(cn.yaoguang.csgoarena.domain.RoomRules.CS2, mapRules(published, mode));
         } catch (IllegalArgumentException ex) {
             getLogger().warning("Invalid arena '" + arenaId + "': " + ex.getMessage());
             return ex.getMessage() == null ? "房间规则无效" : ex.getMessage();
@@ -344,6 +419,7 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         try {
             if (ownerId == null && roomTemplates != null) roomTemplates.save(definition);
             var session = coordinator.openRoom(UUID.randomUUID(), definition, ownerId);
+            session.setMapRules(mapRules(published, mode));
             if (ownerId != null) {
                 session.addParticipant(ownerId, cn.yaoguang.csgoarena.domain.Team.CT);
                 if (playerLifecycle != null) playerLifecycle.enterMatchZone(ownerId);
@@ -362,6 +438,59 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         return roomTemplates.loadAll().stream()
                 .filter(d -> d.id().equalsIgnoreCase(world) || d.mapTemplateId().equalsIgnoreCase(world))
                 .findFirst();
+    }
+
+    /** A confirmation counts for one amount and for the rules of that moment: ask everybody again. */
+    private void offerNewStake(cn.yaoguang.csgoarena.service.RoomSession session, String reason) {
+        if (stakeEscrows == null) return;
+        stakeEscrows.refundAll(session.id(), reason);
+        long stake = session.def().stakeAmount();
+        session.participants().values().forEach(participant -> {
+            if (participant.disconnected()) return;
+            if (stake > 0 && participant.team() != cn.yaoguang.csgoarena.domain.Team.SPECTATOR) {
+                stakeEscrows.ensurePending(session, participant.playerId());
+            }
+            var player = getServer().getPlayer(participant.playerId());
+            if (player == null) return;
+            if ("rules-changed".equals(reason)) {
+                player.sendMessage("§e[Arena] 房间规则改了，之前的押注确认已作废，请重新输入 §f/csgo stake confirm §e确认。");
+                return;
+            }
+            player.sendMessage(stake > 0
+                    ? "§e[Arena] 房主把押注改为 §6" + stake + "§e，之前的确认已作废，请重新输入 §f/csgo stake confirm §e确认。"
+                    : "§e[Arena] 房主取消了押注。");
+        });
+    }
+
+    /** Only when somebody had confirmed; clicking through the rules must not send a message each time. */
+    private void askAgainForStake(cn.yaoguang.csgoarena.service.RoomSession session) {
+        if (stakeEscrows == null || session.def().stakeAmount() <= 0) return;
+        boolean confirmed = stakeEscrows.escrowsOf(session.id()).stream()
+                .anyMatch(escrow -> escrow.state() == cn.yaoguang.csgoarena.domain.StakeEscrow.State.CONFIRMED);
+        if (confirmed) offerNewStake(session, "rules-changed");
+    }
+
+    /** The published map with this id, for its rules. */
+    public java.util.Optional<cn.yaoguang.csgoarena.domain.RoomDefinition> publishedMap(String mapId) {
+        return resolvePublishedTemplate(mapId);
+    }
+
+    public boolean saveMapRules(cn.yaoguang.csgoarena.domain.RoomDefinition map) {
+        // Only the rules: somebody else may have published the map again meanwhile.
+        var now = roomTemplates == null ? null : roomTemplates.find(map.id()).orElse(null);
+        if (now == null) return false;
+        roomTemplates.save(now.withRules(now.rules().withRoom(map.rules().room())));
+        return true;
+    }
+
+    /** For the form that makes a room: friendly fire as its owner chose it there. */
+    public void setFriendlyFire(java.util.UUID ownerId, boolean enabled) {
+        var session = roomRegistry.findByPlayer(ownerId).orElse(null);
+        if (session == null || !session.isOwner(ownerId)
+                || session.state() != cn.yaoguang.csgoarena.domain.RoomState.LOBBY) return;
+        var before = session.def();
+        if (before.rules().friendlyFire() == enabled) return;
+        session.replaceDefinition(before.withRules(before.rules().withFriendlyFire(enabled)));
     }
 
     public String updateOwnedRoom(java.util.UUID ownerId, String displayName, String world, int minPlayers,
@@ -384,32 +513,42 @@ public final class CsgoArenaPlugin extends JavaPlugin {
         String ctZone = template.map(cn.yaoguang.csgoarena.domain.RoomDefinition::ctBuyzoneSpec)
                 .orElse(session.def().ctBuyzoneSpec());
         boolean midJoin = stakeAmount > 0 ? false : allowMidJoin;
+        long previousStake = session.def().stakeAmount();
         try {
+            var before = session.def();
             var base = new cn.yaoguang.csgoarena.domain.RoomDefinition(
-                    session.def().id(), displayName, mapId, minPlayers, maxPlayers, targetWins, mode,
+                    before.id(), displayName, mapId, minPlayers, maxPlayers, targetWins, mode,
                     midJoin, allowSpectate, stakeAmount, bounds, tZone, ctZone);
-            session.replaceDefinition(new cn.yaoguang.csgoarena.domain.RoomDefinition(
-                    base.id(), base.displayName(), base.mapTemplateId(), base.minPlayers(), base.maxPlayers(),
-                    base.rules().withFriendlyFire(friendlyFire), base.gameMode(), base.allowMidJoin(),
-                    base.allowSpectate(), base.stakeAmount(), base.officialRewardFallback(),
-                    base.boundsSpec(), base.tBuyzoneSpec(), base.ctBuyzoneSpec()));
+            // The form of the client knows the target and friendly fire; every other rule stays as it was set.
+            var rules = base.rules().withRoom(before.rules().room()).withTarget(targetWins);
+            if (friendlyFire != before.rules().friendlyFire()) rules = rules.withFriendlyFire(friendlyFire);
+            var changed = base.withRules(rules);
+            var ofMap = session.mapRules();
+            // A map has rules for its own mode only.
+            if (!before.mapTemplateId().equalsIgnoreCase(mapId) || before.gameMode() != mode) {
+                ofMap = template.map(now -> mapRules(now, mode)).orElse(cn.yaoguang.csgoarena.domain.RoomRules.CS2);
+                changed = changed.onMap(session.mapRules(), ofMap);
+            }
+            session.replaceDefinition(changed);
+            session.setMapRules(ofMap);
+            if (previousStake != stakeAmount) offerNewStake(session, "stake-changed");
+            if (!before.rules().equals(changed.rules()) || before.allowMidJoin() != changed.allowMidJoin()) {
+                session.rulesChangedFrom(before);
+                var owner = getServer().getPlayer(ownerId);
+                roomRulesGui.tell(session, owner == null ? "房主" : owner.getName());
+            }
             return null;
         } catch (IllegalArgumentException | IllegalStateException ex) {
             return ex.getMessage() == null ? "规则无效" : ex.getMessage();
         }
     }
 
-    public boolean applyFriendlyFire(java.util.UUID ownerId, boolean friendlyFire) {
-        var session = roomRegistry.findByPlayer(ownerId).orElse(null);
-        if (session == null || session.state() != cn.yaoguang.csgoarena.domain.RoomState.LOBBY) return false;
-        var def = session.def();
-        if (def.rules().friendlyFire() == friendlyFire) return true;
-        session.replaceDefinition(new cn.yaoguang.csgoarena.domain.RoomDefinition(
-                def.id(), def.displayName(), def.mapTemplateId(), def.minPlayers(), def.maxPlayers(),
-                def.rules().withFriendlyFire(friendlyFire), def.gameMode(), def.allowMidJoin(),
-                def.allowSpectate(), def.stakeAmount(), def.officialRewardFallback(),
-                def.boundsSpec(), def.tBuyzoneSpec(), def.ctBuyzoneSpec()));
-        return true;
+    /** What the admin has set for this map; the number of wins is the room's own business. */
+    private static cn.yaoguang.csgoarena.domain.RoomRules mapRules(
+            cn.yaoguang.csgoarena.domain.RoomDefinition map, cn.yaoguang.csgoarena.domain.RoomDefinition.GameMode mode) {
+        if (map.gameMode() != mode) return cn.yaoguang.csgoarena.domain.RoomRules.CS2.ofMap(map.rules().room());
+        return map.rules().room().without(cn.yaoguang.csgoarena.domain.RoomRule.ROUNDS_TO_WIN)
+                .without(cn.yaoguang.csgoarena.domain.RoomRule.KILLS_TO_WIN);
     }
 
     public boolean deleteRoom(String arenaId) {
@@ -431,18 +570,20 @@ public final class CsgoArenaPlugin extends JavaPlugin {
                 .anyMatch(draft -> draft.id().equalsIgnoreCase(id))) {
             found = true;
         }
-        for (RoomSession session : java.util.List.copyOf(roomRegistry.allRooms())) {
-            if (!session.def().id().equalsIgnoreCase(id)
-                    && !session.def().mapTemplateId().equalsIgnoreCase(id)) continue;
-            found = true;
-            if (MapDeletePolicy.blocksDelete(session.state())) {
-                return "该地图有正在进行的对局，请先关闭房间";
-            }
-            if (coordinator != null) coordinator.closeRoom(session.id());
+        var on = roomRegistry.allRooms().stream().filter(session -> session.def().id().equalsIgnoreCase(id)
+                || session.def().mapTemplateId().equalsIgnoreCase(id)).toList();
+        // Nobody is sent away from a room that waits when the map stays anyway.
+        if (on.stream().anyMatch(session -> MapDeletePolicy.blocksDelete(session.state()))) {
+            return "该地图有正在进行的对局，请先关闭房间";
         }
-        if (!found) return "找不到地图";
+        if (coordinator != null) on.forEach(session -> coordinator.closeRoom(session.id()));
+        if (!found && on.isEmpty()) return "找不到地图";
         if (draftService != null) draftService.delete(id);
-        if (roomTemplates != null) roomTemplates.delete(id);
+        if (roomTemplates != null) {
+            roomTemplates.delete(id);
+            // Rooms an admin has made on this map are kept, too, and have no points any more.
+            for (var kept : roomTemplates.loadAll()) if (kept.mapTemplateId().equalsIgnoreCase(id)) roomTemplates.delete(kept.id());
+        }
         loadConfiguredRooms();
         return null;
     }
@@ -464,6 +605,7 @@ public final class CsgoArenaPlugin extends JavaPlugin {
             if (!PublishedMapRefresh.canRefresh(session.state())) continue;
             try {
                 session.replaceDefinition(PublishedMapRefresh.overlayGeometry(session.def(), published));
+                session.setMapRules(session.mapRules().ofMap(published.rules().room()));
                 refreshed++;
             } catch (IllegalStateException ignored) {
             }
@@ -491,17 +633,27 @@ public final class CsgoArenaPlugin extends JavaPlugin {
     }
 
     public void cleanupArenaDrops(UUID roomId) {
-        if (itemLifecycle == null) return;
-        String boundsSpec = roomRegistry.find(roomId)
-                .map(session -> session.def().boundsSpec())
-                .orElse("");
-        itemLifecycle.cleanupRoom(roomId, boundsSpec);
+        clearArenaGrenades(roomId);
+        if (mapDoors != null) mapDoors.restore(roomId);
+        if (itemLifecycle != null) itemLifecycle.cleanupRoom(roomId);
+    }
+
+    private void clearArenaGrenades(UUID roomId) {
+        if (!isEnabled()) return; // Bridge drops everything itself when the server stops
+        var visuals = getServer().getServicesManager().load(cn.yaoguang.csgoarena.port.BombVisualPort.class);
+        roomRegistry.find(roomId).filter(session -> visuals != null).ifPresent(session -> {
+            var bounds = cn.yaoguang.csgoarena.domain.ArenaBoundary.parse(session.def().boundsSpec());
+            visuals.clearGrenades(at -> bounds.map(area -> area.contains(at)).orElse(false),
+                    java.util.Set.copyOf(session.participants().keySet()));
+        });
     }
 
     public RoomRegistry          getRoomRegistry()  { return roomRegistry; }
     public MatchCoordinator      getCoordinator()   { return coordinator; }
     public TutorialManager       getTutorial()      { return tutorial; }
     public PlayerGuiController   getPlayerGui()     { return playerGui; }
+    public cn.yaoguang.csgoarena.service.RoomRulesService getRoomRules() { return roomRules; }
+    public cn.yaoguang.csgoarena.gui.RoomRulesGui getRoomRulesGui() { return roomRulesGui; }
     public AdminGuiController    getAdminGui()      { return adminGui; }
     public ArenaDraftService     getDraftService()  { return draftService; }
     public ArenaVisualIntegration getVisualIntegration() { return visualIntegration; }
@@ -521,13 +673,74 @@ public final class CsgoArenaPlugin extends JavaPlugin {
     public ArenaPlayerLifecycleService getPlayerLifecycle() { return playerLifecycle; }
     public OverlayHudSuppressor getOverlayHud() { return overlayHud; }
     public ArenaSpectatorService getSpectators() { return spectators; }
+    public cn.yaoguang.csgoarena.service.RespawnPlace getRespawnPlace() { return respawnPlace; }
+    public cn.yaoguang.csgoarena.service.IdleWatch getIdleWatch() { return idleWatch; }
+    public cn.yaoguang.csgoarena.visual.TabValues getTabValues() { return tabValues; }
+    public cn.yaoguang.csgoarena.service.MatchCallService getMatchCalls() { return matchCalls; }
+    public cn.yaoguang.csgoarena.service.RadarSource getRadarSource() { return radarSource; }
     public ArenaTrespassService getTrespass() { return trespass; }
     public InventoryLeaseService getInventoryLease() { return inventoryLease; }
     public ForeignInventoryProbe getForeignProbe() { return foreignProbe; }
     public ArenaMapEditService getMapEdit() { return mapEdit; }
+
+    /** Knows which blocks belong to a published map. */
+    public cn.yaoguang.csgoarena.service.MapGuard getMapGuard() { return mapGuard; }
     public WeaponGiverPort getWeaponGiver() { return weaponGiver; }
     public ArenaItemLifecycleListener getItemLifecycle() { return itemLifecycle; }
     public cn.yaoguang.csgoarena.storage.RoomTemplateRepository getRoomTemplates() { return roomTemplates; }
+
+    /** Whether only clients with the CS2 recoil may play (they may always watch). */
+    public boolean requiresMatchClient() { return getConfig().getBoolean(MATCH_CLIENT_SETTING, true); }
+
+    public cn.yaoguang.csgoarena.service.TaczClientPresence.Status playStatus(org.bukkit.entity.Player player) {
+        ArenaClientPort client = getArenaClientPort();
+        return cn.yaoguang.csgoarena.service.TaczClientPresence.evaluatePlay(
+                cn.yaoguang.csgoarena.service.TaczClientPresence.statusOf(player),
+                cn.yaoguang.csgoarena.service.TaczClientPresence.channelsOf(player),
+                client == null || client.hasMatchClient(player), requiresMatchClient());
+    }
+
+    /** @return why this player may not play in a match, or null */
+    public String playRefusal(org.bukkit.entity.Player player) {
+        var status = playStatus(player);
+        return cn.yaoguang.csgoarena.service.TaczClientPresence.isAllowed(status) ? null
+                : cn.yaoguang.csgoarena.service.TaczClientPresence.denyJoinMessage(status);
+    }
+
+    private static final String MATCH_CLIENT_SETTING = "require-match-client";
+
+    /** Shows the setting in a config.yml from before it existed; what the owner wrote stays as it is. */
+    private void addMatchClientSetting() {
+        java.nio.file.Path file = new File(getDataFolder(), "config.yml").toPath();
+        try {
+            String text = java.nio.file.Files.readString(file);
+            if (text.contains(MATCH_CLIENT_SETTING)) return;
+            java.nio.file.Files.writeString(file, (text.endsWith("\n") ? "" : "\n") + """
+
+                    # 比赛只让带 CS2 后坐力的新版 TACZ 客户端参加；旧客户端只能观战。改成 false 就都能参加。
+                    # 改完输入 /csgo admin reload。客户端说自己是新版就算新版，所以这不是反作弊。
+                    require-match-client: true
+                    """, java.nio.file.StandardOpenOption.APPEND);
+            reloadConfig();
+        } catch (java.io.IOException error) {
+            getLogger().warning("[Arena] config.yml could not be extended by " + MATCH_CLIENT_SETTING + ": " + error.getMessage());
+        }
+    }
+
+    private void correctTeamTexture() {
+        java.nio.file.Path file = new File(getDataFolder(), "config.yml").toPath();
+        try {
+            String text = java.nio.file.Files.readString(file);
+            String corrected = cn.yaoguang.csgoarena.visual.ArenaYsmTeamModelPolicy.withExistingTexture(text);
+            if (corrected.equals(text)) return;
+            java.nio.file.Files.writeString(file, corrected);
+            reloadConfig();
+            getLogger().info("[Arena] config.yml: t-texture is now " + cn.yaoguang.csgoarena.visual.ArenaYsmTeamModelPolicy.DEFAULT_T_TEXTURE
+                    + ", the model has no texture called default.");
+        } catch (java.io.IOException error) {
+            getLogger().warning("[Arena] t-texture in config.yml could not be corrected: " + error.getMessage());
+        }
+    }
 
     public ArenaClientPort     getArenaClientPort() {
         var registration = getServer().getServicesManager().getRegistration(ArenaClientPort.class);

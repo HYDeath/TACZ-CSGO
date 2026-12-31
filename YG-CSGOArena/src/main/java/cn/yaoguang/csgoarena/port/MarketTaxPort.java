@@ -17,7 +17,9 @@ public interface MarketTaxPort {
 
     enum StakeOutcome {
         HELD, ALREADY_HELD, PAID, ALREADY_PAID, REFUNDED, ALREADY_REFUNDED,
-        NOT_FOUND, REJECTED, UNAVAILABLE
+        NOT_FOUND, REJECTED, UNAVAILABLE,
+        /** The money may have moved or not: it is never moved again by itself, a person has to look. */
+        IN_DOUBT
     }
 
     record ReserveResult(ReserveOutcome outcome, String message) {}

@@ -195,6 +195,12 @@ public class FirstPersonHandsAndItemsRendererMixin {
             geoRenderer.tryInit(renderStack, localPlayer, frameInterp);
         }
         poseStack.pushPose();
+        // Both hands are at the C4, or at the silencer.
+        float down = Math.max(com.tacz.guns.client.input.BombDefuseClient.lowered(frameInterp), com.tacz.guns.csgo.client.CsgoSilencer.lowered());
+        if (down > 0.0f) {
+            poseStack.translate(0.0f, -0.35f * down, 0.0f);
+            poseStack.rotate(com.mojang.math.Axis.XP.rotationDegrees(-25.0f * down));
+        }
         geoRenderer.renderFirstPerson(localPlayer, renderStack, context, poseStack,
                 collector, lightCoords, frameInterp);
         poseStack.popPose();

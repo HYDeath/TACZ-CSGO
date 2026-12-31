@@ -38,4 +38,13 @@ class StandaloneBombAudiencePolicyTest {
         assertEquals(1, StandaloneBombAudiencePolicy.protocol(false));
         assertEquals(3, StandaloneBombAudiencePolicy.protocol(true));
     }
+
+    @Test
+    void theNextC4OfAPlayerIsAnotherRound() {
+        java.util.UUID planter = java.util.UUID.randomUUID();
+        String first = StandaloneBombAudiencePolicy.round(planter, 1_000L);
+        assertTrue(first.startsWith("standalone-"));
+        assertFalse(first.equals(StandaloneBombAudiencePolicy.round(planter, 4_000L)));
+        assertTrue(first.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 64, first);
+    }
 }

@@ -15,7 +15,7 @@ class StakeEscrowTest {
         escrow.submitForConfirmation("p");
         escrow.confirm("p");
         escrow.lock("match-1", "system");
-        escrow.beginSettle("system");
+        escrow.beginSettle("system", 200L);
         escrow.settle("system");
         assertEquals(StakeEscrow.State.SETTLED, escrow.state());
     }

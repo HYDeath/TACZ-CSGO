@@ -6,14 +6,17 @@ import java.util.Set;
 
 /**
  * Pure CSGO-match catalog rules. Shop items must come from the CS2 gun / knife
- * packs (plus the CS2 throwable namespace). Vanilla {@code tacz:} guns stay out.
+ * packs (plus the CS2 throwable namespace). Of the vanilla {@code tacz:} guns only the M249 comes in.
  */
 public final class ShopCatalogPolicy {
 
-    public static final int CATALOG_VERSION = 7;
+    public static final int CATALOG_VERSION = 13;
 
     public static final Set<String> DEFAULT_NAMESPACES = Set.of(
             "cs2guns", "cs2knife", "cs2_wt", "lrtactical", "x27", "lradd", "zyadd");
+
+    /** CS2 guns only the default pack has a model for. */
+    private static final Set<String> FROM_OTHER_PACKS = Set.of("tacz:m249");
 
     public static final Set<String> GEAR_TOKENS = Set.of(
             "KEVLAR", "KEVLAR_HELMET", "DEFUSE_KIT");
@@ -28,7 +31,7 @@ public final class ShopCatalogPolicy {
         if (id == null || id.isBlank()) return false;
         // C4 is never for sale: one terrorist is handed it at the start of each round.
         if (BuyReplaceDropPolicy.isBomb(id)) return false;
-        if (isGearToken(id)) return true;
+        if (isGearToken(id) || FROM_OTHER_PACKS.contains(id.toLowerCase(Locale.ROOT))) return true;
         int colon = id.indexOf(':');
         if (colon <= 0) return false;
         Collection<String> allowed = (namespaces == null || namespaces.isEmpty())
@@ -84,14 +87,14 @@ public final class ShopCatalogPolicy {
                 || id.contains("sniper")) return WeaponCategory.SNIPER;
         if (id.contains("ump") || id.contains("mp5") || id.contains("mp9") || id.contains("p90")
                 || id.contains("mac10") || id.contains("mac-10") || id.contains("mp7")
-                || id.contains("bizon")) return WeaponCategory.SMG;
+                || id.contains("bizon") || id.contains("pp19") || id.contains("m249")) return WeaponCategory.SMG;
         if (id.contains("nova") || id.contains("xm1014") || id.contains("mag7")
                 || id.contains("sawed") || id.contains("shotgun")) return WeaponCategory.SHOTGUN;
         if (id.contains("glock") || id.contains("usp") || id.contains("deagle")
                 || id.contains("p250") || id.contains("cz75") || id.contains("pistol")
                 || id.contains("tec9") || id.contains("five")) return WeaponCategory.PISTOL;
         if (id.contains("grenade") || id.contains("flash") || id.contains("smoke")
-                || id.contains("molotov") || id.contains("incgrenade") || id.contains("m67")
+                || id.contains("molotov") || id.contains("incendiary") || id.contains("incgrenade") || id.contains("decoy") || id.contains("m67")
                 || id.contains("rgn")) return WeaponCategory.GRENADE;
         return WeaponCategory.RIFLE;
     }

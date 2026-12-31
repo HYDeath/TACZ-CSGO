@@ -17,6 +17,12 @@ public class ClientMessageSyncBaseTimestamp implements FabricPacket {
 
     private static final Marker MARKER = MarkerFactory.getMarker("SYNC_BASE_TIMESTAMP");
 
+    /**
+     * The moment the client's answer is there. It is read from the network at once, but handled only when the server has
+     * time: while a world loads that was up to 17 s later, and every shot seemed to come from the future.
+     */
+    private final long received = System.currentTimeMillis();
+
     public ClientMessageSyncBaseTimestamp(FriendlyByteBuf buf) {
         this();
     }
@@ -36,9 +42,8 @@ public class ClientMessageSyncBaseTimestamp implements FabricPacket {
     }
 
     public void handle(ServerPlayer player, PacketSender responseSender) {
-        long timestamp = System.currentTimeMillis();
         ShooterDataHolder dataHolder = IGunOperator.fromLivingEntity(player).getDataHolder();
-        dataHolder.baseTimestamp = timestamp;
+        dataHolder.restartClock(received);
         GunMod.LOGGER.debug(MARKER, "Update server base timestamp: {}", dataHolder.baseTimestamp);
     }
 }

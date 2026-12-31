@@ -3,11 +3,14 @@ package com.tacz.guns.client.model.bedrock;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.tacz.guns.client.render.FastPaths;
+import com.tacz.guns.client.renderer.snapshot.CubeWriteVerifier;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.world.item.ItemDisplayContext;
+import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 
 import javax.annotation.Nullable;
@@ -39,6 +42,9 @@ public class BedrockPart {
     public float yScale = 1;
     public float zScale = 1;
     protected BedrockPart parent;
+    /** 上次按 xRot / yRot / zRot 算出的旋转。枪上大多数零件是带固定旋转的方块，角度从不变。只在渲染线程用。 */
+    private Quaternionf xTurn, yTurn, zTurn;
+    private float xTurnAngle, yTurnAngle, zTurnAngle;
     private float initRotX;
     private float initRotY;
     private float initRotZ;
@@ -80,6 +86,22 @@ public class BedrockPart {
     }
 
     public void translateAndRotateAndScale(PoseStack poseStack) {
+        if (!FastPaths.snapshot) {
+            transformStepByStep(poseStack);
+            return;
+        }
+        if (FastPaths.verifyCubes) {
+            PoseStack expected = new PoseStack();
+            expected.last().set(poseStack.last());
+            transformStepByStep(expected);
+            transformSkippingNoOps(poseStack.last());
+            CubeWriteVerifier.verifyPose(this.name, expected.last(), poseStack.last());
+            return;
+        }
+        transformSkippingNoOps(poseStack.last());
+    }
+
+    private void transformStepByStep(PoseStack poseStack) {
         poseStack.translate(this.offsetX, this.offsetY, this.offsetZ);
         poseStack.translate((this.x / 16.0F), (this.y / 16.0F), (this.z / 16.0F));
         if (this.zRot != 0.0F) {
@@ -93,6 +115,52 @@ public class BedrockPart {
         }
         poseStack.rotate(additionalQuaternion);
         poseStack.scale(xScale, yScale, zScale);
+    }
+
+    /**
+     * 不看开关，总是用新做法。和 {@link #transformStepByStep} 运算顺序相同，只跳过加 0、乘 1、不旋转这些步骤，
+     * 数值相等（最多是 0 和 -0 的区别）。
+     */
+    public void transformSkippingNoOps(PoseStack.Pose pose) {
+        if (this.offsetX != 0.0F || this.offsetY != 0.0F || this.offsetZ != 0.0F) {
+            pose.translate(this.offsetX, this.offsetY, this.offsetZ);
+        }
+        if (this.x != 0.0F || this.y != 0.0F || this.z != 0.0F) {
+            pose.translate(this.x / 16.0F, this.y / 16.0F, this.z / 16.0F);
+        }
+        if (this.zRot != 0.0F) {
+            if (this.zTurn == null || this.zTurnAngle != this.zRot) {
+                this.zTurn = Axis.ZP.rotation(this.zRot);
+                this.zTurnAngle = this.zRot;
+            }
+            pose.rotate(this.zTurn);
+        }
+        if (this.yRot != 0.0F) {
+            if (this.yTurn == null || this.yTurnAngle != this.yRot) {
+                this.yTurn = Axis.YP.rotation(this.yRot);
+                this.yTurnAngle = this.yRot;
+            }
+            pose.rotate(this.yTurn);
+        }
+        if (this.xRot != 0.0F) {
+            if (this.xTurn == null || this.xTurnAngle != this.xRot) {
+                this.xTurn = Axis.XP.rotation(this.xRot);
+                this.xTurnAngle = this.xRot;
+            }
+            pose.rotate(this.xTurn);
+        }
+        Quaternionf animated = this.additionalQuaternion;
+        if (animated.x != 0.0F || animated.y != 0.0F || animated.z != 0.0F || animated.w != 1.0F || !isFinite(pose.normal())) {
+            pose.rotate(animated);
+        }
+        if (this.xScale != 1.0F || this.yScale != 1.0F || this.zScale != 1.0F) {
+            pose.scale(this.xScale, this.yScale, this.zScale);
+        }
+    }
+
+    /** 上级只把一个方向缩成 0 时（有的换弹动画这样藏零件），法线矩阵里会有无穷大，这时乘「不旋转」也会改变结果，不能跳过。 */
+    private static boolean isFinite(Matrix3f m) {
+        return Float.isFinite(m.m00 + m.m01 + m.m02 + m.m10 + m.m11 + m.m12 + m.m20 + m.m21 + m.m22);
     }
 
     public void compile(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {

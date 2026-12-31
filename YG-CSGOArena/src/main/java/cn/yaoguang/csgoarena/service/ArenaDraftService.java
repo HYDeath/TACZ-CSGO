@@ -33,6 +33,8 @@ public final class ArenaDraftService {
     private final CsgoArenaPlugin plugin;
     private final FileDraftStore store;
     private final Map<String, Lock> locks = new ConcurrentHashMap<>();
+    /** Which of their drafts an admin works on: the commands name none. */
+    private final Map<UUID, String> open = new ConcurrentHashMap<>();
 
     public ArenaDraftService(CsgoArenaPlugin plugin) {
         this.plugin = plugin;
@@ -41,8 +43,9 @@ public final class ArenaDraftService {
 
     public synchronized RoomDraft begin(Player admin, String id, String world) {
         Lock existing = locks.get(id);
-        if (existing != null && !existing.owner().equals(admin.getUniqueId())) return null;
-        if (existing != null) return existing.draft();
+        if (existing != null && !existing.owner().equals(admin.getUniqueId()) && plugin.getServer().getPlayer(existing.owner()) != null) return null;
+        open.put(admin.getUniqueId(), id);
+        if (existing != null && existing.owner().equals(admin.getUniqueId())) return existing.draft();
         RoomDraft published = hydrateFromPublished(id, world);
         RoomDraft file = store.find(id).orElse(null);
         RoomDraft draft = DraftSelection.choose(file, published, id, world);
@@ -57,10 +60,10 @@ public final class ArenaDraftService {
         return lock != null && lock.owner().equals(owner) ? lock.draft() : null;
     }
 
-    /** The draft the given admin currently holds, if any. */
+    /** The draft the given admin works on, if any. Others they have begun stay as they are until they are begun again. */
     public RoomDraft draftOf(UUID owner) {
-        return locks.values().stream().filter(lock -> lock.owner().equals(owner))
-                .map(Lock::draft).findFirst().orElse(null);
+        String id = open.get(owner);
+        return id == null ? null : draft(id, owner);
     }
 
     public String lockedBy(String id) {
@@ -95,21 +98,25 @@ public final class ArenaDraftService {
         try {
             definition = new RoomDefinition(draft.id(), draft.displayName(), draft.id(),
                     draft.minPlayers(), draft.maxPlayers(),
-                    MatchRules.competitive(draft.targetWins()).withTimings(
-                            draft.freezeSeconds() * 20, draft.roundSeconds() * 20, draft.bombSeconds() * 20),
+                    // Rules a draft knows nothing about stay as they were set for this map.
+                    MatchRules.competitive(13).withRoom(sql.find(draft.id()).map(old -> old.rules().room())
+                                    .orElse(cn.yaoguang.csgoarena.domain.RoomRules.CS2)).withTarget(draft.targetWins())
+                            .withTimings(draft.freezeSeconds() * 20, draft.roundSeconds() * 20, draft.bombSeconds() * 20),
                     RoomDefinition.GameMode.DEFUSAL, true, true, 0L, true,
                     bounds(draft), draft.tBuyzoneSpec(), draft.ctBuyzoneSpec());
         } catch (IllegalArgumentException invalid) {
             return List.of("规则参数无效: " + invalid.getMessage());
         }
         try {
-            sql.publish(definition, pointsOf(draft));
+            sql.publish(definition, pointsOf(draft, radius(sql, draft, "A", draft.siteA()), radius(sql, draft, "B", draft.siteB())));
         } catch (RuntimeException failure) {
             plugin.getLogger().severe("Draft publish failed for " + draft.id() + ": " + failure.getMessage());
             return List.of("发布失败：持久化错误，本次未写入任何数据");
         }
         locks.remove(draft.id());
         store.delete(draft.id());
+        // Before it was published anybody could build there, also on a map of this name that was deleted before
+        if (plugin.getMapEdit() != null) plugin.getMapEdit().changed(draft.id());
         plugin.reloadConfiguredRooms();
         plugin.refreshLobbyRoomsFromPublished(draft.id());
         plugin.getLogger().info("Published map " + draft.id() + " points=" + pointsOf(draft).size()
@@ -144,7 +151,7 @@ public final class ArenaDraftService {
         RoomDraft draft = new RoomDraft(definition.id(), world);
         draft.displayName(definition.displayName());
         draft.limits(definition.minPlayers(), definition.maxPlayers());
-        draft.targetWins(Math.max(5, definition.roundsToWin()));
+        draft.targetWins(definition.roundsToWin());
         draft.timings(Math.max(1, definition.rules().freezeTicks() / 20),
                 Math.max(20, definition.rules().roundTicks() / 20),
                 Math.max(5, definition.rules().bombTicks() / 20));
@@ -222,14 +229,28 @@ public final class ArenaDraftService {
                 new MapTemplate.Point(maxX, maxY, maxZ));
     }
 
-    /** Every point of the draft, persisted together in the publish transaction. */
+    /** A site that stays where it was keeps its size, which a draft knows nothing about. */
+    private static double radius(SqlRoomTemplateRepository published, RoomDraft draft, String site, RoomDraft.Point at) {
+        return radius(published.findPoint(draft.id(), site).orElse(null), at);
+    }
+
+    static double radius(SqlRoomTemplateRepository.PointRecord before, RoomDraft.Point at) {
+        boolean same = before != null && Math.abs(before.x() - at.x()) + Math.abs(before.y() - at.y()) + Math.abs(before.z() - at.z()) < 0.01;
+        return same ? Math.max(RoomDraft.SITE_RADIUS, before.radius()) : RoomDraft.SITE_RADIUS;
+    }
+
     static List<SqlRoomTemplateRepository.PointRecord> pointsOf(RoomDraft draft) {
+        return pointsOf(draft, RoomDraft.SITE_RADIUS, RoomDraft.SITE_RADIUS);
+    }
+
+    /** Every point of the draft, persisted together in the publish transaction. */
+    private static List<SqlRoomTemplateRepository.PointRecord> pointsOf(RoomDraft draft, double radiusA, double radiusB) {
         List<SqlRoomTemplateRepository.PointRecord> points = new ArrayList<>();
         String id = draft.id();
         if (draft.lobby() != null) points.add(record(id, "LOBBY", draft.lobby(), 0));
         if (draft.spectator() != null) points.add(record(id, "SPECTATOR", draft.spectator(), 0));
-        points.add(record(id, "A", draft.siteA(), RoomDraft.SITE_RADIUS));
-        points.add(record(id, "B", draft.siteB(), RoomDraft.SITE_RADIUS));
+        points.add(record(id, "A", draft.siteA(), radiusA));
+        points.add(record(id, "B", draft.siteB(), radiusB));
         points.add(record(id, "BOMB_RESET", draft.bombReset(), 0));
         List<RoomDraft.Point> t = draft.tSpawns();
         for (int i = 0; i < t.size(); i++) points.add(record(id, "T_SPAWN_" + (i + 1), t.get(i), 0));
@@ -261,14 +282,10 @@ public final class ArenaDraftService {
                 + " | 冻结" + draft.freezeSeconds() + "s 回合" + draft.roundSeconds() + "s C4" + draft.bombSeconds() + "s";
     }
 
-    public void release(UUID owner) { discard(owner); }
-
-    /** Drops the admin lock and deletes the leftover draft file. */
+    /** Drops the draft the admin works on, with its file. */
     public synchronized void discard(UUID owner) {
-        locks.entrySet().removeIf(entry -> {
-            if (!entry.getValue().owner().equals(owner)) return false;
-            store.delete(entry.getKey());
-            return true;
-        });
+        RoomDraft draft = draftOf(owner);
+        open.remove(owner);
+        if (draft != null) delete(draft.id());
     }
 }

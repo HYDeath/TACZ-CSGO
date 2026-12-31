@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Owns the connection pool, schema migrations, and storage executor. */
 public final class DatabaseManager implements AutoCloseable {
-    static final int SCHEMA_VERSION = 3;
+    static final int SCHEMA_VERSION = 4;
     private final HikariDataSource dataSource;
     private final ExecutorService executor;
     private final StorageConfig.Type type;
@@ -68,6 +68,7 @@ public final class DatabaseManager implements AutoCloseable {
                 if (current < 1) migrateV1(connection);
                 if (current < 2) migrateV2(connection);
                 if (current < 3) migrateV3(connection);
+                if (current < 4) migrateV4(connection);
                 connection.commit();
             } catch (SQLException failure) {
                 connection.rollback();
@@ -112,6 +113,12 @@ public final class DatabaseManager implements AutoCloseable {
         try (Statement st = c.createStatement()) { st.executeUpdate("insert into schema_version(version) values(3)"); }
     }
 
+    /** Servers in use are at version 3 already, so a new column always needs a version of its own. */
+    private static void migrateV4(Connection c) throws SQLException {
+        addColumn(c, "room_templates", "custom_rules", "text");
+        try (Statement st = c.createStatement()) { st.executeUpdate("insert into schema_version(version) values(4)"); }
+    }
+
     private static void addColumn(Connection c, String table, String column, String definition) throws SQLException {
         if (columnExists(c.getMetaData(), table, column)) return;
         try (Statement st = c.createStatement()) {
@@ -120,8 +127,10 @@ public final class DatabaseManager implements AutoCloseable {
     }
 
     static boolean columnExists(DatabaseMetaData metadata, String table, String column) throws SQLException {
+        // Only this database: another one on the same MySQL server may have the column already.
+        String database = metadata.getConnection().getCatalog();
         for (String candidate : new String[]{table, table.toUpperCase(Locale.ROOT), table.toLowerCase(Locale.ROOT)}) {
-            try (ResultSet rs = metadata.getColumns(null, null, candidate, null)) {
+            try (ResultSet rs = metadata.getColumns(database, null, candidate, null)) {
                 while (rs.next()) if (column.equalsIgnoreCase(rs.getString("COLUMN_NAME"))) return true;
             }
         }

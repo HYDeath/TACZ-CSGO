@@ -4,6 +4,7 @@ import cn.sh1rocu.tacz.api.network.FabricPacket;
 import cn.sh1rocu.tacz.api.network.PacketType;
 import cn.sh1rocu.tacz.compat.YsmActionBridge;
 import com.tacz.guns.GunMod;
+import com.tacz.guns.compat.lrtactical.ThrowableCompatItem;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
@@ -30,9 +31,14 @@ public class ServerMessageActionTimeline implements FabricPacket {
     public static final int VERSION = 1;
     public static final int PHASE_START = 0;
     public static final int PHASE_END = 1;
-    private static final String[] ACTION_NAMES = {"fire", "reload", "melee", "melee_left", "melee_right", "aim", "draw"};
+    private static final String[] ACTION_NAMES = {"fire", "reload", "melee", "melee_left", "melee_right", "aim", "draw", "pin"};
+    public static final int ACTION_MELEE_LEFT = 3;
+    public static final int ACTION_MELEE_RIGHT = 4;
     public static final int ACTION_AIM = 5;
     public static final int ACTION_DRAW = 6;
+    public static final int ACTION_PIN = 7;
+    /** LivingEntity.LIVING_ENTITY_FLAG_IS_USING. */
+    private static final int USING_ITEM_FLAG = 1;
     private static final String[] END_REASONS = {"none", "completed", "cancelled", "interrupted", "aborted"};
 
     private final int version;
@@ -128,8 +134,17 @@ public class ServerMessageActionTimeline implements FabricPacket {
             }
             return;
         }
+        if (action == ACTION_PIN) {
+            // Every player model, also one of YSM, knows the arm of somebody who uses what they hold.
+            boolean out = phase == PHASE_START && actor.getMainHandItem().getItem() instanceof ThrowableCompatItem;
+            if (out != actor.isUsingItem()) actor.setLivingEntityFlag(USING_ITEM_FLAG, out);
+            return;
+        }
         String actionName = ACTION_NAMES[action];
         if (phase == PHASE_START) {
+            if (action == ACTION_MELEE_LEFT || action == ACTION_MELEE_RIGHT) {
+                com.tacz.guns.client.animation.third.KnifePose.strike(entityId, action == ACTION_MELEE_RIGHT);
+            }
             long elapsed = (long) elapsedMs + estimatedOneWayLatencyMillis(player);
             YsmActionBridge.markTimeline(actor, actionName, sequence, elapsed, durationMs);
         } else if (phase == PHASE_END) {

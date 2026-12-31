@@ -76,7 +76,9 @@ public class AmmoItemRenderer implements BuiltinItemRendererRegistry.DynamicItem
             if (transformType == GUI || ammoModel == null || modelTexture == null) {
                 poseStack.translate(0.5, 1.5, 0.5);
                 poseStack.mulPose(Axis.ZN.rotationDegrees(180));
-                collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(ammoIndex.getSlotTextureLocation()), (pose, buffer) -> {
+                Identifier icon = ammoIndex.getSlotTextureLocation();
+                if (transformType == GUI) icon = IconTexture.of(icon);
+                collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(icon), (pose, buffer) -> {
                     // 26.2: 必须使用回调参数 pose（= 提交那一刻 poseStack.last().copy() 的快照），
                     // 而不是外层 poseStack —— 回调执行时它早已被 popPose/复用，
                     // 结果就是图标被画到错误位置（物品栏一片空白）。

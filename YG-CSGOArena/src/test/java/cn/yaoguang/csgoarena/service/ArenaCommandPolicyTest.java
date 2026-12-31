@@ -25,4 +25,31 @@ class ArenaCommandPolicyTest {
         assertTrue(ArenaCommandPolicy.allowedDuringMatch("arbor:regionbar hide"));
         assertFalse(ArenaCommandPolicy.allowedDuringMatch("/spawn"));
     }
+
+    @Test
+    void stakesAndAdminHelpWorkInsideARoom() {
+        assertTrue(ArenaCommandPolicy.allowedDuringMatch("/csgo stake confirm"));
+        assertTrue(ArenaCommandPolicy.allowedDuringMatch("/csgo admin pause", true));
+        assertFalse(ArenaCommandPolicy.allowedDuringMatch("/csgo admin pause", false));
+        assertFalse(ArenaCommandPolicy.allowedDuringMatch("/tpa somebody", true));
+    }
+
+    @Test
+    void theCallsOfAMatchWorkInAMatch() {
+        for (String call : new String[]{"timeout", "surrender", "vote yes", "vote no", "warmup"}) assertTrue(ArenaCommandPolicy.allowedDuringMatch("/csgo " + call), call);
+        assertFalse(ArenaCommandPolicy.allowedDuringMatch("/vote yes"));
+    }
+
+    @Test
+    void theShopOpensByCommandWhereItIsNeeded() {
+        assertTrue(ArenaCommandPolicy.allowedDuringMatch("/csgo buy"));
+        assertFalse(ArenaCommandPolicy.allowedDuringMatch("/csgo buy ak47"));
+    }
+
+    @Test
+    void everybodyInARoomCanReadItsRules() {
+        assertTrue(ArenaCommandPolicy.allowedDuringMatch("/csgo rules"));
+        assertFalse(ArenaCommandPolicy.allowedDuringMatch("/csgo admin rules map"));
+        assertTrue(ArenaCommandPolicy.allowedDuringMatch("/csgo admin rules map", true));
+    }
 }

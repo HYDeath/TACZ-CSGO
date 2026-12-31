@@ -79,4 +79,19 @@ class LoadoutSlotPolicyTest {
         assertTrue(LoadoutSlotPolicy.canPick(List.of("cs2guns:ak47_red"), null));
         assertTrue(LoadoutSlotPolicy.canPick(LoadoutSlotPolicy.occupiedOf(List.of("cs2guns:ak47_red")), null));
     }
+
+    @Test
+    void aZeusAndADefuseKitDoNotBlockEachOther() {
+        assertTrue(LoadoutSlotPolicy.canPick(List.of("x27:zeusx27"), "DEFUSE_KIT"));
+        assertTrue(LoadoutSlotPolicy.canPick(List.of("DEFUSE_KIT"), "x27:zeusx27"));
+        assertFalse(LoadoutSlotPolicy.canPick(List.of("x27:zeusx27"), "x27:zeusx27"));
+    }
+
+    @Test
+    void aPileOfGrenadesFillsOnlyTheFreeRoom() {
+        assertEquals(1, LoadoutSlotPolicy.grenadeRoom(GrenadeKind.FLASH, 1, 1));
+        assertEquals(0, LoadoutSlotPolicy.grenadeRoom(GrenadeKind.FLASH, 1, 4));
+        assertEquals(0, LoadoutSlotPolicy.grenadeRoom(GrenadeKind.HE, 1, 1));
+        assertEquals(2, LoadoutSlotPolicy.grenadeRoom(GrenadeKind.FLASH, 0, 0));
+    }
 }

@@ -4,43 +4,35 @@ import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 
-import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Tracks short-lived authoritative workbench sessions for each player. */
+/**
+ * The table each player has open. A session has no end of its own: place, distance and table are checked again for
+ * every craft. It is closed when the player leaves, dies or changes the world, and when the table is gone.
+ */
 public final class WorkbenchSessionStore {
-    private static final long SESSION_TTL_NANOS = Duration.ofMinutes(5).toNanos();
-
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
     private final AtomicInteger nextSessionId = new AtomicInteger(1);
 
     public Session open(Player player, String blockId, Block block, UUID displayId) {
         Session session = new Session(
                 player.getUniqueId(), nextId(), blockId, block.getWorld().getUID(),
-                block.getX(), block.getY(), block.getZ(), displayId,
-                System.nanoTime() + SESSION_TTL_NANOS);
+                block.getX(), block.getY(), block.getZ(), displayId);
         sessions.put(player.getUniqueId(), session);
         return session;
     }
 
     public Session get(Player player, int sessionId) {
         Session session = sessions.get(player.getUniqueId());
-        if (session == null || session.sessionId() != sessionId) return null;
-        if (System.nanoTime() > session.expiresAtNanos()) {
-            sessions.remove(player.getUniqueId(), session);
-            return null;
-        }
-        return session;
+        return session == null || session.sessionId() != sessionId ? null : session;
     }
 
-    public void refresh(Session session) {
-        sessions.computeIfPresent(session.playerId(), (playerId, current) ->
-                current.sessionId() == session.sessionId()
-                        ? current.withExpiry(System.nanoTime() + SESSION_TTL_NANOS)
-                        : current);
+    /** Whether he has any table open. A request for another one than this comes from a screen he has left. */
+    public boolean hasOpen(Player player) {
+        return sessions.containsKey(player.getUniqueId());
     }
 
     public void close(UUID playerId) {
@@ -68,15 +60,9 @@ public final class WorkbenchSessionStore {
     }
 
     public record Session(UUID playerId, int sessionId, String blockId,
-                          UUID worldId, int x, int y, int z, UUID displayId,
-                          long expiresAtNanos) {
+                          UUID worldId, int x, int y, int z, UUID displayId) {
         public Location center(Player player) {
             return new Location(player.getWorld(), x + 0.5, y + 0.5, z + 0.5);
-        }
-
-        private Session withExpiry(long newExpiry) {
-            return new Session(playerId, sessionId, blockId, worldId,
-                    x, y, z, displayId, newExpiry);
         }
     }
 }

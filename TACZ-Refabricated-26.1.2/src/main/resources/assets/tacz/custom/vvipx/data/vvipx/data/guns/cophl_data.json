@@ -1,6 +1,6 @@
 {
   "ammo": "tacz:9mm",
-  "rpm": 800,
+  "rpm": 600,
   "bullet": {
     "life": 4,
     "bullet_amount": 1,

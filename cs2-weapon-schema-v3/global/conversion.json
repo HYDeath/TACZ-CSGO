@@ -36,8 +36,8 @@
     "internal_health_is_cs2_100": true
   },
   "inaccuracy": {
-    "spreadsheet_unit": "cs2_spreadsheet_x10000",
-    "inaccuracy_to_engine_scale": 0.0001,
+    "spreadsheet_unit": "cs2_spreadsheet_x1000",
+    "inaccuracy_to_engine_scale": 0.001,
     "do_not_treat_as_degrees": true
   },
   "armor": {

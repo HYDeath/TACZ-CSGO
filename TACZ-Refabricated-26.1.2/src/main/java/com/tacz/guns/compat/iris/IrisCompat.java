@@ -10,7 +10,9 @@ import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -145,6 +147,69 @@ public final class IrisCompat {
                 .orElse(false);
     }
 
+    private static boolean handRendererResolved;
+    @Nullable
+    private static HandRendererHandle handRenderer;
+
+    @Nullable
+    private static HandRendererHandle handRenderer() {
+        if (!handRendererResolved) {
+            handRendererResolved = true;
+            try {
+                handRenderer = HandRendererHandle.of(Class.forName("net.irisshaders.iris.pathways.HandRenderer"));
+            } catch (Throwable t) {
+                // 找不到时必须说出来。26.3 的 Iris 1.12.3 把 INSTANCE 改成了 getInstance()，以前这里一声不响，枪被画进两遍手部渲染。
+                GunMod.LOGGER.warn("[TACZ] Could not find Iris' hand renderer; guns will be drawn wrongly with a shader pack on.", t);
+            }
+        }
+        return handRenderer;
+    }
+
+    private static boolean warnedAboutFailedCall;
+
+    /** 每帧要问很多次，只说第一次。不说的话，Iris 改了里面的东西，枪画错了也看不出原因。 */
+    private static void callFailed(Throwable t) {
+        if (!warnedAboutFailedCall) {
+            warnedAboutFailedCall = true;
+            GunMod.LOGGER.warn("[TACZ] Iris' hand renderer did not answer; guns will be drawn wrongly with a shader pack on.", t);
+        }
+    }
+
+    /**
+     * Iris 的手部渲染器。老 Iris 是不变的字段 {@code INSTANCE}，新 Iris 是 {@code getInstance()}，
+     * 它可能中途换成新的一个，所以每次都要重新问。
+     */
+    record HandRendererHandle(@Nullable Method getInstance, @Nullable Object instance, Method isActive,
+                              Method isRenderingSolid, Method isHandTranslucent) {
+        static HandRendererHandle of(Class<?> type) throws ReflectiveOperationException {
+            Method getInstance = null;
+            Object instance = null;
+            try {
+                getInstance = type.getMethod("getInstance");
+            } catch (NoSuchMethodException e) {
+                instance = type.getField("INSTANCE").get(null);
+            }
+            return new HandRendererHandle(getInstance, instance, type.getMethod("isActive"),
+                    type.getMethod("isRenderingSolid"), type.getMethod("isHandTranslucent", ItemStack.class));
+        }
+
+        private boolean ask(Method question, Object... args) throws ReflectiveOperationException {
+            return (Boolean) question.invoke(getInstance == null ? instance : getInstance.invoke(null), args);
+        }
+
+        boolean active() throws ReflectiveOperationException {
+            return ask(isActive);
+        }
+
+        boolean renderingSolid() throws ReflectiveOperationException {
+            return ask(isRenderingSolid);
+        }
+
+        boolean translucent(ItemStack stack) throws ReflectiveOperationException {
+            return ask(isHandTranslucent, stack);
+        }
+    }
+
     /**
      * @return whether the active Iris hand renderer is currently extracting its solid pass.
      *         A scope reticle is frozen only in this pass and emitted later by the Iris-only
@@ -154,12 +219,14 @@ public final class IrisCompat {
         if (!FabricLoader.getInstance().isModLoaded(CompatRegistry.IRIS) || !isUsingRenderPack()) {
             return false;
         }
+        HandRendererHandle hand = handRenderer();
+        if (hand == null) {
+            return false;
+        }
         try {
-            Class<?> handRendererClass = Class.forName("net.irisshaders.iris.pathways.HandRenderer");
-            Object instance = handRendererClass.getField("INSTANCE").get(null);
-            return (Boolean) handRendererClass.getMethod("isActive").invoke(instance)
-                    && (Boolean) handRendererClass.getMethod("isRenderingSolid").invoke(instance);
-        } catch (Throwable ignored) {
+            return hand.active() && hand.renderingSolid();
+        } catch (Throwable t) {
+            callFailed(t);
             return false;
         }
     }
@@ -172,11 +239,14 @@ public final class IrisCompat {
         if (!FabricLoader.getInstance().isModLoaded(CompatRegistry.IRIS) || !isUsingRenderPack()) {
             return false;
         }
+        HandRendererHandle hand = handRenderer();
+        if (hand == null) {
+            return false;
+        }
         try {
-            Class<?> handRendererClass = Class.forName("net.irisshaders.iris.pathways.HandRenderer");
-            Object instance = handRendererClass.getField("INSTANCE").get(null);
-            return (Boolean) handRendererClass.getMethod("isActive").invoke(instance);
-        } catch (Throwable ignored) {
+            return hand.active();
+        } catch (Throwable t) {
+            callFailed(t);
             return false;
         }
     }
@@ -202,18 +272,14 @@ public final class IrisCompat {
         if (!FabricLoader.getInstance().isModLoaded(CompatRegistry.IRIS) || !isUsingRenderPack()) {
             return true;
         }
+        HandRendererHandle hand = handRenderer();
+        if (hand == null) {
+            return true;
+        }
         try {
-            Class<?> handRendererClass = Class.forName("net.irisshaders.iris.pathways.HandRenderer");
-            Object instance = handRendererClass.getField("INSTANCE").get(null);
-            boolean active = (Boolean) handRendererClass.getMethod("isActive").invoke(instance);
-            if (!active) {
-                return true;
-            }
-            boolean renderingSolid = (Boolean) handRendererClass.getMethod("isRenderingSolid").invoke(instance);
-            boolean itemTranslucent = (Boolean) handRendererClass.getMethod("isHandTranslucent", ItemStack.class)
-                    .invoke(instance, stack);
-            return renderingSolid != itemTranslucent;
-        } catch (Throwable ignored) {
+            return !hand.active() || hand.renderingSolid() != hand.translucent(stack);
+        } catch (Throwable t) {
+            callFailed(t);
             // Fail open: a broken optional Iris reflection bridge must not make the held item vanish.
             return true;
         }

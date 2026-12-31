@@ -57,6 +57,9 @@ public final class AimSendQueue {
         if (due != null) NetworkHandler.sendToServer(new ClientMessagePlayerAim(due));
     }
 
+    /** Another item is drawn: the server ends the aim with that, and what was held back belongs to the last one. */
+    synchronized void drawn() { pending = null; }
+
     /** An aim cancel that must reach the server immediately, e.g. when a reload starts. */
     static void sendCancelNow() {
         CLIENT.sentNow(System.currentTimeMillis());

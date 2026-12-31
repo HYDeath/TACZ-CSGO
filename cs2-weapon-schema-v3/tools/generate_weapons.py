@@ -464,7 +464,8 @@ EXTRAS = {
             "burst": {
                 "enabled": True,
                 "shot_count": 3,
-                "cycle_time_when_burst_seconds": round(60 / 1200, 6),
+                "cycle_time_when_burst_seconds": 0.5,
+                "time_between_burst_shots_seconds": 0.05,
             }
         },
         "alt_fire": {"kind": "burst", "secondary_uses_firing_mode_index": 1},
@@ -504,7 +505,8 @@ EXTRAS = {
             "burst": {
                 "enabled": True,
                 "shot_count": 3,
-                "cycle_time_when_burst_seconds": round(60 / 800, 6),
+                "cycle_time_when_burst_seconds": 0.55,
+                "time_between_burst_shots_seconds": 0.075,
             }
         },
         "alt_fire": {"kind": "burst", "secondary_uses_firing_mode_index": 1},
@@ -523,7 +525,7 @@ EXTRAS = {
     "ssg_08": {
         "alt_fire": {"kind": "scope", "secondary_uses_firing_mode_index": 1},
         "scope": {"levels": 1, "hide_viewmodel_when_zoomed": True},
-        "fire": {"unzoom_after_shot": False},
+        "fire": {"unzoom_after_shot": True},
         "notes": ["跑动散布为未开镜值。"],
     },
     "g3sg1": {
